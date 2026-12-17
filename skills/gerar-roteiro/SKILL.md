@@ -16,7 +16,7 @@ Repositório: o clone local de github.com/zmacario/tripmap-garmin (neste Mac, `~
   de uma ficha real. Para saber se uma coordenada da casa vazou, só conte ocorrências (`grep -cF`), sem mostrar.
 - **Nunca publicar** `*.gpx`, `*_ficha.pdf`, `*.local.env`, `roteiros/*/saida/`, `work/`, `backup/` (já estão no
   `.gitignore`). A ficha e o GPX de ida e volta saem com `chmod 600`; não mude isso.
-- **Abrigos** entram só no GPX e na ficha (curados em `dados/parques.yaml`, os do OSM marcados "não verificado");
+- **Abrigos** entram só no GPX e na ficha (curados em `regions/br/dados/parques.yaml`, os do OSM marcados "não verificado");
   nunca nos `.img`.
 - **Fontes:** só OpenStreetMap, CNES/DATASUS, SRTM e dados curados no repositório. Nada de Google, nada de imagens
   BirdsEye. Download novo ou aceite de licença de site: pergunte antes.

@@ -8,11 +8,15 @@ T="$ROOT/work/teste"; rm -rf "${T:?}"; mkdir -p "$T/aparelho/Garmin"
 export WORK="$T/work"
 # O teste usa pasta própria e nunca toca no mapa base real em base/
 export BASE_DIR="$T/base"
+# Índice fictício da Geofabrik: a escolha da região roda de verdade, sem internet
+export INDICE_GEOFABRIK="$ROOT/tests/indice-teste.json"
 antes=$(cd "$ROOT/base" && shasum -a 256 brasil-base_*.img 2>/dev/null || true)
 osmium sort --overwrite -o "$T/amostra.osm.pbf" "$ROOT/tests/amostra.osm"
 PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" "$ROOT/tests/teste_pontos.py"
 "$PY" -I "$ROOT/tests/teste_saude.py"
+"$PY" -I "$ROOT/tests/teste_regiao.py"
+"$ROOT/tests/teste_privacidade.sh"
 "$ROOT/scripts/gerar_base.sh" --entrada "$T/amostra.osm.pbf" --sem-cnes
 img=$(ls -1 "$BASE_DIR"/brasil-base_*.img | tail -1)
 test -s "$img"
@@ -53,7 +57,7 @@ printf '%s\n' 'TITULAR_NOME="Titular Ficticio Teste"' 'CONTATO1_NOME="Contato Fi
   'CONTATO1_RELACAO="teste"' 'CONTATO1_TELEFONE="+55 00 00000-0000"' > "$T/contatos.env"
 # Casa fictícia para a ida e volta: o teste nunca lê o casa.local.env real
 printf '%s\n' 'CASA_LAT=-22.44891' 'CASA_LON=-42.99487' > "$T/casa.env"
-# Sem internet: nada de consulta individual ao CNES; parque fictício no lugar de dados/parques.yaml
+# Sem internet: nada de consulta individual ao CNES; parque fictício no lugar de regions/br/dados/parques.yaml
 export CNES_DETALHE=0 PARQUES="$ROOT/tests/parques-teste.yaml"
 CASA="$T/casa.env" CONTATOS="$T/contatos.env" HGT_DIR="$T/hgt" DEM_FONTES=view3 "$ROOT/scripts/gerar_roteiro.sh" "$R" --entrada "$T/amostra.osm.pbf" --sem-cnes 2>&1 | tee "$T/roteiro.log"
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "FALHA: gerar_roteiro.sh"; exit 1; }
@@ -131,6 +135,14 @@ grep -q "volta_km:" "$RT_/saida/relatorio.txt" || { echo "FALHA: relatório sem 
 grep -q "<name>SAIDA km" "$RT_/saida/travessia-teste_rota.gpx" || { echo "FALHA: travessia sem rota de fuga"; exit 1; }
 [ "$(head -c 4 "$RT_/saida/travessia-teste_ficha.pdf")" = "%PDF" ] || { echo "FALHA: ficha da travessia"; exit 1; }
 grep -qE "Ficticio|44891|99487" "$T/travessia.log" && { echo "FALHA: dado pessoal no log da travessia"; exit 1; }
+# Região e pacote regional no relatório; roteiro com pontos no mar para com mensagem clara
+grep -q "^regioes: brazil/sudeste" "$R/saida/relatorio.txt" && grep -q "^pacote: br" "$R/saida/relatorio.txt" \
+  || { echo "FALHA: relatório sem região/pacote"; exit 1; }
+RM="$T/roteiros/2026-01-05_mar"; mkdir -p "$RM"
+printf '%s\n' 'nome: Mar' 'nome_curto: mar' 'tipo: trekking' 'pontos:' '  - {nome: Alto mar, lat: -30.0, lon: -20.0}' > "$RM/roteiro.yaml"
+if "$ROOT/scripts/gerar_roteiro.sh" "$RM" --entrada "$T/amostra.osm.pbf" --sem-cnes --sem-curvas --sem-ida-volta > "$T/mar.log" 2>&1; then
+  echo "FALHA: roteiro no mar deveria falhar"; exit 1; fi
+grep -q "nenhum extrato da Geofabrik cobre" "$T/mar.log" || { echo "FALHA: mensagem do roteiro no mar"; cat "$T/mar.log"; exit 1; }
 # Outro roteiro substitui o anterior no aparelho; o mapa base fica
 R2="$T/roteiros/2026-01-02_outro"; mkdir -p "$R2/saida"; cp "$R/saida/morro-teste_mapa.img" "$R2/saida/outro_mapa.img"
 "$ROOT/scripts/instalar.sh" roteiro "$R2" "$T/aparelho"

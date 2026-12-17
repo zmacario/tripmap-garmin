@@ -37,13 +37,23 @@ Cada roteiro aparece em Configurar > Mapa > Informações do mapa com o próprio
 opcional `nome_mapa` do roteiro.yaml (até 20 caracteres, sem acento) ou do `nome_curto`. Cada roteiro usa
 famílias Garmin próprias (7000–9701, derivadas do `nome_curto`), as mesmas da prévia no BaseCamp.
 
+### Regiões e pacotes regionais
+O país onde o roteiro começa decide as fontes. `scripts/regiao.py` usa o índice da Geofabrik
+(`data/osm/index-v1.json`, baixado por `scripts/indice_geofabrik.sh`) para achar o menor extrato que cobre a área
+de busca e o caminho até a partida, ou vários extratos quando o roteiro cruza regiões ou fronteiras (juntos com
+`osmium merge`). Coordenadas fora de qualquer extrato param a geração com uma mensagem clara.
+- `regions/_global.yaml`: núcleo global (OSM, relevo global, emergência 112), usado onde não há pacote.
+- `regions/<país>/region.yaml`: pacote regional com as fontes oficiais daquele país em ordem de preferência
+  (ex.: `regions/br`: CNES, parques curados em `regions/br/dados/parques.yaml`, números 192/193/190/199).
+- O relatório do roteiro mostra a região, o país e o pacote usados.
+
 ### Hospitais, telefones e parques
 - CNES: as respostas da API de Dados Abertos ficam em cache mensal em `data/cnes/AAAAMM/` (o mesmo mês não
   baixa de novo). A ida e volta usa os hospitais e pronto-socorros de todas as UFs do roteiro.
 - O mesmo hospital no OSM e no CNES (até 150 m, ou nome parecido até 1,5 km) vira um só, com o telefone de
   qualquer das fontes (`scripts/saude.py`). Quem continua sem telefone e tem código CNES é consultado no
   endpoint individual da API (cache em `data/cnes/detalhe/`; `CNES_DETALHE=0` desliga).
-- `dados/parques.yaml` (versionado, só dados públicos, curadoria manual): contatos, regras e portarias de
+- `regions/br/dados/parques.yaml` (versionado, só dados públicos, curadoria manual): contatos, regras e portarias de
   parques. Portaria dentro do polígono do roteiro entra no GPX como `PORT` e a ficha ganha a seção do parque,
   com a fonte, a data da verificação e a confiabilidade.
 
@@ -65,7 +75,7 @@ MENU > Configurar mapa > MENU > Restaurar padrões (Restore Defaults) e **depois
 trilhas nem waypoints. Para conferir os arquivos: `scripts/info_img.py MAPA.img`.
 
 ## Licença e fontes
-- **Código, skills e estilos:** licença MIT (`LICENSE`). **Dados curados em `dados/`:** ODbL 1.0 (`dados/LICENSE`).
+- **Código, skills e estilos:** licença MIT (`LICENSE`). **Dados curados dos pacotes regionais (`regions/*/dados/`):** ODbL 1.0 (`regions/br/dados/LICENSE`).
   Ferramentas externas e suas licenças: `NOTICE`. Nenhum programa ou dado de terceiros é versionado.
 - **OpenStreetMap** via Geofabrik (ODbL 1.0, "© OpenStreetMap contributors"). Cada `.img` gerado leva essa
   atribuição no copyright do mapa (visível no aparelho e no BaseCamp); os GPX a trazem em `metadata/copyright`

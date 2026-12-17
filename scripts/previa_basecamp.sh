@@ -9,6 +9,9 @@ source "$(dirname "$0")/lib.sh"
 DIR="${1:-}"; [ -f "$DIR/roteiro.yaml" ] || falha "uso: previa_basecamp.sh roteiros/AAAA-MM-DD_nome-curto"
 DIR="$(cd "$DIR" && pwd)"; W="$WORK/roteiros/$(basename "$DIR")"
 [ -s "$W/entrada.osm.pbf" ] || falha "rode antes: scripts/gerar_roteiro.sh $DIR"
+# Opções do pacote regional usadas na geração (país, mão de direção, tags de nome)
+[ -f "$W/pacote.env" ] && source "$W/pacote.env"
+MAO="${MAO:-right}"; TAGS_NOME="${TAGS_NOME:-name,name:pt,int_name}"
 MAPS="$HOME/Library/Application Support/Garmin/Maps"; mkdir -p "$MAPS"
 # Mesmas famílias e nomes do aparelho (lib.sh), mais a "Estrada" só da prévia
 F0=$(familia_roteiro "$DIR")
@@ -26,7 +29,7 @@ gmapi() {  # gmapi "Nome exibido" entrada.osm.pbf family-id estilo [opções do 
   "$JAVA" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
     --series-name="$nome" --family-name="$nome" --description="$nome $(date +%Y-%m-%d)" --copyright-message="${COPYRIGHT_MAPA:-$COPYRIGHT_OSM}" \
     --overview-mapname="f${fid}" --overview-mapnumber="${fid}0000" \
-    --country-name=Brasil --country-abbr=BRA --latin1 --gmapi --output-dir="$c/out" \
+    --country-name="${PAIS_NOME:-Brasil}" --country-abbr="${PAIS_ABREV:-BRA}" --latin1 --gmapi --output-dir="$c/out" \
     "$@" -c "$c/tiles/template.args" > "$c/mkgmap.log" 2>&1 || { tail -20 "$c/mkgmap.log"; falha "mkgmap falhou ($nome)"; }
   [ -d "$c/out/$nome.gmap" ] || falha "mkgmap não gerou $nome.gmap"
   if pgrep -xq BaseCamp 2>/dev/null; then falha "feche o BaseCamp (Cmd+Q) antes: ele só lê mapas novos ao abrir"; fi
@@ -37,7 +40,7 @@ gmapi() {  # gmapi "Nome exibido" entrada.osm.pbf family-id estilo [opções do 
 }
 
 gmapi "$NOME - Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" \
-  --route --index --drive-on=right --name-tag-list=name,name:pt,int_name \
+  --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" \
   --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines
 [ -s "$W/curvas.osm.pbf" ] && COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" gmapi "$NOME - Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" \
   --transparent --draw-priority=28
@@ -47,7 +50,7 @@ if [ -s "$W/ida_volta/area.osm.pbf" ]; then
     w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential \
     w/route=ferry n/place=city,town,village,suburb w/waterway=river nwr/amenity=hospital,police,fire_station,fuel
   gmapi "$NOME - Estrada" "$W/ida_volta/estrada.osm.pbf" "$FAMILY_ID_ESTRADA" "$EST/base" \
-    --route --index --drive-on=right --name-tag-list=name,name:pt,int_name --add-pois-to-areas --remove-short-arcs
+    --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" --add-pois-to-areas --remove-short-arcs
 else
   log "AVISO: sem corredor da ida e volta em $W/ida_volta; mapa 'Estrada' não gerado"
 fi

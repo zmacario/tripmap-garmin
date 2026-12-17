@@ -1,6 +1,6 @@
 tripmap-garmin
 Copyright (c) 2026 zmacario. Código, skills e estilos sob a licença MIT (LICENSE).
-Dados curados em dados/ sob a ODbL 1.0 (dados/LICENSE).
+Dados curados em regions/*/dados/ sob a ODbL 1.0 (regions/br/dados/LICENSE).
 
 Este projeto não inclui nem redistribui programas ou dados de terceiros. As ferramentas abaixo são
 baixadas ou instaladas na máquina do usuário por scripts/setup.sh e chamadas como programas externos:

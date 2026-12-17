@@ -1,0 +1,21 @@
+# Pacote regional do Brasil. Diretriz: fontes oficiais brasileiras primeiro; OSM e fontes globais como reserva.
+# Mantenedor: zmacario. Licença dos dados em dados/: ODbL 1.0 (dados/LICENSE).
+nome: Brasil
+iso: BR
+mapa:
+  pais_nome: Brasil
+  pais_abrev: BRA
+  mao: right
+  tags_nome: name,name:pt,int_name
+emergencia:
+  samu: "192"
+  bombeiros: "193"
+  policia: "190"
+  defesa_civil: "199"
+fontes:
+  saude: [cnes, osm]                       # CNES/DATASUS (API de Dados Abertos), fundido com o OSM
+  areas_protegidas: [curados, osm]         # dados/parques.yaml (ICMBio e órgãos estaduais), depois o OSM
+  relevo: [view1, view3]                   # ANADEM (30 m) entra numa próxima etapa
+parques: dados/parques.yaml
+terceiros:
+  tsbrasil: opcional                       # TS-Brasil (Tracksource), nunca redistribuído

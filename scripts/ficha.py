@@ -292,7 +292,7 @@ MARROM = "#5d4037"
 
 
 def pagina_parque(fig, y, pq):
-    """Bloco do parque (dados/parques.yaml): contatos, portarias, regras e de onde veio a informação."""
+    """Bloco do parque (regions/br/dados/parques.yaml): contatos, portarias, regras e de onde veio a informação."""
     import textwrap
     y = faixa(fig, y, f"PARQUE: {pq['nome']}"[:70], MARROM)
     c_ = pq.get("contatos") or {}
@@ -318,7 +318,7 @@ def pagina_parque(fig, y, pq):
     if pq.get("confiabilidade"):
         fonte += f" · {pq['confiabilidade']}"
     if pq.get("fontes"):
-        fonte += f" · {len(pq['fontes'])} fonte(s) em dados/parques.yaml"
+        fonte += f" · {len(pq['fontes'])} fonte(s) em regions/br/dados/parques.yaml"
     texto(fig, 0.07, y, fonte, fontsize=7.5, color=VERMELHO); y -= 0.024
     return y
 
@@ -541,7 +541,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     if na:
         na[-1]["proxima"] = km[-1] - na[-1]["ao_longo"]     # da última água até o fim
     secos = trechos_secos(na, km[-1])
-    abrigos = []   # curados (dados/parques.yaml) e do OSM ("não verificado"); só no GPX e aqui, nunca no .img
+    abrigos = []   # curados (regions/br/dados/parques.yaml) e do OSM ("não verificado"); só no GPX e aqui, nunca no .img
     for p in pts:
         if p["pref"] == "ABRIGO" and not carro:
             k, d = na_trilha(p, coords, km)

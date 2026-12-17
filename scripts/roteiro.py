@@ -294,7 +294,7 @@ NOMES_LUGAR = set()   # nomes de cidades/bairros da região (cmd_gpx preenche): 
 
 
 def e_abrigo(t):
-    """Abrigo de montanha do OSM, só como complemento dos curados em dados/parques.yaml (entra "não verificado").
+    """Abrigo de montanha do OSM, só como complemento dos curados em regions/br/dados/parques.yaml (entra "não verificado").
     Filtro estrito: alpine_hut, wilderness_hut ou shelter com nome de abrigo/refúgio/rancho; nada de hospedagem,
     ponto de ônibus, quiosque, nem nome que seja só de cidade. Os mapas .img continuam sem abrigos."""
     nome = sem_acento(t.get("name", "")).strip()
@@ -357,7 +357,11 @@ def ler_cnes(arq):
 
 
 def ler_parques():
-    arq = Path(os.environ.get("PARQUES") or Path(__file__).resolve().parent.parent / "dados" / "parques.yaml")
+    # PARQUES: arquivo do pacote regional do roteiro (gerar_roteiro.sh define); sem pacote, nenhum parque curado
+    arq = os.environ.get("PARQUES")
+    if not arq or not Path(arq).exists():
+        return []
+    arq = Path(arq)
     if not arq.exists():
         return []
     return (yaml.safe_load(arq.read_text(encoding="utf-8")) or {}).get("parques") or []
@@ -390,7 +394,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                 break
     gpx = gpxpy.gpx.GPX(); gpx.name = r["nome"]; atribuicao.atribuir_gpx(gpx)
     nomes_vistos = set(); avisos = []; contagem = {}
-    # Parques cadastrados (dados/parques.yaml): portarias e abrigos curados dentro do polígono
+    # Parques cadastrados (regions/br/dados/parques.yaml): portarias e abrigos curados dentro do polígono
     parques = []
     for pq in ler_parques():
         dentro = lambda lst: [x for x in lst or [] if x.get("lat") is not None and
@@ -445,7 +449,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                     desc.append(f"{rot}: {t[chave]}")
             gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=pt.y, longitude=pt.x, name=nome, symbol=sym,
                                                        description="; ".join(desc), type=cat))
-    # Parques cadastrados à mão (dados/parques.yaml): portarias dentro do polígono entram como PORT,
+    # Parques cadastrados à mão (regions/br/dados/parques.yaml): portarias dentro do polígono entram como PORT,
     # e o parque vai para WORK/parques.json (a ficha mostra contatos, regras, fonte e data da verificação)
     for pq in parques:
         for a_ in pq["abrigos"]:

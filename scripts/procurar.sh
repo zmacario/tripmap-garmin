@@ -4,8 +4,15 @@
 # Saída: lat, lon, tipo, nome, tipo/id do OSM
 source "$(dirname "$0")/lib.sh"
 TXT="$1"; LAT="$2"; LON="$3"; RAIO="${4:-25}"
-ENTRADA="${ENTRADA:-$DATA/osm/brazil-latest.osm.pbf}"
-[ -s "$ENTRADA" ] || ENTRADA=$("$ROOT/scripts/baixar_osm.sh" | tail -1)
+# Sem ENTRADA: o extrato da Geofabrik que cobre o ponto (qualquer país), baixado se preciso
+if [ -z "${ENTRADA:-}" ]; then
+  INDICE=$("$ROOT/scripts/indice_geofabrik.sh" | tail -1)
+  REG=$("$PY" -I "$ROOT/scripts/regiao.py" ponto "$LAT" "$LON" "$INDICE")
+  URLS=$(printf '%s\n' "$REG" | sed -n 's/^urls=//p')
+  [ -n "$URLS" ] || falha "nenhum extrato da Geofabrik cobre $LAT, $LON (lat/lon trocadas?)"
+  log "região: $(printf '%s\n' "$REG" | sed -n 's/^nomes=//p') | país: $(printf '%s\n' "$REG" | sed -n 's/^pais=//p')"
+  ENTRADA=$("$ROOT/scripts/baixar_osm.sh" $URLS | tail -1)
+fi
 W="$WORK/procurar"; mkdir -p "$W"
 read -r X1 Y1 X2 Y2 <<<"$("$PY" -I -c '
 import math, sys

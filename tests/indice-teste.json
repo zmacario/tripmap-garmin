@@ -1,0 +1,253 @@
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"id": "south-america",
+"name": "South America",
+"urls": {
+"pbf": "https://download.geofabrik.de/south-america-latest.osm.pbf"
+}
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-82,
+-56
+],
+[
+-34,
+-56
+],
+[
+-34,
+13
+],
+[
+-82,
+13
+],
+[
+-82,
+-56
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"id": "brazil",
+"name": "Brazil",
+"urls": {
+"pbf": "https://download.geofabrik.de/south-america/brazil-latest.osm.pbf"
+},
+"parent": "south-america",
+"iso3166-1:alpha2": [
+"BR"
+]
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-66,
+-34
+],
+[
+-34,
+-34
+],
+[
+-34,
+5
+],
+[
+-66,
+5
+],
+[
+-66,
+-34
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"id": "brazil/sudeste",
+"name": "Sudeste",
+"urls": {
+"pbf": "https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf"
+},
+"parent": "brazil"
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-53,
+-25
+],
+[
+-39,
+-25
+],
+[
+-39,
+-14
+],
+[
+-53,
+-14
+],
+[
+-53,
+-25
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"id": "brazil/sul",
+"name": "Sul",
+"urls": {
+"pbf": "https://download.geofabrik.de/south-america/brazil/sul-latest.osm.pbf"
+},
+"parent": "brazil"
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-58,
+-34
+],
+[
+-48,
+-34
+],
+[
+-48,
+-25
+],
+[
+-58,
+-25
+],
+[
+-58,
+-34
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"id": "chile",
+"name": "Chile",
+"urls": {
+"pbf": "https://download.geofabrik.de/south-america/chile-latest.osm.pbf"
+},
+"parent": "south-america",
+"iso3166-1:alpha2": [
+"CL"
+]
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-76,
+-56
+],
+[
+-67,
+-56
+],
+[
+-67,
+-17
+],
+[
+-76,
+-17
+],
+[
+-76,
+-56
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"id": "argentina",
+"name": "Argentina",
+"urls": {
+"pbf": "https://download.geofabrik.de/south-america/argentina-latest.osm.pbf"
+},
+"parent": "south-america",
+"iso3166-1:alpha2": [
+"AR"
+]
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-67,
+-56
+],
+[
+-53.5,
+-56
+],
+[
+-53.5,
+-22
+],
+[
+-67,
+-22
+],
+[
+-67,
+-56
+]
+]
+]
+]
+}
+}
+]
+}

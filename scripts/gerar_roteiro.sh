@@ -15,7 +15,6 @@ while [ $# -gt 0 ]; do case "$1" in
   --entrada) ENTRADA="$2"; shift 2;; --sem-cnes) SEM_CNES=1; shift;; --sem-curvas) SEM_CURVAS=1; shift;;
   --sem-ida-volta) SEM_IDA_VOLTA=1; shift;;
   *) falha "opção desconhecida: $1";; esac; done
-[ -n "$ENTRADA" ] || ENTRADA=$("$ROOT/scripts/baixar_osm.sh" | tail -1)
 RT="$ROOT/scripts/roteiro.py"
 # campo CHAVE[.SUBCHAVE] do roteiro.yaml (listas saem separadas por espaço)
 campo() {
@@ -32,6 +31,25 @@ PASSO=$(campo curvas.passo); [ -n "$PASSO" ] || PASSO="$CURVAS_PASSO"
 W="$WORK/roteiros/$(basename "$DIR")"; rm -rf "${W:?}"; mkdir -p "$W" "$DIR/saida"
 S="$DIR/saida"; rm -f "${S:?}"/*.img "${S:?}"/*.gpx "${S:?}"/*.txt
 T0=$(date +%s)
+
+# Região: país do roteiro, pacote regional (regions/<país>) e extrato(s) da Geofabrik que cobrem a área de busca
+# e o caminho até a partida. A partida entra no cálculo, mas nunca é impressa.
+CASA="${CASA:-$ROOT/casa.local.env}"
+INDICE=$("$ROOT/scripts/indice_geofabrik.sh" | tail -1)
+"$PY" -I "$ROOT/scripts/regiao.py" escolher "$DIR" "$INDICE" "$CASA" > "$W/regiao.txt" || falha "não consegui escolher a região do roteiro"
+rv() { sed -n "s/^$1=//p" "$W/regiao.txt"; }
+[ -n "$(rv regioes)" ] || falha "nenhum extrato da Geofabrik cobre os pontos do roteiro (coordenadas no mar ou trocadas lat/lon?)"
+[ "$(rv pontos_fora)" = 0 ] || falha "$(rv pontos_fora) ponto(s) do roteiro ficam fora de qualquer extrato: confira as coordenadas"
+[ "$(rv fora_km2)" -le 50 ] || log "AVISO: cerca de $(rv fora_km2) km² da área de busca ficam fora dos extratos (mar ou fronteira sem dados)"
+PACOTE_ID=$(rv pacote)
+log "região: $(rv nomes) | país: $(rv pais) | pacote regional: $PACOTE_ID"
+[ "$PACOTE_ID" != nenhum ] || log "AVISO: não há pacote regional para $(rv pais): só OpenStreetMap e fontes globais, confira os dados com mais cuidado"
+[ "$(rv paises)" = "$(rv pais)" ] || log "AVISO: o roteiro passa por mais de um país ($(rv paises)); as fontes oficiais vêm só do pacote de $(rv pais)"
+"$PY" -I "$ROOT/scripts/regiao.py" env "$PACOTE_ID" > "$W/pacote.env"; source "$W/pacote.env"
+PAIS_NOME="${PAIS_NOME:-$(rv nomes | cut -d';' -f1)}"; PAIS_ABREV="${PAIS_ABREV:-$(rv pais)}"
+printf 'PAIS_NOME=%q\nPAIS_ABREV=%q\n' "$PAIS_NOME" "$PAIS_ABREV" >> "$W/pacote.env"   # a prévia relê este arquivo
+export PARQUES="${PARQUES:-$PARQUES_PACOTE}"
+[ -n "$ENTRADA" ] || ENTRADA=$("$ROOT/scripts/baixar_osm.sh" $(rv urls) | tail -1)
 # Idade do mapa base: só avisa; a atualização é sob demanda (scripts/gerar_base.sh)
 aviso_base
 read -r BASE_DIAS BASE_MES <<<"$(idade_base)" || true
@@ -53,10 +71,14 @@ if [ -s "$W/membros.txt" ]; then
 fi
 "$PY" -I "$RT" poligono "$DIR" "$W" "$W/feicoes.geojsonseq" ${MEMBROS:+"$MEMBROS"}
 osmium extract --overwrite -s smart -p "$W/poligono.geojson" -o "$W/area.osm.pbf" "$W/regiao.osm.pbf"
+N_NOS=$(osmium fileinfo -e -g data.count.nodes "$W/area.osm.pbf" 2>/dev/null || echo 0)
+[ "${N_NOS:-0}" -gt 0 ] || falha "o extrato OSM não tem dados na área do roteiro: confira as coordenadas e a região"
 partes=("$W/area.osm.pbf")
 
 CNES_OSM=""; CNES_UFS=""
-if [ "$USAR_CNES" = 1 ] && [ "$SEM_CNES" = 0 ] && [ -n "$UFS" ]; then
+case " $FONTES_SAUDE " in *" cnes "*) TEM_CNES=1;; *) TEM_CNES=0;; esac
+[ "$TEM_CNES" = 1 ] && [ -z "$UFS" ] && log "AVISO: roteiro sem 'ufs:'; o CNES não será consultado"
+if [ "$USAR_CNES" = 1 ] && [ "$SEM_CNES" = 0 ] && [ "$TEM_CNES" = 1 ] && [ -n "$UFS" ]; then
   if "$PY" -I "$ROOT/scripts/fetch_cnes.py" "$W/cnes.osm" --ufs $UFS --bbox "$X1" "$Y1" "$X2" "$Y2" \
        --saida-ufs "$W/cnes_ufs.osm"; then
     CNES_OSM="$W/cnes.osm"; CNES_UFS="$W/cnes_ufs.osm"
@@ -78,7 +100,7 @@ FAMILY_ID_ROTEIRO=$F0; FAMILY_ID_CURVAS=$(( F0 + 1 ))
 printf 'roteiro_mapa: %s - Roteiro\ncurvas_mapa: %s - Curvas\nbase_mapa: %s Base\nfamilia_roteiro: %s\n' \
   "$NOME_MAPA_R" "$NOME_MAPA_R" "$NOME_MAPA" "$F0" > "$W/mapas.txt"
 ROTULO_MAPA="$NOME_MAPA_R - Roteiro" compilar "Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" "$S/${NOME}_mapa.img" \
-  --route --index --drive-on=right --name-tag-list=name,name:pt,int_name \
+  --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" \
   --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines \
   --generate-sea=multipolygon,extend-sea-sectors,close-gaps=6000
 
@@ -102,7 +124,6 @@ fi
 
 # Ida e volta de carro (falha não derruba o roteiro; sem coordenadas de partida, só avisa)
 if [ "$SEM_IDA_VOLTA" = 0 ]; then
-  CASA="${CASA:-$ROOT/casa.local.env}"
   "$PY" -I "$ROOT/scripts/ida_volta.py" "$DIR" "$W" "$ENTRADA" "$CASA" ${CNES_UFS:+"$CNES_UFS"} \
     || log "AVISO: ida e volta não gerada"
 fi
@@ -116,6 +137,7 @@ MPLCONFIGDIR="$W/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$DIR" "$W" "$HGT_DIR" "
 {
   echo "roteiro: $(campo nome)"; echo "gerado: $(date '+%Y-%m-%d %H:%M')"
   echo "osm: $(osmium fileinfo -g header.option.osmosis_replication_timestamp "$ENTRADA" 2>/dev/null || echo '?')"
+  grep -E '^(regioes|pais|paises|pacote|fora_km2)=' "$W/regiao.txt" | sed 's/=/: /'
   cat "$W/poligono.txt" "$W/pontos.txt"
   # ida e volta: só distância, tempo e contagens (as coordenadas da partida ficam de fora)
   [ -f "$W/ida_volta.txt" ] && cat "$W/ida_volta.txt"

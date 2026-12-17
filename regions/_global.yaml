@@ -1,0 +1,14 @@
+# Núcleo global: o que vale em qualquer país quando não há pacote regional, ou o que o pacote não redefine.
+# Ordem das fontes: a primeira disponível vence; o OSM entra sempre como base do desenho do mapa.
+nome: Global (OpenStreetMap e fontes globais)
+mapa:
+  pais_nome: ""            # vazio = nome do extrato da Geofabrik
+  pais_abrev: ""
+  mao: right               # mão de direção (right/left), para o roteamento do mkgmap
+  tags_nome: name,int_name,name:en
+emergencia:
+  geral: "112"             # número internacional; confira o número local antes de sair
+fontes:
+  saude: [osm]
+  areas_protegidas: [osm]
+  relevo: [view1, view3]   # Viewfinder Panoramas (cobre altas latitudes); SRTM com credencial em casa.local.env

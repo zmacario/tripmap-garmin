@@ -53,7 +53,7 @@ compilar() {
     --series-name="$rotulo" --family-name="$rotulo" \
     --description="$rotulo $(date +%Y-%m-%d)" \
     --copyright-message="${COPYRIGHT_MAPA:-$COPYRIGHT_OSM}" \
-    --country-name=Brasil --country-abbr=BRA --latin1 --gmapsupp --output-dir="$o" \
+    --country-name="${PAIS_NOME:-Brasil}" --country-abbr="${PAIS_ABREV:-BRA}" --latin1 --gmapsupp --output-dir="$o" \
     "$@" -c "$t/template.args" > "$o/mkgmap.log" 2>&1 || { tail -20 "$o/mkgmap.log"; falha "mkgmap falhou ($nome)"; }
   grep -q "Number of MapFailedExceptions: 0" "$o/mkgmap.log" || { tail -20 "$o/mkgmap.log"; falha "mkgmap reportou falhas ($nome)"; }
   mkdir -p "$(dirname "$saida")"
