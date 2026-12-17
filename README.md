@@ -1,0 +1,74 @@
+# roteiro-garmin
+
+Mapas Garmin para o **GPSMAP 64s** gerados por **roteiro** (ex.: "trekking ao Morro do Açu"), com foco em
+aventura outdoor e confiabilidade em situação de sobrevivência: pontos de suporte à vida, trilhas com
+dificuldade, curvas de nível, portarias de parques e estacionamentos. Tudo roda no Mac.
+
+## Estrutura
+```
+config.env            configuração geral (versionada)
+casa.local.env        ponto de partida e senhas (local, fora do Git)
+scripts/              ferramentas (bash + Python)
+style/base            regras "Brasil Vida" inseridas no estilo default do mkgmap
+style/curvas          estilo da camada de curvas de nível
+base/                 brasil-base_AAAA-MM.img: mapa leve do Brasil, reserva permanente no aparelho
+roteiros/AAAA-MM-DD_nome-curto/
+    roteiro.yaml  gpx-origem/  saida/{nome_mapa.img, nome_curvas.img, nome_rota.gpx, nome_ficha.pdf, previa.html}
+```
+
+## Uso
+```
+scripts/setup.sh                 # instala Java, osmium, mkgmap, splitter e Python (Homebrew)
+tests/teste_rapido.sh            # teste de fumaça, sem internet (inclui tests/teste_tsbrasil.sh)
+scripts/gerar_base.sh            # baixa o OSM do Brasil e gera base/brasil-base_AAAA-MM.img
+scripts/instalar.sh base         # copia para o 64s (USB, armazenamento em massa), confere SHA-256
+```
+O instalador só remove do aparelho arquivos que ele mesmo instalou (`Garmin/roteiro-garmin.manifest`) e só
+depois de conferir a cópia nova. Mapas de outras origens não são tocados.
+
+### Mapa base transparente
+O mapa base é uma camada transparente (prioridade de desenho 26, em `config.env`): fica por cima do TS-Brasil
+(opaco, prioridade 25) sem esconder as ruas dele, e só acrescenta estradas, cidades e pontos de apoio. Para
+conferir família, prioridade e transparência de qualquer .img: `scripts/info_img.py MAPA.img`.
+
+### Nomes dos mapas no aparelho
+Cada roteiro aparece em Configurar > Mapa > Informações do mapa com o próprio nome, por exemplo
+"Serra Fina - Roteiro" e "Serra Fina - Curvas" (o base continua "Brasil Vida Base"). O nome vem do campo
+opcional `nome_mapa` do roteiro.yaml (até 20 caracteres, sem acento) ou do `nome_curto`. Cada roteiro usa
+famílias Garmin próprias (7000–9701, derivadas do `nome_curto`), as mesmas da prévia no BaseCamp.
+
+### Hospitais, telefones e parques
+- CNES: as respostas da API de Dados Abertos ficam em cache mensal em `data/cnes/AAAAMM/` (o mesmo mês não
+  baixa de novo). A ida e volta usa os hospitais e pronto-socorros de todas as UFs do roteiro.
+- O mesmo hospital no OSM e no CNES (até 150 m, ou nome parecido até 1,5 km) vira um só, com o telefone de
+  qualquer das fontes (`scripts/saude.py`). Quem continua sem telefone e tem código CNES é consultado no
+  endpoint individual da API (cache em `data/cnes/detalhe/`; `CNES_DETALHE=0` desliga).
+- `dados/parques.yaml` (versionado, só dados públicos, curadoria manual): contatos, regras e portarias de
+  parques. Portaria dentro do polígono do roteiro entra no GPX como `PORT` e a ficha ganha a seção do parque,
+  com a fonte, a data da verificação e a confiabilidade.
+
+### TS-Brasil (Tracksource), atualização opcional
+```
+scripts/instalar.sh tsbrasil                      # compara a versão do cartão com a do site
+scripts/instalar.sh tsbrasil --arquivo ~/Downloads/ARQUIVO.zip   # troca, depois de baixado
+```
+O TS-Brasil é de terceiros (licença CC BY-NC-ND 2.5 BR) e é copiado sem modificação. O site pede que a
+pessoa aceite a licença antes de baixar, então o download é manual: em
+https://www.tracksource.org.br/desenv/tabela_mapsets.php, linha "Para cópia direta na memória do GPS
+Garmin ou no cartão SD". O script confere a assinatura do .img, faz backup do atual (só se ainda não houver cópia com o mesmo SHA-256) em
+`backup/tsbrasil/<versão>/` com SHA-256 (nunca apagado), pede confirmação e confere o SHA-256 no cartão.
+
+### Ruas sumidas no aparelho
+Se as ruas do TS-Brasil não aparecem mesmo com só ele ativo em Informações do mapa: na tela do mapa,
+MENU > Configurar mapa > MENU > Restaurar padrões (Restore Defaults) e **depois desligue e ligue o aparelho**
+(sem reiniciar a mudança não tem efeito). Isso só volta as opções de exibição do mapa ao padrão; não apaga mapas,
+trilhas nem waypoints. Para conferir os arquivos: `scripts/info_img.py MAPA.img`.
+
+## Fontes
+OpenStreetMap via Geofabrik (ODbL, "© OpenStreetMap contributors"), CNES/DataSUS (dados abertos), relevo
+Viewfinder Panoramas / NASA SRTM. Google Maps e BirdsEye não são usados: os termos proíbem extrair os dados.
+GPX do Wikiloc são baixados manualmente pelo usuário, para uso pessoal, e não entram no Git.
+
+## Status
+- Fase 1 (fundação) e fase 2 (mapa base): implementadas; teste de fumaça passa.
+- Fases 3 a 6 (roteiros, curvas, ida e volta, prévia, ficha, skill): ainda não.

@@ -1,0 +1,11 @@
+# Roteiro de teste sem trilha: viagem de carro até um destino (dados sintéticos de tests/amostra.osm)
+nome: Viagem de carro a Vila Teste
+nome_curto: vila-teste
+tipo: carro
+ufs: [RJ]
+margem_km: 2
+busca_km: 10
+pontos:
+  - {nome: Vila Teste, lat: -22.4597, lon: -43.0146}
+curvas:
+  passo: 20

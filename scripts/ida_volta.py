@@ -1,0 +1,418 @@
+#!/usr/bin/env python3
+"""Ida e volta de carro: da partida (casa ou `partida:` do roteiro.yaml) até o início da trilha.
+
+Uso: ida_volta.py DIR_ROTEIRO WORK ENTRADA.osm.pbf CASA.env [CNES.osm]
+Grava saida/<nome>_ida_volta.gpx (trajeto + CASA + postos, hospitais e polícia ao longo da via) e
+WORK/ida_volta.json (resumo para a ficha). A volta é o mesmo trajeto ao contrário.
+Roteamento offline: grafo das vias de carro do OSM e menor caminho por tempo (scipy). Nada sai do Mac.
+Privacidade: as coordenadas da partida nunca vão para o console nem para o relatório.
+Saída 3 = sem coordenadas de partida.
+"""
+import json, math, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import numpy as np
+import yaml
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
+from scipy.spatial import cKDTree
+from shapely.geometry import LineString, Point
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import saude  # noqa: E402
+FUSAO = __import__("os").environ.get("CNES_FUSAO", "1") != "0"
+
+VIAS = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
+        "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link", "service", "track"]
+VELOCIDADE = {"motorway": 100, "trunk": 80, "primary": 65, "secondary": 55, "tertiary": 45, "unclassified": 35,
+              "residential": 25, "living_street": 10, "service": 15, "track": 12}
+SO_NAS_PONTAS = {"service", "track"}   # só perto da partida e do destino
+TRAVESSIA_KM = 2.0    # fim da trilha a mais disso do início: volta sai do fim (travessia)
+PONTAS_KM = 3.0
+SEM_ASFALTO = {"unpaved", "dirt", "gravel", "ground", "earth", "sand", "mud", "grass", "fine_gravel", "compacted"}
+MARGEM_KM = 15
+MAX_PONTOS = 5000
+
+
+def ler_env(arq):
+    vals = {}
+    if arq and Path(arq).is_file():
+        for linha in Path(arq).read_text(encoding="utf-8").splitlines():
+            m = re.match(r'\s*([A-Z0-9_]+)\s*=\s*"?([^"#]*?)"?\s*(#.*)?$', linha)
+            if m and m.group(2).strip():
+                vals[m.group(1)] = m.group(2).strip()
+    return vals
+
+
+def km_entre(lon1, lat1, lon2, lat2):
+    la1, lo1, la2, lo2 = map(math.radians, (lat1, lon1, lat2, lon2))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(min(1, h)))
+
+
+def velocidade(p):
+    hw = p.get("highway", "")
+    v = VELOCIDADE.get(hw.replace("_link", ""), 30) * (0.7 if hw.endswith("_link") else 1)
+    m = re.match(r"\s*(\d+)", str(p.get("maxspeed", "")))
+    if m and 5 <= int(m.group(1)) <= 130:
+        v = int(m.group(1)) * 0.85
+    if p.get("surface") in SEM_ASFALTO or hw == "track":
+        v *= 0.6
+    return max(v, 5)
+
+
+def sentido(p):
+    o = str(p.get("oneway", "")).lower()
+    if o in ("yes", "true", "1") or p.get("junction") in ("roundabout", "circular"):
+        return 1
+    if o == "-1":
+        return -1
+    return 0
+
+
+def osmium(*args):
+    subprocess.run(["osmium", *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def geojsonseq(arq):
+    with open(arq, encoding="utf-8") as f:
+        for linha in f:
+            linha = linha.strip().lstrip("\x1e")
+            if linha:
+                yield json.loads(linha)
+
+
+def main(d, work, entrada, casa_env, cnes=None):
+    t0 = time.time()
+    d, work = Path(d), Path(work)
+    r = yaml.safe_load((d / "roteiro.yaml").read_text(encoding="utf-8"))
+    nome = r["nome_curto"]
+    # Partida
+    if r.get("partida"):
+        p0 = r["partida"]; partida = {"nome": p0.get("nome", "Partida"), "lat": float(p0["lat"]), "lon": float(p0["lon"]), "casa": False}
+    else:
+        env = ler_env(casa_env)
+        if not (env.get("CASA_LAT") and env.get("CASA_LON")):
+            print(f"AVISO: sem coordenadas de partida (CASA_LAT e CASA_LON em {Path(casa_env).name}, ou partida: no "
+                  "roteiro.yaml); ida e volta não gerada", file=sys.stderr)
+            sys.exit(3)
+        partida = {"nome": "Casa", "lat": float(env["CASA_LAT"]), "lon": float(env["CASA_LON"]), "casa": True}
+    # Destino: início da trilha; num roteiro sem trilha (ex.: viagem de carro), o primeiro ponto do roteiro
+    arq_trac = work / "tracado.geojson"
+    if arq_trac.exists():
+        trac = json.loads(arq_trac.read_text(encoding="utf-8"))["geometry"]
+        c0 = trac["coordinates"][0] if trac["type"] == "LineString" else trac["coordinates"][0][0]
+    else:
+        c0 = (float(r["pontos"][0]["lon"]), float(r["pontos"][0]["lat"]))
+    destino = {"nome": r["pontos"][0]["nome"], "lon": c0[0], "lat": c0[1]}
+    # Travessia: a trilha termina longe do início; a volta sai do fim da trilha
+    fim = None
+    if arq_trac.exists():
+        c1 = trac["coordinates"][-1] if trac["type"] == "LineString" else trac["coordinates"][-1][-1]
+        if km_entre(c0[0], c0[1], c1[0], c1[1]) > TRAVESSIA_KM:
+            ult = r["pontos"][min(r.get("trilha", {}).get("trecho", [0, len(r["pontos"]) - 1])[1], len(r["pontos"]) - 1)]
+            fim = {"nome": ult["nome"], "lon": c1[0], "lat": c1[1]}
+    extremos = [partida, destino] + ([fim] if fim else [])
+
+    # Recorte e filtros
+    lat_m = (partida["lat"] + destino["lat"]) / 2
+    dlat, dlon = MARGEM_KM / 110.6, MARGEM_KM / (111.3 * math.cos(math.radians(lat_m)))
+    bb = (min(q["lon"] for q in extremos) - dlon, min(q["lat"] for q in extremos) - dlat,
+          max(q["lon"] for q in extremos) + dlon, max(q["lat"] for q in extremos) + dlat)
+    w = work / "ida_volta"; w.mkdir(exist_ok=True)
+    osmium("extract", "--overwrite", "-s", "complete_ways", "-b", ",".join(f"{v:.5f}" for v in bb),
+           "-o", str(w / "area.osm.pbf"), str(entrada))
+    osmium("tags-filter", "--overwrite", "-o", str(w / "vias.osm.pbf"), str(w / "area.osm.pbf"), "w/highway=" + ",".join(VIAS))
+    osmium("export", "--overwrite", "-f", "geojsonseq", "--geometry-types=linestring", "-o", str(w / "vias.geojsonseq"),
+           str(w / "vias.osm.pbf"))
+    osmium("tags-filter", "--overwrite", "-o", str(w / "pois.osm.pbf"), str(w / "area.osm.pbf"),
+           "nw/amenity=fuel,hospital,clinic,police", "n/place=city,town")
+    osmium("export", "--overwrite", "-f", "geojsonseq", "-o", str(w / "pois.geojsonseq"), str(w / "pois.osm.pbf"))
+
+    # Grafo: nós compartilhados por coordenada; peso = tempo (s)
+    idx, coords = {}, []
+    def no(c):
+        k = (round(c[0], 7), round(c[1], 7))
+        if k not in idx:
+            idx[k] = len(coords); coords.append(k)
+        return idx[k]
+    ori, dst, peso, dist, sem_asf = [], [], [], [], []
+    for f in geojsonseq(w / "vias.geojsonseq"):
+        p = f.get("properties", {}); cs = f["geometry"]["coordinates"]
+        hw = p.get("highway", "")
+        if hw in SO_NAS_PONTAS and not any(
+                km_entre(cs[i][0], cs[i][1], q["lon"], q["lat"]) <= PONTAS_KM for i in (0, -1) for q in extremos):
+            continue
+        v, s = velocidade(p), sentido(p)
+        unp = p.get("surface") in SEM_ASFALTO or hw == "track"
+        for a, b in zip(cs, cs[1:]):
+            ia, ib = no(a), no(b)
+            km = km_entre(a[0], a[1], b[0], b[1])
+            t = km / v * 3600
+            if s >= 0:
+                ori.append(ia); dst.append(ib); peso.append(t); dist.append(km); sem_asf.append(unp)
+            if s <= 0:
+                ori.append(ib); dst.append(ia); peso.append(t); dist.append(km); sem_asf.append(unp)
+    if not coords:
+        print("AVISO: nenhuma via de carro no recorte; ida e volta não gerada", file=sys.stderr); sys.exit(4)
+    n = len(coords)
+    xy = np.array(coords)
+    escala = math.cos(math.radians(lat_m))
+    arvore = cKDTree(np.c_[xy[:, 0] * escala, xy[:, 1]])
+    avisos = []
+    def prender(q, rot):
+        dd, i = arvore.query([q["lon"] * escala, q["lat"]])
+        km = km_entre(q["lon"], q["lat"], coords[i][0], coords[i][1])
+        if km > 1:
+            avisos.append(f"{rot} fica a {km:.1f} km da via de carro mais próxima")
+        return int(i)
+    i_ori, i_dst = prender(partida, "a partida"), prender(destino, "o início da trilha")
+    # Arestas paralelas: fica a mais rápida
+    ordem = np.lexsort((np.array(peso), np.array(dst), np.array(ori)))
+    vistos, sel = set(), []
+    for k in ordem:
+        par = (ori[k], dst[k])
+        if par not in vistos:
+            vistos.add(par); sel.append(k)
+    sel = np.array(sel)
+    O, D = np.array(ori)[sel], np.array(dst)[sel]
+    P, K, U = np.array(peso)[sel], np.array(dist)[sel], np.array(sem_asf)[sel]
+    g = csr_matrix((P, (O, D)), shape=(n, n))
+    i_fim = prender(fim, "o fim da trilha") if fim else None
+    aresta = {(int(a), int(b)): (k, u) for a, b, k, u in zip(O, D, K, U)}
+    kx, ky = 111.3 * escala, 110.6
+
+    # Pontos de interesse do recorte (postos, hospitais, polícia, cidades)
+    feic = []
+    for f in geojsonseq(w / "pois.geojsonseq"):
+        g_ = f.get("geometry") or {}
+        c = g_.get("coordinates")
+        if g_.get("type") != "Point":
+            if not c:
+                continue
+            pts = c[0] if g_.get("type") == "Polygon" else (c[0][0] if g_.get("type") == "MultiPolygon" else c)
+            c = [sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)]
+        feic.append((f.get("properties", {}), c[0], c[1]))
+    if cnes and Path(cnes).exists():
+        for nd in ET.parse(cnes).getroot().iter("node"):
+            feic.append(({t.get("k"): t.get("v") for t in nd.iter("tag")}, float(nd.get("lon")), float(nd.get("lat"))))
+
+    def sem_dup(itens, fundir=False):
+        """Tira duplicatas (até 150 m). Hospitais: o mesmo no OSM e no CNES (perto, ou nome parecido até 1,5 km)
+        vira um só, com o telefone, o código CNES e o 24h de qualquer das fontes."""
+        out = []
+        for it in sorted(itens, key=lambda x: (x["km"], x["dist_m"])):
+            igual = next((o for o in out if (saude.mesmo_estab(it, o) if fundir and FUSAO
+                                             else km_entre(it["lon"], it["lat"], o["lon"], o["lat"]) <= 0.15)), None)
+            if igual is None:
+                out.append(it)
+            elif fundir and FUSAO:
+                saude.fundir(igual, it)
+        return out
+
+    def percorrer(i_a, i_b, volta=False):
+        """Menor caminho de carro de i_a a i_b, com postos, hospitais, polícia e cidades ao longo dele.
+        Na volta, o posto de destaque é o primeiro depois da terra (onde se reabastece ao sair)."""
+        tempos, pred = dijkstra(g, directed=True, indices=i_a, return_predecessors=True)
+        if not np.isfinite(tempos[i_b]):
+            return None
+        caminho = [i_b]
+        while caminho[-1] != i_a:
+            caminho.append(int(pred[caminho[-1]]))
+        caminho.reverse()
+        km_acum, prim_unp, ult_unp = [0.0], None, None
+        for a, b in zip(caminho, caminho[1:]):
+            k, u = aresta[(a, b)]
+            if u and prim_unp is None:
+                prim_unp = km_acum[-1]
+            km_acum.append(km_acum[-1] + k)
+            if u:
+                ult_unp = km_acum[-1]
+        total_km, total_min = km_acum[-1], tempos[i_b] / 60
+        linha = LineString([coords[i] for i in caminho])
+        simp, tol = linha, 0.00001
+        while len(simp.coords) > MAX_PONTOS:
+            tol *= 2; simp = linha.simplify(tol, preserve_topology=False)
+        linha_km = LineString([(x * kx, y * ky) for x, y in linha.coords])
+        fator = total_km / linha_km.length if linha_km.length else 1   # ajusta à soma geodésica
+
+        def ao_longo(lon, lat):
+            pk = Point(lon * kx, lat * ky)
+            return linha_km.project(pk) * fator, linha_km.distance(pk)
+
+        postos, hosp, pol, cidades = [], [], [], []
+        for t, lon, lat in feic:
+            a = t.get("amenity")
+            if t.get("place") in ("city", "town") and t.get("name"):
+                km, dd = ao_longo(lon, lat)
+                if dd <= 3:
+                    cidades.append({"nome": t["name"], "lat": lat, "lon": lon, "km": round(km, 1), "cidade": t["place"] == "city"})
+                continue
+            e_hosp = a == "hospital" or (a == "clinic" and t.get("emergency") == "yes")
+            if a not in ("fuel", "police") and not e_hosp:
+                continue
+            km, dd = ao_longo(lon, lat)
+            item = {"nome": t.get("name") or t.get("brand") or {"fuel": "posto", "police": "policia"}.get(a, "hospital"),
+                    "lat": lat, "lon": lon, "km": round(km, 1), "dist_m": round(dd * 1000), "tel": t.get("phone", "")}
+            if e_hosp:
+                item.update({k: v for k, v in saude.de_tags(t, lon, lat).items() if k in ("cnes", "h24", "fonte")})
+            if a == "fuel" and dd <= 0.3:
+                postos.append(item)
+            elif a == "police" and dd <= 0.2:
+                pol.append(item)
+            elif e_hosp and dd <= 5:
+                hosp.append(item)
+        postos, pol = sem_dup(postos), sem_dup(pol)
+        hosp_unicos = sem_dup(hosp, fundir=True)
+        hosp_sel = []
+        for ini in np.arange(0, max(total_km, 0.1), 30):
+            trecho = [h for h in hosp_unicos if ini <= h["km"] < ini + 30]
+            if trecho:
+                hosp_sel.append(min(trecho, key=lambda h: h["dist_m"]))
+        # Cidades pelo caminho (para o mapa geral da ficha): as maiores, espaçadas de 25 km
+        vias_cid = []
+        for c in sorted(cidades, key=lambda c: (not c["cidade"], c["km"])):
+            if all(abs(c["km"] - o["km"]) >= 25 for o in vias_cid):
+                vias_cid.append(c)
+        vias_cid.sort(key=lambda c: c["km"])
+        terra = None
+        km_terra = ult_unp if volta else prim_unp
+        if km_terra is not None:
+            q = linha_km.interpolate(km_terra / fator)
+            terra = {"km": round(km_terra, 1), "lat": q.y / ky, "lon": q.x / kx}
+        if volta:   # primeiro posto já no asfalto, saindo da trilha
+            depois = [p for p in postos if p["km"] >= (ult_unp or 0)]
+            destaque = depois[0] if depois else None
+        else:       # último posto antes da terra (ou do fim)
+            limite = prim_unp if prim_unp is not None else total_km
+            antes = [p for p in postos if p["km"] <= limite]
+            destaque = antes[-1] if antes else None
+        return {"km": total_km, "min": total_min, "simp": simp, "postos": postos, "hosp": hosp_sel, "pol": pol,
+                "cidades": vias_cid, "terra": terra, "destaque": destaque, "prim_unp": prim_unp, "ult_unp": ult_unp}
+
+    ida = percorrer(i_ori, i_dst)
+    if ida is None:
+        print("AVISO: não há caminho de carro entre a partida e o início da trilha no recorte", file=sys.stderr); sys.exit(4)
+    vol = None
+    if fim:
+        vol = percorrer(i_fim, i_ori, volta=True)
+        if vol is None:
+            avisos.append("não há caminho de carro entre o fim da trilha e a partida; só a ida foi gerada")
+
+    # Estacionamento/portaria final, do GPX da trilha
+    finais = []
+    gpx_trilha = d / "saida" / f"{nome}_rota.gpx"
+    if gpx_trilha.exists():
+        ns = {"g": "http://www.topografix.com/GPX/1/1"}
+        for wp in ET.parse(gpx_trilha).getroot().findall("g:wpt", ns):
+            nm = wp.findtext("g:name", "", ns)
+            if nm.split(" ")[0] in ("ESTAC", "PORT"):
+                la, lo = float(wp.get("lat")), float(wp.get("lon"))
+                if any(km_entre(lo, la, q["lon"], q["lat"]) <= 2 for q in ([destino] + ([fim] if fim else []))):
+                    finais.append((nm, la, lo, wp.findtext("g:sym", "Parking Area", ns)))
+
+    # GPX
+    import gpxpy.gpx
+    gpx = gpxpy.gpx.GPX(); gpx.name = f"Ida e volta: {r['nome']}"; gpx.creator = "roteiro-garmin"
+    def wpt(nm, lat, lon, sym, desc=""):
+        gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=lat, longitude=lon, name=nm[:40], symbol=sym, description=desc))
+    if partida["casa"]:
+        wpt("CASA", partida["lat"], partida["lon"], "Residence", "partida da ida e volta")
+    else:
+        wpt(f"PARTIDA {partida['nome']}", partida["lat"], partida["lon"], "Flag, Blue", "partida da ida e volta")
+    sem_trilha = not arq_trac.exists()
+    wpt(f"{'DESTINO' if sem_trilha else 'INICIO'} {destino['nome']}", destino["lat"], destino["lon"],
+        "Flag, Red" if sem_trilha else "Trail Head", f"km {ida['km']:.1f} da ida; " + ("destino" if sem_trilha else "início da trilha"))
+    if fim and vol:
+        wpt(f"FIM {fim['nome']}", fim["lat"], fim["lon"], "Trail Head", f"fim da trilha; início da volta ({vol['km']:.1f} km)")
+    nomes, postos_gpx = set(), []
+    def unico(nm):
+        base, k = nm[:40], 2
+        while nm[:40] in nomes:
+            nm = f"{base[:36]} {k}"; k += 1
+        nomes.add(nm[:40]); return nm[:40]
+    # Hospitais escolhidos ainda sem telefone: consulta individual no CNES (cache em data/cnes/detalhe)
+    tel_detalhe = saude.completar_telefones([h for t in (ida, vol) if t for h in t["hosp"]])
+    for sentido_, t in (("ida", ida), ("volta", vol)):
+        if not t:
+            continue
+        for pre, sym, itens in (("POSTO", "Gas Station", t["postos"]), ("PS", "Medical Facility", t["hosp"]),
+                                ("POL", "Police Station", t["pol"])):
+            for it in itens:
+                if any(km_entre(it["lon"], it["lat"], o[0], o[1]) <= 0.15 for o in postos_gpx):
+                    continue   # já entrou pela ida
+                postos_gpx.append((it["lon"], it["lat"]))
+                desc = f"km {it['km']:.1f} da {sentido_}; a {it['dist_m']} m da via" + (f"; tel: {it['tel']}" if it["tel"] else "")
+                if it.get("h24"):
+                    desc += "; 24h"
+                if pre == "POSTO" and t["destaque"] is it:
+                    desc += ("; PRIMEIRO POSTO depois da terra na volta" if sentido_ == "volta"
+                             else "; ÚLTIMO POSTO antes do fim" + (" do asfalto" if t["prim_unp"] is not None else ""))
+                wpt(unico(f"{pre} {it['nome']}"), it["lat"], it["lon"], sym, desc)
+    for nm, la, lo, sym in finais:
+        wpt(unico(nm), la, lo, sym, "perto da trilha")
+    def trilha_gpx(rotulo, t, desc):
+        trk = gpxpy.gpx.GPXTrack(name=rotulo[:60], description=desc)
+        gpx.tracks.append(trk)
+        trk.segments.append(gpxpy.gpx.GPXTrackSegment([gpxpy.gpx.GPXTrackPoint(y, x) for x, y in t["simp"].coords]))
+    if vol:
+        trilha_gpx(f"IDA {partida['nome']} > {destino['nome']}", ida, f"{ida['km']:.1f} km, ~{ida['min']:.0f} min")
+        trilha_gpx(f"VOLTA {fim['nome']} > {partida['nome']}", vol, f"{vol['km']:.1f} km, ~{vol['min']:.0f} min")
+    else:
+        trilha_gpx(f"IDA {partida['nome']} > {destino['nome']}", ida,
+                   f"{ida['km']:.1f} km, ~{ida['min']:.0f} min; a volta é o mesmo trajeto ao contrário")
+    arq = d / "saida" / f"{nome}_ida_volta.gpx"
+    arq.write_text(gpx.to_xml(), encoding="utf-8")
+    if partida["casa"]:
+        arq.chmod(0o600)   # tem as coordenadas da casa
+
+    def resumo_de(t, volta=False):
+        u = t["destaque"]
+        return {"km": round(t["km"], 1), "min": round(t["min"]), "pontos_trajeto": len(t["simp"].coords),
+                "primeiro_sem_asfalto_km": None if t["prim_unp"] is None else round(t["prim_unp"], 1),
+                "ultimo_sem_asfalto_km": None if t["ult_unp"] is None else round(t["ult_unp"], 1),
+                ("primeiro_posto" if volta else "ultimo_posto"): u and {k: u[k] for k in ("nome", "km", "tel", "lat", "lon")},
+                "inicio_terra" if not volta else "fim_terra": t["terra"], "cidades": t["cidades"],
+                "postos": [{k: p[k] for k in ("nome", "km", "dist_m", "tel", "lat", "lon")} for p in t["postos"]],
+                "hospitais": [{k: h[k] for k in ("nome", "km", "dist_m", "tel", "lat", "lon")} for h in t["hosp"]],
+                "n_hospitais": len(t["hosp"]), "n_policia": len(t["pol"]),
+                "hospitais_com_tel": sum(1 for h in t["hosp"] if h["tel"])}
+    resumo = {"partida": "casa" if partida["casa"] else partida["nome"], "destino": destino["nome"], **resumo_de(ida)}
+    if vol:
+        resumo["volta"] = {"de": fim["nome"], **resumo_de(vol, volta=True)}
+        # trajeto da volta, para a ficha desenhar (sem a ponta perto da partida: a ficha corta)
+        resumo["volta"]["trajeto"] = [[round(x, 5), round(y, 5)] for x, y in vol["simp"].coords]
+    resumo["tel_consulta_individual"] = tel_detalhe
+    resumo["avisos"] = avisos
+    resumo["calculo_s"] = round(time.time() - t0, 1)
+    (work / "ida_volta.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=1), encoding="utf-8")
+    if partida["casa"]:
+        (work / "ida_volta.json").chmod(0o600)
+    with open(work / "ida_volta.txt", "w", encoding="utf-8") as f:
+        f.write(f"ida_volta_km: {ida['km']:.1f}\nida_volta_min: {ida['min']:.0f}\nida_volta_postos: {len(ida['postos'])}\n"
+                f"ida_volta_hospitais: {len(ida['hosp'])}\nida_volta_policia: {len(ida['pol'])}\n")
+        if vol:
+            f.write(f"volta_km: {vol['km']:.1f}\nvolta_min: {vol['min']:.0f}\nvolta_postos: {len(vol['postos'])}\n"
+                    f"volta_hospitais: {len(vol['hosp'])}\nvolta_policia: {len(vol['pol'])}\n")
+        f.write(f"ida_volta_hospitais_com_tel: {sum(1 for t in (ida, vol) if t for h in t['hosp'] if h['tel'])}\n"
+                f"ida_volta_tel_consulta_individual: {tel_detalhe}\n")
+        f.write(f"ida_volta_calculo_s: {time.time() - t0:.0f}\n")
+        for a in avisos:
+            f.write(f"aviso: ida e volta: {a}\n")
+    def hm(mi):
+        h, m = divmod(int(round(mi)), 60); return f"{h}h{m:02d}"
+    txt = (f"ida e volta: {ida['km']:.1f} km, ~{hm(ida['min'])}; {len(ida['postos'])} postos, {len(ida['hosp'])} hospitais, "
+           f"{len(ida['pol'])} polícia")
+    if vol:
+        txt += (f" | volta (travessia, do fim da trilha): {vol['km']:.1f} km, ~{hm(vol['min'])}; {len(vol['postos'])} postos, "
+                f"{len(vol['hosp'])} hospitais, {len(vol['pol'])} polícia")
+    print(f"{txt}; grafo {n} nós; {arq.name} {arq.stat().st_size // 1024} KB; cálculo {time.time() - t0:.0f} s", file=sys.stderr)
+    for a in avisos:
+        print("AVISO: " + a, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 5:
+        sys.exit(__doc__)
+    main(*sys.argv[1:6])

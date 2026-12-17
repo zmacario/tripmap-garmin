@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Fase 3: gera os mapas de um roteiro a partir de roteiros/DIR/roteiro.yaml.
+# Saída em roteiros/DIR/saida/: <nome>_mapa.img, <nome>_curvas.img, <nome>_rota.gpx, <nome>_ficha.pdf, relatorio.txt
+# A ficha usa os contatos de confiança de CONTATOS (padrão: contatos.local.env, fora do Git).
+# Ida e volta de carro (<nome>_ida_volta.gpx) parte de CASA (padrão: casa.local.env, CASA_LAT/CASA_LON) ou do
+# campo partida: do roteiro.yaml; as coordenadas da partida nunca vão para o console.
+# Uso: scripts/gerar_roteiro.sh roteiros/AAAA-MM-DD_nome-curto [--entrada ARQ.osm.pbf] [--sem-cnes] [--sem-curvas]
+#      [--sem-ida-volta]
+source "$(dirname "$0")/lib.sh"
+DIR="${1:-}"; shift || true
+[ -f "$DIR/roteiro.yaml" ] || falha "não achei $DIR/roteiro.yaml"
+DIR="$(cd "$DIR" && pwd)"
+ENTRADA=""; SEM_CNES=0; SEM_CURVAS=0; SEM_IDA_VOLTA=0
+while [ $# -gt 0 ]; do case "$1" in
+  --entrada) ENTRADA="$2"; shift 2;; --sem-cnes) SEM_CNES=1; shift;; --sem-curvas) SEM_CURVAS=1; shift;;
+  --sem-ida-volta) SEM_IDA_VOLTA=1; shift;;
+  *) falha "opção desconhecida: $1";; esac; done
+[ -n "$ENTRADA" ] || ENTRADA=$("$ROOT/scripts/baixar_osm.sh" | tail -1)
+RT="$ROOT/scripts/roteiro.py"
+# campo CHAVE[.SUBCHAVE] do roteiro.yaml (listas saem separadas por espaço)
+campo() {
+  "$PY" -I -c '
+import sys, yaml
+v = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
+for k in sys.argv[2].split("."):
+    v = v.get(k) if isinstance(v, dict) else None
+print(" ".join(map(str, v)) if isinstance(v, list) else ("" if v is None else v))' "$DIR/roteiro.yaml" "$1"
+}
+NOME=$(campo nome_curto); UFS=$(campo ufs)
+PASSO=$(campo curvas.passo); [ -n "$PASSO" ] || PASSO="$CURVAS_PASSO"
+[ "$(campo curvas)" = "False" ] && SEM_CURVAS=1
+W="$WORK/roteiros/$(basename "$DIR")"; rm -rf "${W:?}"; mkdir -p "$W" "$DIR/saida"
+S="$DIR/saida"; rm -f "${S:?}"/*.img "${S:?}"/*.gpx "${S:?}"/*.txt
+T0=$(date +%s)
+# Idade do mapa base: só avisa; a atualização é sob demanda (scripts/gerar_base.sh)
+aviso_base
+read -r BASE_DIAS BASE_MES <<<"$(idade_base)" || true
+{ [ -n "${BASE_DIAS:-}" ] && printf 'base_idade_dias: %s\nbase_mes: %s\nbase_max_dias: %s\n' "$BASE_DIAS" "$BASE_MES" "$BASE_MAX_DIAS"; } > "$W/base.txt" || true
+
+read -r X1 Y1 X2 Y2 <<<"$("$PY" -I "$RT" bbox "$DIR")"
+log "região de busca: $X1,$Y1,$X2,$Y2"
+osmium extract --overwrite -s smart -b "$X1,$Y1,$X2,$Y2" -o "$W/regiao.osm.pbf" "$ENTRADA"
+osmium export --overwrite -f geojsonseq -a type,id -o "$W/feicoes.geojsonseq" "$W/regiao.osm.pbf" 2>/dev/null
+# Trilhas que no OSM são relações de rota (ex.: travessias): pega as ways membros com geometria
+osmium tags-filter --overwrite -o "$W/rotas.osm.pbf" "$W/regiao.osm.pbf" r/route=hiking,foot
+osmium cat --overwrite -t relation -f opl -o "$W/rotas.opl" "$W/rotas.osm.pbf"
+"$PY" -I "$RT" membros "$DIR" "$W/rotas.opl" > "$W/membros.txt"
+MEMBROS=""
+if [ -s "$W/membros.txt" ]; then
+  osmium getid --overwrite -r -i "$W/membros.txt" -o "$W/membros.osm.pbf" "$W/regiao.osm.pbf"
+  osmium export --overwrite -n -f geojsonseq --geometry-types=linestring -o "$W/membros.geojsonseq" "$W/membros.osm.pbf" 2>/dev/null
+  MEMBROS="$W/membros.geojsonseq"
+fi
+"$PY" -I "$RT" poligono "$DIR" "$W" "$W/feicoes.geojsonseq" ${MEMBROS:+"$MEMBROS"}
+osmium extract --overwrite -s smart -p "$W/poligono.geojson" -o "$W/area.osm.pbf" "$W/regiao.osm.pbf"
+partes=("$W/area.osm.pbf")
+
+CNES_OSM=""; CNES_UFS=""
+if [ "$USAR_CNES" = 1 ] && [ "$SEM_CNES" = 0 ] && [ -n "$UFS" ]; then
+  if "$PY" -I "$ROOT/scripts/fetch_cnes.py" "$W/cnes.osm" --ufs $UFS --bbox "$X1" "$Y1" "$X2" "$Y2" \
+       --saida-ufs "$W/cnes_ufs.osm"; then
+    CNES_OSM="$W/cnes.osm"; CNES_UFS="$W/cnes_ufs.osm"
+    osmium sort --overwrite -o "$W/cnes.osm.pbf" "$W/cnes.osm"
+    osmium extract --overwrite -s simple -p "$W/poligono.geojson" -o "$W/cnes_area.osm.pbf" "$W/cnes.osm.pbf"
+    partes+=("$W/cnes_area.osm.pbf")
+  else log "AVISO: CNES indisponível; seguindo só com OSM"; echo "aviso: CNES indisponível" >> "$W/poligono.txt"; fi
+fi
+if [ -f "$DIR/pois_extras.osm" ]; then
+  osmium sort --overwrite -o "$W/extras.osm.pbf" "$DIR/pois_extras.osm"; partes+=("$W/extras.osm.pbf")
+fi
+if [ ${#partes[@]} -gt 1 ]; then osmium merge --overwrite -o "$W/entrada.osm.pbf" "${partes[@]}"
+else cp "${partes[0]}" "$W/entrada.osm.pbf"; fi
+
+EST=$("$ROOT/scripts/montar_estilo.sh" | tail -1)
+# Nome e famílias do roteiro no aparelho (ex.: "Serra Fina - Roteiro" e "Serra Fina - Curvas")
+NOME_MAPA_R=$(nome_mapa_roteiro "$DIR"); F0=$(familia_roteiro "$DIR")
+FAMILY_ID_ROTEIRO=$F0; FAMILY_ID_CURVAS=$(( F0 + 1 ))
+printf 'roteiro_mapa: %s - Roteiro\ncurvas_mapa: %s - Curvas\nbase_mapa: %s Base\nfamilia_roteiro: %s\n' \
+  "$NOME_MAPA_R" "$NOME_MAPA_R" "$NOME_MAPA" "$F0" > "$W/mapas.txt"
+ROTULO_MAPA="$NOME_MAPA_R - Roteiro" compilar "Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" "$S/${NOME}_mapa.img" \
+  --route --index --drive-on=right --name-tag-list=name,name:pt,int_name \
+  --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines \
+  --generate-sea=multipolygon,extend-sea-sectors,close-gaps=6000
+
+if [ "$SEM_CURVAS" = 0 ]; then
+  [ -x "$PYHGTMAP" ] || falha "pyhgtmap não instalado: rode scripts/setup.sh"
+  mkdir -p "$W/curvas" "$HGT_DIR"
+  cred=(); [ -n "${SRTM_USUARIO:-}" ] && cred=(--srtm-user="$SRTM_USUARIO" --srtm-password="$SRTM_SENHA")
+  log "curvas de nível a cada $PASSO m ($DEM_FONTES)"
+  ( cd "$W/curvas" && "$PYHGTMAP" --polygon="$W/poligono.poly" --step="$PASSO" --line-cat="$CURVAS_CATEGORIAS" \
+      --sources="$DEM_FONTES" --hgtdir="$HGT_DIR" --pbf --max-nodes-per-tile=0 \
+      --simplifyContoursEpsilon=0.00001 --void-range-max=-500 ${cred[@]+"${cred[@]}"} -o "$W/curvas/c" ) \
+      > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap falhou"; }
+  ls "$W"/curvas/c*.pbf >/dev/null 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap não gerou curvas (relevo indisponível para a área?)"; }
+  osmium merge --overwrite -o "$W/curvas.osm.pbf" "$W"/curvas/c*.pbf
+  ROTULO_MAPA="$NOME_MAPA_R - Curvas" compilar "Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" "$S/${NOME}_curvas.img" \
+    --transparent --draw-priority=28
+fi
+
+"$PY" -I "$RT" saidas "$DIR" "$W" "$W/feicoes.geojsonseq" || log "AVISO: rotas de fuga não calculadas"
+"$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
+
+# Ida e volta de carro (falha não derruba o roteiro; sem coordenadas de partida, só avisa)
+if [ "$SEM_IDA_VOLTA" = 0 ]; then
+  CASA="${CASA:-$ROOT/casa.local.env}"
+  "$PY" -I "$ROOT/scripts/ida_volta.py" "$DIR" "$W" "$ENTRADA" "$CASA" ${CNES_UFS:+"$CNES_UFS"} \
+    || log "AVISO: ida e volta não gerada"
+fi
+
+# Ficha de emergência em PDF (dados pessoais: o console só mostra contagens). Falha da ficha não derruba o roteiro.
+CONTATOS="${CONTATOS:-$ROOT/contatos.local.env}"
+[ -f "$CONTATOS" ] || log "AVISO: $CONTATOS não existe; a ficha sai sem contatos de confiança"
+MPLCONFIGDIR="$W/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$DIR" "$W" "$HGT_DIR" "$CONTATOS" \
+  || log "AVISO: ficha de emergência não foi gerada"
+
+{
+  echo "roteiro: $(campo nome)"; echo "gerado: $(date '+%Y-%m-%d %H:%M')"
+  echo "osm: $(osmium fileinfo -g header.option.osmosis_replication_timestamp "$ENTRADA" 2>/dev/null || echo '?')"
+  cat "$W/poligono.txt" "$W/pontos.txt"
+  # ida e volta: só distância, tempo e contagens (as coordenadas da partida ficam de fora)
+  [ -f "$W/ida_volta.txt" ] && cat "$W/ida_volta.txt"
+  [ -s "$W/base.txt" ] && grep "^base_idade_dias" "$W/base.txt"
+  for f in "$S"/*.txt; do [ -e "$f" ] && { echo "---"; cat "$f"; }; done
+  echo "---"; contar_pois "$W/entrada.osm.pbf"
+  echo "tempo_s: $(( $(date +%s) - T0 ))"
+} > "$W/relatorio.txt"
+rm -f "${S:?}"/*_mapa.txt "${S:?}"/*_curvas.txt
+cp "$W/relatorio.txt" "$S/relatorio.txt"
+cat "$S/relatorio.txt"

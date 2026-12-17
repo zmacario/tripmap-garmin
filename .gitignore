@@ -1,0 +1,28 @@
+# Dados pessoais e locais: nunca versionar
+casa.local.env
+*.local.env
+# GPX baixados (ex.: Wikiloc) são de uso pessoal
+*.gpx
+roteiros/*/gpx-origem/
+# Gerados / baixados
+work/
+out/
+tools/
+data/osm/
+data/hgt/
+data/cnes/
+roteiros/*/saida/
+base/*.img
+base/*.txt
+.DS_Store
+__pycache__/
+# Backups de mapas de terceiros (TS-Brasil) tirados do aparelho
+backup/
+# Saídas e dados pessoais (reforço; ver SECURITY.md)
+*.pdf
+*.img
+*.gmap
+*.zip
+*.pbf
+contatos*
+*.env.local

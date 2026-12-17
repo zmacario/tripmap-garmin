@@ -1,0 +1,14 @@
+# Roteiro de teste (dados sintéticos de tests/amostra.osm)
+nome: Morro Teste
+nome_curto: morro-teste
+tipo: trekking
+ufs: [RJ]
+margem_km: 2
+busca_km: 10
+trilha:
+  nomes: ["travessia morro teste"]
+pontos:
+  - {nome: Portaria Teste, lat: -22.4600, lon: -43.0150}
+  - {nome: Morro Teste, lat: -22.4800, lon: -43.0500}
+curvas:
+  passo: 20

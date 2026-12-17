@@ -1,0 +1,12 @@
+{
+  "name": "roteiro-garmin",
+  "owner": { "name": "zmacario" },
+  "description": "Mapas de roteiros para o Garmin GPSMAP 64s",
+  "plugins": [
+    {
+      "name": "roteiro-garmin",
+      "source": "./",
+      "description": "Gera e instala mapas de roteiros (trilha ou carro) para o Garmin GPSMAP 64s"
+    }
+  ]
+}

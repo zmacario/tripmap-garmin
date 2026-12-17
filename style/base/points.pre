@@ -1,0 +1,33 @@
+# ---- Brasil Vida: inserido no estilo default logo após include 'inc/name' ----
+# Primeira regra que casa vence. resolution menor = aparece com mais zoom-out (24 = só bem perto).
+# Emergência e resgate
+amenity=hospital & emergency=yes [0x3002 resolution 16 default_name 'Pronto Socorro']
+amenity=hospital [0x3002 resolution 18 default_name 'Hospital']
+amenity=clinic & emergency=yes [0x3002 resolution 19 default_name 'Pronto Atend.']
+emergency=mountain_rescue | emergency=ambulance_station [0x3002 resolution 19 default_name 'Resgate']
+amenity=police [0x3001 resolution 19 default_name 'Policia']
+amenity=fire_station [0x3008 resolution 19 default_name 'Bombeiros']
+amenity=ranger_station [0x3001 resolution 20 default_name 'Guarda-parque']
+amenity=clinic | amenity=doctors | healthcare=* [0x3002 resolution 21 default_name 'Saude']
+emergency=phone | amenity=emergency_phone [0x2f12 resolution 21 default_name 'Tel. emergencia']
+emergency=defibrillator [0x3002 resolution 23 default_name 'DEA']
+aeroway=helipad [0x5904 resolution 21 default_name 'Heliponto']
+# Água
+amenity=drinking_water | man_made=water_tap | amenity=water_point [0x5000 resolution 19 default_name 'Agua potavel']
+man_made=water_well & drinking_water!=no [0x5000 resolution 20 default_name 'Poco']
+natural=spring [0x6511 resolution 19 default_name 'Nascente']
+natural=waterfall | waterway=waterfall [0x6508 resolution 21 default_name 'Cachoeira']
+# Abrigos ficam fora dos mapas: apaga as tags para o estilo
+# padrão do mkgmap também não desenhá-los.
+tourism=wilderness_hut | tourism=alpine_hut | amenity=shelter {deletealltags}
+tourism=camp_site [0x2b05 resolution 20 default_name 'Camping']
+natural=cave_entrance [0x6601 resolution 21 default_name 'Caverna']
+# Navegação / referência no terreno (altitude no formato que o aparelho converte)
+natural=peak {name '${name|def:}${ele|height:m=>ft|def:}'} [0x6616 resolution 19]
+natural=saddle {name '${name|def:}${ele|height:m=>ft|def:}'} [0x6616 resolution 22]
+tourism=viewpoint [0x2c04 resolution 22 default_name 'Mirante']
+information=guidepost | tourism=information & information=guidepost [0x4c00 resolution 23 default_name 'Placa']
+# Reabastecimento
+amenity=fuel [0x2f01 resolution 19 default_name 'Posto']
+amenity=pharmacy [0x2e05 resolution 21 default_name 'Farmacia']
+# ---- fim Brasil Vida ----

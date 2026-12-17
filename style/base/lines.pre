@@ -1,0 +1,7 @@
+# ---- Brasil Vida: inserido no topo das linhas do estilo default (só ações, não bloqueia regras) ----
+# Dificuldade da trilha (escala SAC) no nome: T1 caminhada ... T6 alpinismo difícil
+(highway=path | highway=footway | highway=track) & sac_scale=* & name!=* {set name='Trilha'}
+(highway=path | highway=footway | highway=track) & sac_scale=*
+  {set name='${name} ${sac_scale|subst:difficult_alpine_hiking=>T6|subst:demanding_alpine_hiking=>T5|subst:alpine_hiking=>T4|subst:demanding_mountain_hiking=>T3|subst:mountain_hiking=>T2|subst:hiking=>T1}'}
+(highway=path | highway=footway | highway=track) & trail_visibility ~ '(bad|horrible|no)' {set name='${name|def:Trilha} (pouco visivel)'}
+# ---- fim Brasil Vida ----

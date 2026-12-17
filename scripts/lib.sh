@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Funções comuns do roteiro-garmin. Uso: source "$(dirname "$0")/lib.sh"
+# Compatível com o bash 3.2 do macOS.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BASE_DIR="${BASE_DIR:-$ROOT/base}"   # onde fica o mapa base (o teste rápido usa outra pasta)
+source "$ROOT/config.env"
+[ -f "$ROOT/casa.local.env" ] && source "$ROOT/casa.local.env"
+TOOLS="$ROOT/tools"; WORK="${WORK:-$ROOT/work}"; DATA="$ROOT/data"   # o teste rápido usa WORK próprio
+HGT_DIR="${HGT_DIR:-$DATA/hgt}"   # cache do relevo baixado pelo pyhgtmap
+mkdir -p "$TOOLS" "$WORK" "$DATA"
+MKGMAP="${MKGMAP_JAR:-$TOOLS/mkgmap.jar}"; SPLITTER="${SPLITTER_JAR:-$TOOLS/splitter.jar}"
+PY="${PY:-$TOOLS/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
+PYHGTMAP="${PYHGTMAP:-$TOOLS/venv/bin/pyhgtmap}"
+
+# Java: o do sistema; senão o JDK Temurin baixado pelo setup.sh em tools/;
+# por último o openjdk do Homebrew (que não fica no PATH e não tem mais suporte em Mac Intel)
+if [ -z "${JAVA:-}" ]; then
+  JAVA=java
+  if ! java -version >/dev/null 2>&1; then
+    for j in "$TOOLS"/jdk*/Contents/Home/bin/java; do
+      [ -x "$j" ] && JAVA="$j"
+    done
+    if [ "$JAVA" = java ] && command -v brew >/dev/null; then
+      JAVA="$(brew --prefix)/opt/openjdk/bin/java"
+    fi
+  fi
+fi
+
+log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
+falha() { log "ERRO: $*"; exit 1; }
+
+md5_de() { if command -v md5 >/dev/null; then md5 -q "$1"; else md5sum "$1" | cut -d' ' -f1; fi; }
+sha_de() { if command -v shasum >/dev/null; then shasum -a 256 < "$1" | cut -d' ' -f1; else sha256sum < "$1" | cut -d' ' -f1; fi; }
+tamanho_mb() { echo $(( $(wc -c < "$1") / 1048576 )); }
+
+# compilar NOME ENTRADA.pbf FAMILY_ID ESTILO_DIR SAIDA.img [opções extras do mkgmap...]
+# Divide (splitter), compila (mkgmap) e grava SAIDA.img + SAIDA.txt (relatório de peso).
+# Nome exibido no aparelho: "$NOME_MAPA NOME", ou ROTULO_MAPA se definido (ex.: "Serra Fina - Roteiro").
+compilar() {
+  local nome="$1" pbf="$2" fid="$3" est="$4" saida="$5"; shift 5
+  local rotulo="${ROTULO_MAPA:-$NOME_MAPA $nome}"
+  local t="$WORK/compilar/$nome/tiles" o="$WORK/compilar/$nome/img"
+  rm -rf "${t:?}" "${o:?}"; mkdir -p "$t" "$o"
+  log "splitter: $nome"
+  "$JAVA" -Xmx"$JAVA_MEM" -jar "$SPLITTER" --output-dir="$t" --max-nodes=800000 \
+    --mapid="${fid}0001" "$pbf" > "$t/splitter.log" 2>&1 || { tail -20 "$t/splitter.log"; falha "splitter falhou ($nome)"; }
+  log "mkgmap: $nome"
+  "$JAVA" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
+    --series-name="$rotulo" --family-name="$rotulo" \
+    --description="$rotulo $(date +%Y-%m-%d)" \
+    --country-name=Brasil --country-abbr=BRA --latin1 --gmapsupp --output-dir="$o" \
+    "$@" -c "$t/template.args" > "$o/mkgmap.log" 2>&1 || { tail -20 "$o/mkgmap.log"; falha "mkgmap falhou ($nome)"; }
+  grep -q "Number of MapFailedExceptions: 0" "$o/mkgmap.log" || { tail -20 "$o/mkgmap.log"; falha "mkgmap reportou falhas ($nome)"; }
+  mkdir -p "$(dirname "$saida")"
+  cp "$o/gmapsupp.img" "$saida"
+  local blocos; blocos=$(ls "$o" | grep -cE '^[0-9]{8}\.img$' || true)
+  {
+    echo "mapa: $(basename "$saida")"
+    echo "nome_no_aparelho: $rotulo"
+    echo "familia: $fid"
+    echo "gerado: $(date '+%Y-%m-%d %H:%M')"
+    echo "tamanho_mb: $(tamanho_mb "$saida")"
+    echo "blocos: $blocos"
+    echo "sha256: $(sha_de "$saida")"
+  } > "${saida%.img}.txt"
+  [ "$(wc -c < "$saida")" -lt 4000000000 ] || falha "$saida passa de 4 GB (limite FAT32 do aparelho)"
+  log "pronto: $saida ($(tamanho_mb "$saida") MB, $blocos blocos)"
+}
+
+# Nome curto do roteiro para os mapas no aparelho: nome_mapa do roteiro.yaml, ou o nome_curto legível
+# (morro-do-acu -> Morro do Acu); sem acento e com no máximo 20 caracteres.
+nome_mapa_roteiro() {
+  "$PY" -I -c '
+import sys, unicodedata, yaml
+r = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
+n = r.get("nome_mapa") or " ".join(w if w in ("do", "da", "de", "dos", "das", "e") else w.capitalize()
+                                   for w in r["nome_curto"].split("-"))
+n = unicodedata.normalize("NFKD", str(n)).encode("ascii", "ignore").decode()
+print(n[:20].strip())' "$1/roteiro.yaml"
+}
+
+# Famílias Garmin próprias de cada roteiro (7000-9701, a partir do nome_curto): roteiro, curvas e estrada (prévia).
+# Assim o aparelho e o BaseCamp não confundem um roteiro com outro nem com versões antigas (6321/6322).
+familia_roteiro() {
+  local nc; nc=$(sed -n 's/^nome_curto: *//p' "$1/roteiro.yaml" | head -1)
+  echo $(( 7000 + ( $(printf '%s' "$nc" | cksum | cut -d' ' -f1) % 900 ) * 3 ))
+}
+
+# contar_pois ARQUIVO.pbf  -> acrescenta contagens de pontos de suporte à vida ao relatório (stdout)
+contar_pois() {
+  osmium tags-count "$1" amenity=hospital amenity=clinic amenity=police amenity=fire_station \
+    amenity=fuel amenity=drinking_water natural=spring \
+    tourism=camp_site amenity=parking natural=peak 2>/dev/null \
+    | awk -F'\t' '{gsub(/"/,""); printf "pois_%s=%s: %s\n", $2, $3, $1}'
+}
+
+# Idade do mapa base mais recente em BASE_DIR. Imprime "dias mes" (mes = MM/AAAA) ou nada se não houver base.
+# Usa a data "gerado:" do .txt ao lado; sem ela, o mtime do .img (stat do macOS ou do Linux).
+idade_base() {
+  local img; img=$(ls -1 "$BASE_DIR"/brasil-base_*.img 2>/dev/null | sort | tail -1)
+  [ -n "$img" ] || return 0
+  local ts=""
+  local g; g=$(sed -n 's/^gerado: //p' "${img%.img}.txt" 2>/dev/null | head -1)
+  [ -n "$g" ] && ts=$(date -j -f "%Y-%m-%d %H:%M" "$g" +%s 2>/dev/null || date -d "$g" +%s 2>/dev/null || true)
+  [ -n "$ts" ] || ts=$(stat -f %m "$img" 2>/dev/null || stat -c %Y "$img")
+  echo "$(( ( $(date +%s) - ts ) / 86400 )) $(date -r "$ts" +%m/%Y 2>/dev/null || date -d "@$ts" +%m/%Y)"
+}
+# Avisa (sem atualizar nada) se não há mapa base ou se ele passou de BASE_MAX_DIAS
+aviso_base() {
+  local i; i=$(idade_base)
+  if [ -z "$i" ]; then log "AVISO: nenhum mapa base em $BASE_DIR. Para gerar: scripts/gerar_base.sh e depois scripts/instalar.sh base"
+  elif [ "${i%% *}" -gt "$BASE_MAX_DIAS" ]; then
+    log "AVISO: mapa base com ${i%% *} dias (limite $BASE_MAX_DIAS). Para atualizar: scripts/gerar_base.sh (~25 min) e depois scripts/instalar.sh base"
+  fi
+}

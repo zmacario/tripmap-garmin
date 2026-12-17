@@ -1,0 +1,17 @@
+# Roteiro de teste de travessia (início e fim diferentes), traçado pela rede de trilhas do OSM
+# (dados sintéticos de tests/amostra.osm): Portaria Teste > Morro Teste > Fim Teste
+nome: Travessia Teste
+nome_curto: travessia-teste
+tipo: trekking
+ufs: [RJ]
+margem_km: 2
+busca_km: 10
+pontos:
+  - {nome: Portaria Teste, lat: -22.4600, lon: -43.0150}
+  - {nome: Morro Teste, lat: -22.4800, lon: -43.0500}
+  - {nome: Fim Teste, lat: -22.4900, lon: -43.0700}
+trilha:
+  rede: true
+  trecho: [0, 2]
+curvas:
+  passo: 20

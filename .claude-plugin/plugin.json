@@ -1,0 +1,8 @@
+{
+  "name": "roteiro-garmin",
+  "version": "0.1.0",
+  "description": "Gera e instala mapas de roteiros (trilha ou carro) para o Garmin GPSMAP 64s a partir do OpenStreetMap, com pontos de suporte à vida, curvas de nível, ficha PDF e GPX.",
+  "author": { "name": "zmacario" },
+  "repository": "https://github.com/zmacario/tripmap-garmin",
+  "keywords": ["garmin", "gpsmap", "openstreetmap", "mkgmap", "trekking"]
+}

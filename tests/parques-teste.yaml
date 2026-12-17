@@ -1,0 +1,26 @@
+# Parque fictício para o teste rápido (portaria dentro da área de tests/roteiro-teste)
+parques:
+  - id: parque-teste
+    nome: "Parque Estadual Fictício de Teste"
+    orgao: Órgão Teste
+    contatos:
+      administracao: "(00) 0000-0001"
+      whatsapp: "(00) 90000-0002"
+      email: "parque@exemplo.invalid"
+    regras: "Regra fictícia: pernoite só com reserva; entrada até 16h."
+    portarias:
+      - nome: "Portaria Ficticia Teste"
+        endereco: "Estrada de Teste, s/n"
+        lat: -22.4620
+        lon: -43.0180
+        coord_aproximada: true
+        horario: "8h-16h"
+    abrigos:   # curado no mesmo lugar do "Abrigo Teste" do OSM: o do OSM sai (deduplicação de 200 m)
+      - {nome: "Abrigo Curado Teste", lat: -22.4782, lon: -43.0481, capacidade: 10, reserva: "obrigatória", agua: "bica a 50 m", verificado_em: 2026-01-01}
+    fontes: [https://exemplo.invalid/parque]
+    verificado_em: 2026-01-01
+    confiabilidade: "dados fictícios de teste"
+  - id: parque-longe
+    nome: "Parque Longe Teste"
+    portarias:
+      - {nome: "Portaria Longe", lat: -10.0, lon: -50.0, horario: "nunca"}

@@ -1,0 +1,41 @@
+# Parques e unidades de conservação: contatos, regras e portarias, para curadoria manual.
+# Só dados públicos. Cada entrada diz de onde veio, quando foi conferida e quão confiável é.
+# Quando o polígono de um roteiro contém uma portaria daqui, ela entra no GPX (PORT ...) e a ficha
+# ganha a seção do parque. Campos:
+#   id, nome, orgao, contatos {administracao, whatsapp, email, ...}, regras,
+#   portarias [{nome, endereco, lat, lon, coord_aproximada, horario}], fontes [url], verificado_em, confiabilidade
+parques:
+  - id: parnaso
+    nome: "Parque Nacional da Serra dos Órgãos (PARNASO)"
+    orgao: ICMBio
+    contatos:
+      administracao: "(61) 2028-9913"
+      whatsapp: "(21) 97896-2463"
+      email: "sac.parnaso@icmbio.gov.br"
+    regras: "Pernoite (Açu, travessia) só com reserva online no sistema do ICMBio, aberta 60 dias antes; cancelamento com 4 dias de antecedência. Entrada para pernoite até 16h. Assinar termo de riscos na portaria."
+    portarias:
+      - nome: "Portaria Petrópolis (Bonfim)"
+        endereco: "Estrada do Bonfim, s/n, Corrêas, Petrópolis-RJ, 25730-010"
+        lat: -22.46002
+        lon: -43.09945
+        coord_aproximada: true
+        horario: "8h–16h, todos os dias"
+    # Abrigos curados: têm prioridade sobre os do OSM (que entram como "não verificado" e são descartados
+    # a até 200 m de um curado). Campos: nome, lat, lon, capacidade, reserva, agua, altitude, fonte, verificado_em.
+    # Deixe vazio o que não foi confirmado numa fonte.
+    abrigos:
+      - nome: "Abrigo do Açu"
+        lat: -22.485324          # posição do nó OSM 5716344321 (tourism=alpine_hut)
+        lon: -43.0616225
+        capacidade: null         # a confirmar com o ICMBio
+        reserva: "pernoite só com reserva online no ICMBio (regra do parque)"
+        agua: null               # a confirmar
+        fonte: "https://www.openstreetmap.org/node/5716344321 (posição); regra de reserva: fontes do parque, abaixo"
+        verificado_em: 2026-12-11
+        observacao: "Páginas do PARNASO no site do ICMBio responderam 403 em 11/12/2026; capacidade e água não confirmadas"
+    fontes:
+      - https://soupetropolis.com/2022/04/21/com-entrada-gratuita-parnaso-oferece-trilhas-e-cachoeiras-em-petropolis/
+      - https://portalguapimirim.com.br/como-planejar-seu-acampamento-no-parnaso/
+      - https://guia.melhoresdestinos.com.br/parque-nacional-da-serra-dos-orgaos-em-petropolis.html
+    verificado_em: 2026-12-11
+    confiabilidade: "fontes secundárias; confirmar no site do ICMBio antes de sair"
