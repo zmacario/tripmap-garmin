@@ -68,6 +68,7 @@ for p in "AGUA Nascente Teste" "PORT Portaria Teste" "ESTAC Estacionamento Teste
   grep -q "<name>$p</name>" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: GPX sem '$p'"; exit 1; }
 done
 # Parque cadastrado: portaria dentro da área entra como PORT (com horário); a de fora não
+grep -q "OpenStreetMap contributors" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: GPX sem atribuição do OSM"; exit 1; }
 grep -q "<name>PORT Portaria Ficticia Teste</name>" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: portaria do parques.yaml fora do GPX"; exit 1; }
 grep -q "horário: 8h-16h" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: portaria sem horário"; exit 1; }
 grep -q "Portaria Longe" "$R/saida/morro-teste_rota.gpx" && { echo "FALHA: portaria de fora da área no GPX"; exit 1; }

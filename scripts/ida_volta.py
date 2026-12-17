@@ -21,6 +21,7 @@ from shapely.geometry import LineString, Point
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import saude  # noqa: E402
+import atribuicao  # noqa: E402
 FUSAO = __import__("os").environ.get("CNES_FUSAO", "1") != "0"
 
 VIAS = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
@@ -314,7 +315,7 @@ def main(d, work, entrada, casa_env, cnes=None):
 
     # GPX
     import gpxpy.gpx
-    gpx = gpxpy.gpx.GPX(); gpx.name = f"Ida e volta: {r['nome']}"; gpx.creator = "roteiro-garmin"
+    gpx = gpxpy.gpx.GPX(); gpx.name = f"Ida e volta: {r['nome']}"; atribuicao.atribuir_gpx(gpx)
     def wpt(nm, lat, lon, sym, desc=""):
         gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=lat, longitude=lon, name=nm[:40], symbol=sym, description=desc))
     if partida["casa"]:

@@ -21,6 +21,7 @@ from shapely.ops import transform, unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import saude  # noqa: E402
+import atribuicao  # noqa: E402
 
 KM_GRAU_LAT = 110.54
 
@@ -387,7 +388,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                 dist = trac_km.distance(transform(ida, pt))
                 achados[cat].append((dist, pt, t, sym, pre))
                 break
-    gpx = gpxpy.gpx.GPX(); gpx.name = r["nome"]; gpx.creator = "roteiro-garmin"
+    gpx = gpxpy.gpx.GPX(); gpx.name = r["nome"]; atribuicao.atribuir_gpx(gpx)
     nomes_vistos = set(); avisos = []; contagem = {}
     # Parques cadastrados (dados/parques.yaml): portarias e abrigos curados dentro do polígono
     parques = []

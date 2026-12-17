@@ -24,7 +24,7 @@ gmapi() {  # gmapi "Nome exibido" entrada.osm.pbf family-id estilo [opções do 
   "$JAVA" -Xmx"$JAVA_MEM" -jar "$SPLITTER" --output-dir="$c/tiles" --max-nodes=800000 --mapid="${fid}0001" "$pbf" \
     > "$c/splitter.log" 2>&1 || { tail -20 "$c/splitter.log"; falha "splitter falhou ($nome)"; }
   "$JAVA" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
-    --series-name="$nome" --family-name="$nome" --description="$nome $(date +%Y-%m-%d)" \
+    --series-name="$nome" --family-name="$nome" --description="$nome $(date +%Y-%m-%d)" --copyright-message="${COPYRIGHT_MAPA:-$COPYRIGHT_OSM}" \
     --overview-mapname="f${fid}" --overview-mapnumber="${fid}0000" \
     --country-name=Brasil --country-abbr=BRA --latin1 --gmapi --output-dir="$c/out" \
     "$@" -c "$c/tiles/template.args" > "$c/mkgmap.log" 2>&1 || { tail -20 "$c/mkgmap.log"; falha "mkgmap falhou ($nome)"; }
@@ -39,7 +39,7 @@ gmapi() {  # gmapi "Nome exibido" entrada.osm.pbf family-id estilo [opções do 
 gmapi "$NOME - Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" \
   --route --index --drive-on=right --name-tag-list=name,name:pt,int_name \
   --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines
-[ -s "$W/curvas.osm.pbf" ] && gmapi "$NOME - Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" \
+[ -s "$W/curvas.osm.pbf" ] && COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" gmapi "$NOME - Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" \
   --transparent --draw-priority=28
 if [ -s "$W/ida_volta/area.osm.pbf" ]; then
   # Vias de carro e pontos de apoio do corredor da ida e volta (o que o GPX de ida e volta usa)

@@ -64,10 +64,17 @@ MENU > Configurar mapa > MENU > Restaurar padrões (Restore Defaults) e **depois
 (sem reiniciar a mudança não tem efeito). Isso só volta as opções de exibição do mapa ao padrão; não apaga mapas,
 trilhas nem waypoints. Para conferir os arquivos: `scripts/info_img.py MAPA.img`.
 
-## Fontes
-OpenStreetMap via Geofabrik (ODbL, "© OpenStreetMap contributors"), CNES/DataSUS (dados abertos), relevo
-Viewfinder Panoramas / NASA SRTM. Google Maps e BirdsEye não são usados: os termos proíbem extrair os dados.
-GPX do Wikiloc são baixados manualmente pelo usuário, para uso pessoal, e não entram no Git.
+## Licença e fontes
+- **Código, skills e estilos:** licença MIT (`LICENSE`). **Dados curados em `dados/`:** ODbL 1.0 (`dados/LICENSE`).
+  Ferramentas externas e suas licenças: `NOTICE`. Nenhum programa ou dado de terceiros é versionado.
+- **OpenStreetMap** via Geofabrik (ODbL 1.0, "© OpenStreetMap contributors"). Cada `.img` gerado leva essa
+  atribuição no copyright do mapa (visível no aparelho e no BaseCamp); os GPX a trazem em `metadata/copyright`
+  e a ficha PDF no rodapé. As curvas de nível citam a fonte do relevo.
+- **CNES/DataSUS** (dados abertos), relevo **Viewfinder Panoramas / NASA SRTM**.
+- **Não usados:** Google Maps e BirdsEye (os termos proíbem extrair os dados).
+- **GPX de terceiros** (ex.: Wikiloc) são baixados manualmente pelo usuário, para uso pessoal, e nunca entram no Git.
+- **Compartilhar mapas gerados:** os `.img`, GPX e fichas são "Produced Works" do OSM. Quem os distribuir deve
+  manter a atribuição e assume as obrigações da ODbL (https://www.openstreetmap.org/copyright).
 
 ## Status
 - Fase 1 (fundação) e fase 2 (mapa base): implementadas; teste de fumaça passa.

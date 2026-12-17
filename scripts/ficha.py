@@ -501,7 +501,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
         y -= 0.017
     if not hosp:
         texto(fig, 0.07, y, "nenhum hospital conhecido perto da via", fontsize=8.5)
-    texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap, CNES/DataSUS.", fontsize=6.5, color=CINZA)
+    texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL), CNES/DataSUS.", fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
     return True
 

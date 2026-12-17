@@ -34,6 +34,9 @@ md5_de() { if command -v md5 >/dev/null; then md5 -q "$1"; else md5sum "$1" | cu
 sha_de() { if command -v shasum >/dev/null; then shasum -a 256 < "$1" | cut -d' ' -f1; else sha256sum < "$1" | cut -d' ' -f1; fi; }
 tamanho_mb() { echo $(( $(wc -c < "$1") / 1048576 )); }
 
+# Atribuição gravada em cada .img (exigência da ODbL do OpenStreetMap); as curvas usam COPYRIGHT_MAPA=$COPYRIGHT_RELEVO
+COPYRIGHT_OSM="(c) OpenStreetMap contributors, ODbL 1.0 - openstreetmap.org/copyright"
+COPYRIGHT_RELEVO="Relevo: Viewfinder Panoramas / NASA SRTM"
 # compilar NOME ENTRADA.pbf FAMILY_ID ESTILO_DIR SAIDA.img [opções extras do mkgmap...]
 # Divide (splitter), compila (mkgmap) e grava SAIDA.img + SAIDA.txt (relatório de peso).
 # Nome exibido no aparelho: "$NOME_MAPA NOME", ou ROTULO_MAPA se definido (ex.: "Serra Fina - Roteiro").
@@ -49,6 +52,7 @@ compilar() {
   "$JAVA" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
     --series-name="$rotulo" --family-name="$rotulo" \
     --description="$rotulo $(date +%Y-%m-%d)" \
+    --copyright-message="${COPYRIGHT_MAPA:-$COPYRIGHT_OSM}" \
     --country-name=Brasil --country-abbr=BRA --latin1 --gmapsupp --output-dir="$o" \
     "$@" -c "$t/template.args" > "$o/mkgmap.log" 2>&1 || { tail -20 "$o/mkgmap.log"; falha "mkgmap falhou ($nome)"; }
   grep -q "Number of MapFailedExceptions: 0" "$o/mkgmap.log" || { tail -20 "$o/mkgmap.log"; falha "mkgmap reportou falhas ($nome)"; }

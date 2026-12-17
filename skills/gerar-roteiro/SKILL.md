@@ -1,6 +1,7 @@
 ---
 name: gerar-roteiro
 description: Gera os mapas Garmin (GPSMAP 64s) de um roteiro novo a partir da descrição do usuário — trilha/trekking ou viagem de carro — com curvas de nível, pontos de suporte à vida, ficha PDF e GPX, e prepara a prévia no BaseCamp. Use quando o usuário descrever um passeio, trilha, travessia ou viagem e quiser mapas para o Garmin. Não instala no aparelho (para isso, instalar-roteiro).
+license: MIT
 ---
 
 # Gerar um roteiro

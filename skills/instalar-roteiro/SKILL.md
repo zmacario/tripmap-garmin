@@ -1,6 +1,7 @@
 ---
 name: instalar-roteiro
 description: Instala no Garmin GPSMAP 64s (cartão GARMIN SD) os mapas e GPX de um roteiro já gerado, o mapa base ou uma versão nova do TS-Brasil, e resolve problemas de exibição no aparelho. Use só quando o usuário pedir por escrito para instalar ou trocar mapas no Garmin.
+license: MIT
 ---
 
 # Instalar no Garmin
