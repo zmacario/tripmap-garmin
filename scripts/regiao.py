@@ -80,22 +80,12 @@ def pacote_de(pais):
     return p if p and (REGIOES / p / "region.yaml").is_file() else ""
 
 
-def escolher(regs, pontos, extras, busca_km):
-    """Extratos que cobrem a área do roteiro (pontos + busca_km) e o caminho até a partida (extras).
-    1) o menor extrato que cobre tudo, abaixo do nível de continente;
-    2) senão, um extrato por pedaço (país por país), sem repetir os que já estão dentro de outro.
-    Devolve (lista de extratos, área não coberta em km² aproximados)."""
-    alvo = caixa_km(pontos, busca_km)
-    if extras:
-        alvo = unary_union([alvo, caixa_km(pontos + extras, 5)])
-    um = menor_que_contem(regs, alvo)
-    if um:
-        return [um], 0.0
-    # vários: o menor extrato de cada ponto e de cada canto da área, depois remove os que estão dentro de outro
-    amostras = [Point(x, y) for x, y in pontos + extras]
+def varios(regs, alvo, amostras):
+    """Um extrato por pedaço: o menor que contém cada amostra, sem repetir os que estão dentro de outro.
+    Devolve (lista, km² da área-alvo que fica de fora)."""
     minx, miny, maxx, maxy = alvo.bounds
-    passo_x = (maxx - minx) / 6 or 1; passo_y = (maxy - miny) / 6 or 1
-    amostras += [Point(minx + i * passo_x, miny + j * passo_y) for i in range(7) for j in range(7)]
+    px = (maxx - minx) / 8 or 1; py = (maxy - miny) / 8 or 1
+    amostras = list(amostras) + [Point(minx + i * px, miny + j * py) for i in range(9) for j in range(9)]
     escolhidos = {}
     for pt in amostras:
         r = menor_que_contem(regs, pt)
@@ -105,9 +95,34 @@ def escolher(regs, pontos, extras, busca_km):
              if not any(o is not r and o["geo"].covers(r["geo"]) for o in escolhidos.values())]
     coberto = unary_union([r["geo"] for r in lista]) if lista else None
     fora = alvo if coberto is None else alvo.difference(coberto)
-    lat0 = alvo.centroid.y
-    fora_km2 = fora.area * KM_GRAU_LAT * 111.32 * math.cos(math.radians(lat0))
-    return sorted(lista, key=lambda r: r["id"]), fora_km2
+    return sorted(lista, key=lambda r: r["id"]), km2(fora, alvo.centroid.y)
+
+
+def km2(geo, lat0):
+    return geo.area * KM_GRAU_LAT * 111.32 * math.cos(math.radians(lat0))
+
+
+MAX_EXTRATOS = 4
+
+
+def escolher(regs, pontos, extras, busca_km):
+    """Extratos que cobrem a área do roteiro (pontos + busca_km) e o caminho até a partida (extras), baixando o
+    mínimo possível. Compara duas respostas e fica com a menor:
+    1) o menor extrato que cobre tudo, abaixo do nível de continente (ex.: o Canadá inteiro);
+    2) alguns extratos vizinhos, um por pedaço (ex.: Alberta + Colúmbia Britânica perto da divisa).
+    A 2 vence se usar até MAX_EXTRATOS extratos, cobrir a área e somar menos da metade da 1.
+    Devolve (lista de extratos, área não coberta em km² aproximados)."""
+    alvo = caixa_km(pontos, busca_km)
+    if extras:
+        alvo = unary_union([alvo, caixa_km(pontos + extras, 5)])
+    um = menor_que_contem(regs, alvo)
+    lista, fora = varios(regs, alvo, [Point(x, y) for x, y in pontos + extras])
+    if um is None:
+        return lista, fora
+    soma = sum(r["area"] for r in lista)
+    if lista and len(lista) <= MAX_EXTRATOS and fora < 1 and soma < 0.5 * um["area"]:
+        return lista, fora
+    return [um], 0.0
 
 
 def imprimir(lista, fora_km2, pais, n_fora_pontos):
@@ -146,8 +161,9 @@ def cmd_escolher(d, indice, casa_env=None):
 def cmd_ponto(lat, lon, indice):
     regs = ler_indice(indice)
     pt = Point(float(lon), float(lat))
-    r = menor_que_contem(regs, caixa_km([(pt.x, pt.y)], 25)) or menor_que_contem(regs, pt)
-    imprimir([r] if r else [], 0.0, pais_de(regs, pt), 0 if r else 1)
+    lista, fora = escolher(regs, [(pt.x, pt.y)], [], 25)
+    n_fora = 0 if any(r["geo"].covers(pt) for r in lista) else 1
+    imprimir(lista, fora, pais_de(regs, pt), n_fora)
 
 
 def ler_pacote(pacote):

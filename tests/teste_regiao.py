@@ -60,6 +60,13 @@ assert set(o["paises"].split(",")) == {"AR", "CL"}, o
 o = rodar("ponto", "-22.46", "-43.0", str(IDX))
 assert o["regioes"] == "brazil/sudeste" and o["pais"] == "BR", o
 
+# 6b) Perto de uma divisa (Lake Louise): Alberta + Colúmbia Britânica, não o Canadá inteiro
+o = rodar("ponto", "51.42", "-116.18", str(IDX))
+assert set(o["regioes"].split(",")) == {"canada/alberta", "canada/british-columbia"} and o["pais"] == "CA", o
+# longe da divisa: só Alberta
+o = rodar("ponto", "53.5", "-113.5", str(IDX))
+assert o["regioes"] == "canada/alberta", o
+
 # 7) Opções do pacote: br traz CNES e os números do Brasil; sem pacote vale o núcleo global (112)
 env_br = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "regiao.py"), "env", "br"], capture_output=True, text=True).stdout
 assert "FONTES_SAUDE='cnes osm'" in env_br and "samu=192" in env_br and "parques.yaml" in env_br, env_br

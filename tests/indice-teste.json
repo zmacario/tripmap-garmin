@@ -248,6 +248,168 @@
 ]
 ]
 }
+},
+{
+"type": "Feature",
+"properties": {
+"id": "north-america",
+"name": "North America",
+"urls": {
+"pbf": "https://download.geofabrik.de/north-america-latest.osm.pbf"
+}
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-170,
+14
+],
+[
+-50,
+14
+],
+[
+-50,
+84
+],
+[
+-170,
+84
+],
+[
+-170,
+14
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"id": "canada",
+"name": "Canada",
+"urls": {
+"pbf": "https://download.geofabrik.de/north-america/canada-latest.osm.pbf"
+},
+"parent": "north-america",
+"iso3166-1:alpha2": [
+"CA"
+]
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-141,
+41
+],
+[
+-52,
+41
+],
+[
+-52,
+84
+],
+[
+-141,
+84
+],
+[
+-141,
+41
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"id": "canada/alberta",
+"name": "Alberta",
+"urls": {
+"pbf": "https://download.geofabrik.de/north-america/canada/alberta-latest.osm.pbf"
+},
+"parent": "canada"
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-116.1,
+49
+],
+[
+-110,
+49
+],
+[
+-110,
+60
+],
+[
+-116.1,
+60
+],
+[
+-116.1,
+49
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"id": "canada/british-columbia",
+"name": "British Columbia",
+"urls": {
+"pbf": "https://download.geofabrik.de/north-america/canada/british-columbia-latest.osm.pbf"
+},
+"parent": "canada"
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-139,
+48
+],
+[
+-116.1,
+48
+],
+[
+-116.1,
+60
+],
+[
+-139,
+60
+],
+[
+-139,
+48
+]
+]
+]
+]
+}
 }
 ]
 }
