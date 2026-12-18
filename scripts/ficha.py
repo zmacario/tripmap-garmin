@@ -696,6 +696,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             rotulo_dentro(ax, (sa["lon"], sa["lat"]), f"S{i}", None, fontsize=8, weight="bold", color="#2e7d32", zorder=6)
     # Postos fora do mapa: seta na borda apontando para eles, com a distância até o início
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    setas = []   # postos na mesma direção dividem uma seta só, com um rótulo de várias linhas
     for p in postos:
         if x0 <= p["lon"] <= x1 and y0 <= p["lat"] <= y1:
             continue
@@ -703,10 +704,17 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         t = min(((x1 - cx) * 0.92) / abs(dx) if dx else 9e9, ((y1 - cy) * esc * 0.92) / abs(dy) if dy else 9e9)
         bx, by = cx + dx * t, cy + dy * t / esc
         ux, uy = dx / math.hypot(dx, dy), dy / math.hypot(dx, dy)
+        d0 = dist_km(ref, (p["lon"], p["lat"]))
+        rot = f"C{p['id'][1:]} {p['nome'][:16]} · {d0:.1f} km"
+        junto = next((s_ for s_ in setas if abs(s_[0] - bx) < (x1 - x0) * 0.08 and abs(s_[1] - by) < (y1 - y0) * 0.08), None)
+        if junto:
+            junto[4].append(rot)
+        else:
+            setas.append([bx, by, ux, uy, [rot]])
+    for bx, by, ux, uy, rots in setas:
         ax.annotate("", xy=(bx, by), xytext=(bx - ux * 0.012, by - uy * 0.012 / esc),
                     arrowprops=dict(arrowstyle="-|>", color=LARANJA, lw=2.5), zorder=6)
-        d0 = dist_km(ref, (p["lon"], p["lat"]))
-        ax.annotate(f"C{p['id'][1:]} {p['nome'][:16]}\n{d0:.1f} km", (bx - ux * 0.012, by - uy * 0.012 / esc),
+        ax.annotate("\n".join(rots), (bx - ux * 0.012, by - uy * 0.012 / esc),
                     fontsize=7, weight="bold", color=LARANJA, ha="left" if ux < 0 else "right",
                     va="bottom" if uy < 0 else "top", zorder=6)
     # Escala gráfica no canto inferior esquerdo
@@ -815,7 +823,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
                 texto(fig, x, y, cab, fontsize=8, color=CINZA)
             return y - 0.018
         y = cabecalho(y)
-        tabela = [p for p in agua if p["dist"] <= 1.0][:40] + [p for p in agua if p["dist"] > 1.0][:3]
+        tabela = [p for p in agua if p["dist"] <= 1.0][:40] + [p for p in agua if p["dist"] > 1.0][:12]
         for p in tabela:
             if y - 0.045 < 0.05:   # não cabe: continua na página seguinte, com o cabeçalho
                 y = cabecalho(quebra(y, 1.0) - 0.01)
@@ -862,9 +870,9 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             texto(fig, 0.07, y, p["id"], fontsize=9.5, weight="bold", color=MARROM)
             texto(fig, 0.12, y, p["nome"][:28], fontsize=9.5)
             texto(fig, 0.37, y, onde, fontsize=9)
-            texto(fig, 0.56, y, ("curado" if p["verificado"] else "não verificado (OSM)") + (" · reserva" if p["reserva"] else ""),
-                  fontsize=8, color="black" if p["verificado"] else VERMELHO)
-            texto(fig, 0.69, y, altura, fontsize=9)
+            texto(fig, 0.56, y, ("curado" if p["verificado"] else "não verif. (OSM)") + (" · reserva" if p["reserva"] else ""),
+                  fontsize=7.5, color="black" if p["verificado"] else VERMELHO)
+            texto(fig, 0.725, y, altura, fontsize=9)
             texto(fig, 0.78, y, coord(p["lat"], p["lon"]), fontsize=8.5, family="DejaVu Sans Mono")
             y -= 0.019
         y -= 0.006
