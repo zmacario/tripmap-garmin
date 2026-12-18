@@ -343,6 +343,15 @@ DESCRICAO_TIPO = [
 ]
 
 
+def curto(s, n):
+    """Corta o nome em até n caracteres sem partir palavra (o aparelho mostra nomes curtos)."""
+    s = " ".join(s.split())
+    if len(s) <= n:
+        return s
+    c = s[:n + 1].rsplit(" ", 1)[0] if " " in s[:n + 1] else s[:n]
+    return c.rstrip(" ,;:-(") or s[:n]
+
+
 def descricao_tipo(t):
     return next((d for k, v, d in DESCRICAO_TIPO if t.get(k) == v), "")
 
@@ -467,10 +476,10 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         contagem[cat] = len(filtrados)
         for dist, pt, t, sym, pre in filtrados:
             rotulo = t.get("name") or f"{descricao_tipo(t)} {dist:.1f}km".strip()
-            nome = f"{pre} {rotulo}".strip()[:40]
+            nome = curto(f"{pre} {rotulo}".strip(), 40)
             base, k = nome, 2
             while nome in nomes_vistos:
-                nome = f"{base[:36]} {k}"; k += 1
+                nome = f"{curto(base, 37)} {k}"; k += 1
             nomes_vistos.add(nome)
             desc = [f"{dist:.1f} km do traçado"] + (["não verificado (OSM)"] if cat == "abrigo" else [])
             for chave, rot in (("phone", "tel"), ("opening_hours", "horário"), ("fee", "taxa"), ("drinking_water", "potável"), ("ele", "altitude m")):
