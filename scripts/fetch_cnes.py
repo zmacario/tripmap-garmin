@@ -37,7 +37,7 @@ def get(params, tries=5):
     url = API + "?" + urllib.parse.urlencode(params)
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "roteiro-garmin/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "tripmap-garmin/0.2"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.load(r).get("estabelecimentos", [])
         except Exception as e:  # rede instável: tenta de novo com espera crescente
@@ -94,7 +94,7 @@ def main():
     ap.add_argument("--saida-ufs")
     a = ap.parse_args()
     nid, n, n_uf = ID_INICIAL, 0, 0
-    cab = "<?xml version='1.0' encoding='UTF-8'?>\n<osm version='0.6' generator='roteiro-garmin fetch_cnes'>\n"
+    cab = "<?xml version='1.0' encoding='UTF-8'?>\n<osm version='0.6' generator='tripmap-garmin fetch_cnes'>\n"
     f = open(a.saida, "w", encoding="utf-8"); f.write(cab)
     fu = open(a.saida_ufs, "w", encoding="utf-8") if a.saida_ufs else None
     if fu:

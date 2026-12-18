@@ -64,7 +64,7 @@ def detalhe(codigo, timeout=20):
     arq = CACHE / f"{codigo}.json"
     if arq.exists():
         return json.loads(arq.read_text(encoding="utf-8"))
-    req = urllib.request.Request(API + str(codigo), headers={"User-Agent": "roteiro-garmin/1.0"})
+    req = urllib.request.Request(API + str(codigo), headers={"User-Agent": "tripmap-garmin/0.2"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         dados = json.load(r)
     arq.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
