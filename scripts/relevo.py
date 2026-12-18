@@ -62,12 +62,18 @@ def mgrs_zona_banda(lon, lat):
     return f"{zona}{'CDEFGHJKLMNPQRSTUVWX'[min(int((lat + 80) // 8), 19)]}"
 
 
+# Blocos MGRS publicados do ANADEM v1 (https://hge-iph.github.io/anadem/, 52 blocos). Os que faltam são mar.
+ANADEM_BLOCOS = set("""17L 17M 17N 18F 18G 18H 18K 18L 18M 18N 18P 19F 19G 19H 19J 19K 19L 19M 19N 19P 20F 20G 20H
+20J 20K 20L 20M 20N 20P 21F 21H 21J 21K 21L 21M 21N 21P 22H 22J 22K 22L 22M 22N 23J 23K 23L 23M 24K 24L 24M 25L
+25M""".split())
+
+
 def url(fonte, la, lo):
     if fonte == "anadem":
-        if not (-57 <= la <= 13 and -82 <= lo <= -34):     # fora da América do Sul: nem tenta
+        codigo = mgrs_zona_banda(lo + 0.5, la + 0.5)
+        if codigo not in ANADEM_BLOCOS:                    # fora da América do Sul ou só mar: nem tenta
             return None
-        return ("https://metadados.snirh.gov.br/files/anadem_v1_tiles/"
-                f"anadem_v1_{mgrs_zona_banda(lo + 0.5, la + 0.5)}.tif")
+        return f"https://metadados.snirh.gov.br/files/anadem_v1_tiles/anadem_v1_{codigo}.tif"
     ns = f"{'N' if la >= 0 else 'S'}{abs(la):02d}"; ew = f"{'E' if lo >= 0 else 'W'}{abs(lo):03d}"
     nome = f"Copernicus_DSM_COG_10_{ns}_00_{ew}_00_DEM"
     return f"https://copernicus-dem-30m.s3.amazonaws.com/{nome}/{nome}.tif"

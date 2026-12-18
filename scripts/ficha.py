@@ -23,6 +23,11 @@ A4 = (8.27, 11.69)
 VERMELHO = "#b00020"
 CINZA = "#555555"
 EMERGENCIA = [("SAMU", "192"), ("Bombeiros", "193"), ("Polícia Militar", "190"), ("Defesa Civil", "199")]
+if os.environ.get("EMERGENCIA"):   # do pacote regional (regiao.py env): "Nome=número;Nome=número"
+    EMERGENCIA = [tuple(x.split("=", 1)) for x in os.environ["EMERGENCIA"].split(";") if "=" in x]
+# Fontes de saúde citadas no rodapé, além do OSM (gerar_roteiro.sh define FICHA_SAUDE; vazio = só OSM)
+FONTE_SAUDE = os.environ.get("FICHA_SAUDE", "CNES/DataSUS")
+FONTE_SAUDE = f"{FONTE_SAUDE}, " if FONTE_SAUDE else ""
 GRUPOS = [  # prefixo do nome no GPX -> título na ficha
     ("PS", "Hospitais e pronto-socorros"), ("RESG", "Resgate e SAMU"), ("BOMB", "Bombeiros"),
     ("POL", "Polícia"), ("POSTO", "Postos de combustível"),
@@ -224,8 +229,15 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     y = base - 0.012
     fig.patches.append(plt.Rectangle((0.05, y - 0.045), 0.90, 0.045, transform=fig.transFigure,
                                      facecolor=VERMELHO, edgecolor="none"))
-    linha = "    ".join(f"{n} {t}" for n, t in EMERGENCIA)
-    fig.text(0.5, y - 0.0225, linha, fontsize=13, weight="bold", color="white", ha="center", va="center")
+    itens = [f"{n} {t}" for n, t in EMERGENCIA]
+    linha = "    ".join(itens)
+    if len(linha) <= 64:
+        fig.text(0.5, y - 0.0225, linha, fontsize=13, weight="bold", color="white", ha="center", va="center")
+    else:   # muitos números (ex.: Chile): duas linhas, letra menor
+        meio = (len(itens) + 1) // 2
+        for k, parte in enumerate((itens[:meio], itens[meio:])):
+            fig.text(0.5, y - 0.0125 - 0.02 * k, "    ".join(parte), fontsize=10, weight="bold", color="white",
+                     ha="center", va="center")
     y -= 0.07
 
     # Resumo do percurso
@@ -284,7 +296,7 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
             y -= 0.016
         y -= 0.005
     texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL), "
-          f"CNES/DataSUS, {CREDITO_RELEVO[0]}.", fontsize=6.5, color=CINZA)
+          f"{FONTE_SAUDE}{CREDITO_RELEVO[0]}.", fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
 
 
@@ -513,7 +525,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
         y -= 0.017
     if not hosp:
         texto(fig, 0.07, y, "nenhum hospital conhecido perto da via", fontsize=8.5)
-    texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL), CNES/DataSUS.", fontsize=6.5, color=CINZA)
+    texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL)" + (f", {FONTE_SAUDE[:-2]}." if FONTE_SAUDE else "."), fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
     return True
 

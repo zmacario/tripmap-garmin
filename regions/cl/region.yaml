@@ -1,0 +1,21 @@
+# Pacote regional do Chile. Diretriz: fontes oficiais chilenas primeiro; OSM e fontes globais como reserva.
+# Mantenedor: zmacario. Números conferidos na página de uso público da CONAF (conaf.cl, 2026-12-18).
+nome: Chile
+iso: CL
+mapa:
+  pais_nome: Chile
+  pais_abrev: CHL
+  mao: right
+  tags_nome: name,name:es,int_name
+emergencia:                                # nome como aparece na ficha: número
+  Ambulancia (SAMU): "131"
+  Bomberos: "132"
+  Carabineros: "133"
+  Socorro Andino: "136"
+  Rescate marítimo: "137"
+  Rescate aéreo (FACh): "138"
+  Incendios forestales (CONAF): "130"
+fontes:
+  saude: [osm]                             # previsto: MINSAL, camada "Establecimientos de Salud" (IDE-Minsal)
+  areas_protegidas: [osm]                  # previsto: SNASPE (CONAF) / Registro Nacional de Áreas Protegidas (MMA)
+  relevo: [anadem, copernicus, view1, view3]   # ANADEM cobre a América do Sul inteira

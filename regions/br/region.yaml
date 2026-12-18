@@ -7,11 +7,11 @@ mapa:
   pais_abrev: BRA
   mao: right
   tags_nome: name,name:pt,int_name
-emergencia:
-  samu: "192"
-  bombeiros: "193"
-  policia: "190"
-  defesa_civil: "199"
+emergencia:                                # nome como aparece na ficha: número
+  SAMU: "192"
+  Bombeiros: "193"
+  Polícia Militar: "190"
+  Defesa Civil: "199"
 fontes:
   saude: [cnes, osm]                       # CNES/DATASUS (API de Dados Abertos), fundido com o OSM
   areas_protegidas: [curados, osm]         # dados/parques.yaml (ICMBio e órgãos estaduais), depois o OSM

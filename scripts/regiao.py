@@ -175,7 +175,7 @@ def ler_pacote(pacote):
             sys.exit(f"pacote regional desconhecido: {pacote}")
         extra = yaml.safe_load(arq.read_text(encoding="utf-8")) or {}
         for k, v in extra.items():
-            if isinstance(v, dict) and isinstance(base.get(k), dict):
+            if k != "emergencia" and isinstance(v, dict) and isinstance(base.get(k), dict):   # números: o pacote substitui
                 base[k] = {**base[k], **v}
             else:
                 base[k] = v
@@ -195,7 +195,7 @@ def cmd_env(pacote):
         "PAIS_ABREV": mapa.get("pais_abrev", ""),
         "MAO": mapa.get("mao", "right"),
         "TAGS_NOME": mapa.get("tags_nome", "name,int_name"),
-        "EMERGENCIA": " ".join(f"{k}={v}" for k, v in (p.get("emergencia") or {}).items()),
+        "EMERGENCIA": ";".join(f"{k}={v}" for k, v in (p.get("emergencia") or {}).items()),   # "Nome=número;..."
         "FONTES_SAUDE": " ".join(fontes.get("saude", [])),
         "FONTES_AREAS": " ".join(fontes.get("areas_protegidas", [])),
         "FONTES_RELEVO": ",".join(fontes.get("relevo", [])),

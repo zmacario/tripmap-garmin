@@ -16,6 +16,9 @@ def main():
     assert relevo.mgrs_zona_banda(-44.5, -22.5) == "23K"
     assert relevo.url("anadem", -23, -45).endswith("anadem_v1_23K.tif")
     assert relevo.url("anadem", 45, 6) is None                       # fora da América do Sul
+    assert relevo.url("anadem", -51, -73).endswith("_18F.tif")       # Torres del Paine (Chile)
+    assert relevo.url("anadem", -33, -70).endswith("_19H.tif")       # Mendoza (Argentina)
+    assert relevo.url("anadem", -45, -57) is None                    # Atlântico Sul (bloco 21G não existe)
     assert "S23_00_W045" in relevo.url("copernicus", -23, -45)
     assert relevo.blocos([(-44.9, -22.5), (-43.1, -22.4)]) == [(-23, -45), (-23, -44)]
 

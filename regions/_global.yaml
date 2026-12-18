@@ -6,8 +6,8 @@ mapa:
   pais_abrev: ""
   mao: right               # mão de direção (right/left), para o roteamento do mkgmap
   tags_nome: name,int_name,name:en
-emergencia:
-  geral: "112"             # número internacional; confira o número local antes de sair
+emergencia:               # nome como aparece na ficha: número. O pacote do país substitui a lista inteira.
+  Emergência (confira o número local): "112"
 fontes:
   saude: [osm]
   areas_protegidas: [osm]

@@ -157,7 +157,8 @@ fi
 # Ficha de emergência em PDF (dados pessoais: o console só mostra contagens). Falha da ficha não derruba o roteiro.
 CONTATOS="${CONTATOS:-$ROOT/contatos.local.env}"
 [ -f "$CONTATOS" ] || log "AVISO: $CONTATOS não existe; a ficha sai sem contatos de confiança"
-MPLCONFIGDIR="$W/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$DIR" "$W" "$HGT_DIR" "$CONTATOS" \
+FICHA_SAUDE=""; [ -n "$CNES_OSM" ] && FICHA_SAUDE="CNES/DataSUS"
+EMERGENCIA="$EMERGENCIA" FICHA_SAUDE="$FICHA_SAUDE" MPLCONFIGDIR="$W/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$DIR" "$W" "$HGT_DIR" "$CONTATOS" \
   || log "AVISO: ficha de emergência não foi gerada"
 
 {

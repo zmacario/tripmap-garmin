@@ -40,10 +40,15 @@ d, env = roteiro([(-22.46, -43.0)], casa=(-27.6, -48.5))
 o = rodar("escolher", str(d), str(IDX), str(env))
 assert o["regioes"] == "brazil", o
 
-# 3) Trilha no Chile: extrato do Chile, país CL, sem pacote regional (só OSM e fontes globais)
+# 3) Trilha no Chile: extrato do Chile, país CL, pacote cl
 d, _ = roteiro([(-50.94, -73.0)])
 o = rodar("escolher", str(d), str(IDX))
-assert o["regioes"] == "chile" and o["pais"] == "CL" and o["pacote"] == "nenhum", o
+assert o["regioes"] == "chile" and o["pais"] == "CL" and o["pacote"] == "cl", o
+
+# 3b) País sem pacote regional (Canadá): só OSM e fontes globais
+d, _ = roteiro([(53.5, -113.5)])
+o = rodar("escolher", str(d), str(IDX))
+assert o["pais"] == "CA" and o["pacote"] == "nenhum", o
 
 # 4) Pontos no mar: nenhum extrato cobre
 d, _ = roteiro([(-30.0, -20.0)])
@@ -69,7 +74,13 @@ assert o["regioes"] == "canada/alberta", o
 
 # 7) Opções do pacote: br traz CNES e os números do Brasil; sem pacote vale o núcleo global (112)
 env_br = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "regiao.py"), "env", "br"], capture_output=True, text=True).stdout
-assert "FONTES_SAUDE='cnes osm'" in env_br and "samu=192" in env_br and "parques.yaml" in env_br, env_br
+assert "FONTES_SAUDE='cnes osm'" in env_br and "SAMU=192;Bombeiros=193" in env_br and "parques.yaml" in env_br, env_br
+assert "112" not in env_br and "FONTES_RELEVO=anadem,copernicus" in env_br, env_br
 env_gl = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "regiao.py"), "env", "nenhum"], capture_output=True, text=True).stdout
-assert "FONTES_SAUDE=osm" in env_gl and "geral=112" in env_gl and "PARQUES_PACOTE=''" in env_gl, env_gl
+assert "FONTES_SAUDE=osm" in env_gl and "=112" in env_gl and "PARQUES_PACOTE=''" in env_gl, env_gl
+assert "FONTES_RELEVO=copernicus" in env_gl, env_gl
+for iso, nome, num in (("ar", "Argentina", "911"), ("cl", "Chile", "131")):
+    e = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "regiao.py"), "env", iso], capture_output=True, text=True).stdout
+    assert f"PAIS_NOME={nome}" in e and num in e and "112" not in e and "name:es" in e, e
+    assert "FONTES_RELEVO=anadem,copernicus" in e and "PARQUES_PACOTE=''" in e, e
 print("teste_regiao ok")
