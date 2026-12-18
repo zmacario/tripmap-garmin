@@ -459,6 +459,10 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                     pt = centro(f["geometry"])
                     longe.append((trac_km.distance(transform(ida, pt)), pt, t, "Medical Facility", "PS"))
         longe = sorted([x for x in longe if x[0] <= float(os.environ.get("SAUDE_MAX_KM", "250"))], key=lambda x: x[0])
+        # Com base oficial do país, só ela: o extrato da Geofabrik passa da fronteira (ex.: o do Chile tem Río Turbio,
+        # na Argentina, mais perto de Torres del Paine em linha reta que Puerto Natales, mas atrás de uma aduana)
+        oficial_ = [x for x in longe if any(x[2].get(k) for k in ("ref:CNES", "ref:DEIS", "ref:REFES"))]
+        longe = oficial_ or longe
         achados["hospital"] += longe[:8]
         if longe:
             avisos_longe = [f"nenhum hospital na área de busca: o mais próximo fica a {longe[0][0]:.0f} km"]

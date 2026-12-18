@@ -454,7 +454,11 @@ class Rotulos:
         kw.setdefault("bbox", dict(facecolor="white", alpha=0.75, edgecolor="none", pad=0.6))   # legível sobre a linha
         quadro = self.ax.get_window_extent(self.rend).padded(-2)
         filtro = lambda lst: [o for o in lst if lado is None or o[2] == lado or o[2] == "center"]
-        opcoes = [(o, False) for o in filtro(self.POS)] + [(o, True) for r in self.ANEIS for o in filtro(self.anel(r))]
+        # opcional (cidade, cume): só perto do ponto, sem linha de ligação (uma linha longa parece rótulo de outro ponto)
+        opcoes = [(o, False) for o in filtro(self.POS)] + \
+                 ([] if opcional else [(o, True) for r in self.ANEIS for o in filtro(self.anel(r))])
+        from matplotlib.path import Path as MPath
+        px, py = self.ax.transData.transform(xy); k = self.ax.figure.dpi / 72
         melhor = None     # (sobra, opção, ligada): o menos ruim dentro do quadro, se nenhum lugar estiver livre
         for (dx, dy, ha, va), ligada in opcoes:
             a = self.ax.annotate(texto_, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, **kw)
@@ -464,6 +468,10 @@ class Rotulos:
             if not (quadro.x0 <= bb.x0 and bb.x1 <= quadro.x1 and quadro.y0 <= bb.y0 and bb.y1 <= quadro.y1):
                 continue
             sobra = self._sobra(bb, xy)
+            if ligada:   # a linha até o ponto não pode cruzar marcador nem rótulo alheio
+                seg = MPath([(px, py), (px + dx * k, py + dy * k)])
+                sobra += sum(bb.width * bb.height for o in self.ocup
+                             if getattr(o, "dono", None) != tuple(xy) and seg.intersects_bbox(o, filled=True))
             if sobra == 0:
                 melhor = (0, (dx, dy, ha, va), ligada); break
             if melhor is None or sobra < melhor[0]:
@@ -593,7 +601,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
                 fontsize=7, weight="bold", zorder=8)
     ax.annotate("N", xy=(0.04, 0.97), xytext=(0.04, 0.88), xycoords="axes fraction", ha="center", va="top",
                 fontsize=11, weight="bold", arrowprops=dict(arrowstyle="-|>", color="black", lw=2))
-    ax.legend(fontsize=7, loc="lower right")
+    ax.legend(fontsize=7, loc="best")   # o canto com menos pontos e linhas
     # Lista de hospitais
     y = 0.335
     texto(fig, 0.06, y, "Hospitais e pronto-socorros pelo caminho (o mais perto da via em cada trecho de 30 km)",
@@ -780,7 +788,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
                 fontsize=7, weight="bold", zorder=8)
     ax.grid(True, linewidth=0.4, alpha=0.6)
     ax.tick_params(labelsize=6)
-    ax.legend(fontsize=7, loc="lower right")
+    ax.legend(fontsize=7, loc="best")   # o canto com menos pontos e linhas
     # Orientação: norte verdadeiro (= grade lat/lon) e norte magnético pela declinação do WMM2025
     dec = resumo.get("dec")
     if dec:
@@ -820,7 +828,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
                 ax2.plot(p["ao_longo"], alt[i], "o", color=AZUL, markersize=9, markeredgecolor="white", zorder=5)
                 ax2.annotate(p["id"], (p["ao_longo"], alt[i]), fontsize=8, weight="bold", color=AZUL,
                              xytext=(0, 8), textcoords="offset points", ha="center")
-    ax2.set_xlim(0, km[-1] * 1.03)
+    ax2.set_xlim(-km[-1] * 0.02, km[-1] * 1.03)   # folga à esquerda: o rótulo da água no km 0 não corta
     ax2.set_xlabel("km desde a partida (viagem de carro)" if carro else "km desde o início", fontsize=7, labelpad=1); ax2.set_ylabel("m", fontsize=7)
     ax2.tick_params(labelsize=7); ax2.grid(True, linewidth=0.4, alpha=0.6)
     ax2.set_title("perfil: " + resumo["altitude"], fontsize=7, loc="left")
