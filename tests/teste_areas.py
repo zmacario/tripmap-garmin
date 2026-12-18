@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """scripts/areas_oficiais.py sem internet: respostas falsas do ArcGIS (Chile) e do WFS do IGN (Argentina)."""
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -25,6 +26,7 @@ WFS = {"type": "FeatureCollection", "features": [
 
 with tempfile.TemporaryDirectory() as t:
     t = Path(t)
+    os.environ["AREAS_CACHE"] = str(t / "cache")
     trac = t / "tracado.geojson"
     trac.write_text(json.dumps({"type": "Feature", "geometry": {"type": "LineString",
                                 "coordinates": [[-72.87, -50.96], [-72.95, -50.94]]}}))
@@ -34,10 +36,36 @@ with tempfile.TemporaryDirectory() as t:
     assert [f["properties"]["nome"] for f in fs] == ["Parque Nacional Torres del Paine"], fs
     assert fs[0]["properties"]["fonte"].startswith("SNASPE"), fs
 
+    # cache: recente responde sem servidor; vencido e servidor fora, usa o antigo; sem cache e servidor fora, erro
+    def fora(url, timeout=90):
+        raise RuntimeError("Error performing query operation")
+    ao.pegar = fora
+    ao.main("snaspe_cl", trac, t / "cl2.geojson")
+    assert json.loads((t / "cl2.geojson").read_text())["features"][0]["properties"]["nome"].endswith("Paine")
+    os.environ["AREAS_DIAS"] = "-1"
+    ao.main("snaspe_cl", trac, t / "cl3.geojson")
+    assert json.loads((t / "cl3.geojson").read_text())["features"], "cache antigo não usado"
+    del os.environ["AREAS_DIAS"]
+    try:
+        ao.main("ign_ar", trac, t / "x.geojson"); raise AssertionError("sem cache deveria falhar")
+    except SystemExit as e:
+        assert "sem cache" in str(e), e
+
     trac.write_text(json.dumps({"type": "Feature", "geometry": {"type": "LineString",
                                 "coordinates": [[-72.886, -49.327], [-73.009, -49.272]]}}))
     ao.pegar = lambda url, timeout=90: WFS
     ao.main("ign_ar", trac, t / "ar.geojson")
     fs = json.loads((t / "ar.geojson").read_text())["features"]
     assert fs and fs[0]["properties"]["categoria"] == "Parque Nacional", fs
+    # reserva pelo OSM (fonte oficial fora e sem cache)
+    fe = t / "feicoes.geojsonseq"
+    fe.write_text("\n".join(json.dumps(x) for x in (
+        {"type": "Feature", "properties": {"boundary": "national_park", "name": "Parque Nacional Los Glaciares"},
+         "geometry": WFS["features"][0]["geometry"]},
+        {"type": "Feature", "properties": {"boundary": "protected_area", "name": "Parque Nacional Los Glaciares"},
+         "geometry": WFS["features"][0]["geometry"]},
+        {"type": "Feature", "properties": {"leisure": "park", "name": "Praça"}, "geometry": WFS["features"][0]["geometry"]})) + "\n")
+    ao.main("osm", trac, t / "osm.geojson", fe)
+    fs = json.loads((t / "osm.geojson").read_text())["features"]
+    assert [f["properties"]["nome"] for f in fs] == ["Parque Nacional Los Glaciares"] and "OpenStreetMap" in fs[0]["properties"]["fonte"], fs
 print("teste_areas ok")

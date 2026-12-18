@@ -73,12 +73,19 @@ fi
 osmium extract --overwrite -s smart -p "$W/poligono.geojson" -o "$W/area.osm.pbf" "$W/regiao.osm.pbf"
 # Limites oficiais de áreas protegidas que a trilha atravessa (só o nome e a categoria vão para a ficha)
 rm -f "$W/areas_oficiais.geojson"
+ALVO="$W/tracado.geojson"; [ -s "$ALVO" ] || ALVO="$W/poligono.geojson"
+TENTOU_AREAS=0
 for FA in $FONTES_AREAS; do
   case "$FA" in snaspe_cl|ign_ar) ;; *) continue;; esac
-  ALVO="$W/tracado.geojson"; [ -s "$ALVO" ] || ALVO="$W/poligono.geojson"
-  "$PY" -I "$ROOT/scripts/areas_oficiais.py" "$FA" "$ALVO" "$W/areas_oficiais.geojson" \
-    || { log "AVISO: limites oficiais ($FA) indisponíveis; a ficha fica sem o nome oficial da área protegida"; rm -f "$W/areas_oficiais.geojson"; }
+  TENTOU_AREAS=1
+  if "$PY" -I "$ROOT/scripts/areas_oficiais.py" "$FA" "$ALVO" "$W/areas_oficiais.geojson"; then break; fi
+  log "AVISO: limites oficiais ($FA) indisponíveis"; rm -f "$W/areas_oficiais.geojson"
 done
+# Fonte oficial fora do ar e sem cache: o nome da área vem do OSM, marcado como tal na ficha
+if [ "$TENTOU_AREAS" = 1 ] && [ ! -s "$W/areas_oficiais.geojson" ]; then
+  "$PY" -I "$ROOT/scripts/areas_oficiais.py" osm "$ALVO" "$W/areas_oficiais.geojson" "$W/feicoes.geojsonseq" \
+    || { log "AVISO: a ficha fica sem o nome da área protegida"; rm -f "$W/areas_oficiais.geojson"; }
+fi
 N_NOS=$(osmium fileinfo -e -g data.count.nodes "$W/area.osm.pbf" 2>/dev/null || echo 0)
 [ "${N_NOS:-0}" -gt 0 ] || falha "o extrato OSM não tem dados na área do roteiro: confira as coordenadas e a região"
 partes=("$W/area.osm.pbf")

@@ -13,6 +13,7 @@ data/hgt/
 data/cnes/
 data/saude/
 data/fronteiras/
+data/areas/
 roteiros/*/saida/
 base/*.img
 base/*.txt
