@@ -64,8 +64,10 @@ with tempfile.TemporaryDirectory() as t:
          "geometry": WFS["features"][0]["geometry"]},
         {"type": "Feature", "properties": {"boundary": "protected_area", "name": "Parque Nacional Los Glaciares"},
          "geometry": WFS["features"][0]["geometry"]},
+        {"type": "Feature", "properties": {"boundary": "protected_area", "name": "Reserva de Biosfera Grande"},
+         "geometry": {"type": "Polygon", "coordinates": [[[-75, -52], [-70, -52], [-70, -48], [-75, -48], [-75, -52]]]}},
         {"type": "Feature", "properties": {"leisure": "park", "name": "Praça"}, "geometry": WFS["features"][0]["geometry"]})) + "\n")
     ao.main("osm", trac, t / "osm.geojson", fe)
     fs = json.loads((t / "osm.geojson").read_text())["features"]
-    assert [f["properties"]["nome"] for f in fs] == ["Parque Nacional Los Glaciares"] and "OpenStreetMap" in fs[0]["properties"]["fonte"], fs
+    assert [f["properties"]["nome"] for f in fs] == ["Parque Nacional Los Glaciares", "Reserva de Biosfera Grande"] and "OpenStreetMap" in fs[0]["properties"]["fonte"], fs
 print("teste_areas ok")

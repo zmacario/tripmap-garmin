@@ -89,6 +89,7 @@ if [ "$TENTOU_AREAS" = 1 ] && [ ! -s "$W/areas_oficiais.geojson" ] \
    && osmium export --overwrite -f geojsonseq -o "$W/areas_osm.geojsonseq" "$W/areas_osm.osm.pbf" 2>/dev/null; then
   "$PY" -I "$ROOT/scripts/areas_oficiais.py" osm "$ALVO" "$W/areas_oficiais.geojson" "$W/areas_osm.geojsonseq" \
     || { log "AVISO: a ficha fica sem o nome da área protegida"; rm -f "$W/areas_oficiais.geojson"; }
+  rm -f "$W/areas_osm.osm.pbf" "$W/areas_osm.geojsonseq"   # dezenas de MB, não servem depois
 fi
 N_NOS=$(osmium fileinfo -e -g data.count.nodes "$W/area.osm.pbf" 2>/dev/null || echo 0)
 [ "${N_NOS:-0}" -gt 0 ] || falha "o extrato OSM não tem dados na área do roteiro: confira as coordenadas e a região"

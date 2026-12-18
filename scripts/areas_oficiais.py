@@ -145,7 +145,8 @@ def osm(arq_feicoes, alvo):
             if g.intersects(alvo):
                 out.append((p["name"], p.get("protection_title") or "", g))
     linha_ = alvo.geom_type in ("LineString", "MultiLineString")   # mais traçado dentro primeiro
-    out.sort(key=lambda a: -(a[2].intersection(alvo).length if linha_ else a[2].intersection(alvo).area))
+    # empate (as duas contêm o traçado inteiro): a área menor, que é a do parque, não a reserva da biosfera
+    out.sort(key=lambda a: (-round(a[2].intersection(alvo).length if linha_ else a[2].intersection(alvo).area, 6), a[2].area))
     return out[:3]
 
 
