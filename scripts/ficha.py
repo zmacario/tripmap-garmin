@@ -100,14 +100,25 @@ def ler_trk(arq):
 
 
 class Relevo:
-    def __init__(self, hgt_dir):
+    """Altitudes do relevo usado nas curvas: os blocos listados em WORK/relevo.txt (ANADEM/Copernicus,
+    feitos por relevo.py) e, na falta deles, o Viewfinder baixado pelo pyhgtmap em hgt_dir."""
+    def __init__(self, hgt_dir, work=None):
         self.dir, self.cache = Path(hgt_dir), {}
+        self.blocos, self.credito = {}, "relevo Viewfinder Panoramas"
+        arq = Path(work) / "relevo.txt" if work else None
+        if arq and arq.exists():
+            for linha in arq.read_text(encoding="utf-8").splitlines():
+                if linha.startswith("arquivo: "):
+                    f = Path(linha[9:].strip()); self.blocos[f.name] = f
+                elif linha.startswith("credito: ") and linha[9:].strip():
+                    self.credito = linha[9:].strip().replace("Relevo: ", "relevo ")
 
     def _tile(self, lat, lon):
         la, lo = math.floor(lat), math.floor(lon)
         nome = f"{'N' if la >= 0 else 'S'}{abs(la):02d}{'E' if lo >= 0 else 'W'}{abs(lo):03d}.hgt"
         if nome not in self.cache:
-            arqs = sorted(self.dir.glob(f"VIEW1/{nome}")) + sorted(self.dir.glob(f"VIEW3/{nome}")) + sorted(self.dir.glob(f"**/{nome}"))
+            arqs = ([self.blocos[nome]] if nome in self.blocos and self.blocos[nome].exists() else []) + \
+                sorted(self.dir.glob(f"VIEW1/{nome}")) + sorted(self.dir.glob(f"VIEW3/{nome}")) + sorted(self.dir.glob(f"**/{nome}"))
             if not arqs:
                 self.cache[nome] = None
             else:
@@ -273,11 +284,12 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
             y -= 0.016
         y -= 0.005
     texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL), "
-          "CNES/DataSUS, relevo Viewfinder Panoramas.", fontsize=6.5, color=CINZA)
+          f"CNES/DataSUS, {CREDITO_RELEVO[0]}.", fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
 
 
 AZUL = "#1e6fd9"
+CREDITO_RELEVO = ["relevo Viewfinder Panoramas"]   # trocado em main() pelo relevo realmente usado
 LARANJA = "#d9822b"
 
 
@@ -858,7 +870,8 @@ def main(d, work, hgt_dir, contatos=None):
     nome = r["nome_curto"]
     env = ler_env(contatos)
     pts = ler_gpx(d / "saida" / f"{nome}_rota.gpx")
-    relevo = Relevo(hgt_dir)
+    relevo = Relevo(hgt_dir, work)
+    CREDITO_RELEVO[0] = relevo.credito
     arq_trac = work / "tracado.geojson"
     carro = r.get("tipo") == "carro" or not arq_trac.exists()
     if carro:

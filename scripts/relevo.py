@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Prepara o relevo da área do roteiro em blocos .hgt de 1" (~30 m), na ordem de fontes do pacote regional.
+
+Fontes que este script lê (só a parte necessária, direto do servidor, sem baixar o bloco inteiro):
+  anadem:     ANADEM v1 (ANA/UFRGS), modelo do terreno sem vegetação, América do Sul, 30 m
+  copernicus: Copernicus DEM GLO-30 (ESA/DLR/Airbus, AWS Open Data), mundo, 30 m (topo da vegetação)
+As fontes view1/view3/srtm1/srtm3 ficam com o pyhgtmap (o script ignora; o chamador cai nelas se faltar algo).
+
+Para cada bloco de 1 grau que toca o polígono, usa a primeira fonte da lista e preenche os vazios com as
+seguintes (inclusive Viewfinder já baixado em HGT_DIR/VIEW1 e VIEW3). O resultado fica em cache em
+HGT_DIR/RELEVO_<fontes>/, com um .fontes ao lado dizendo o que entrou em cada bloco.
+
+Uso:
+  relevo.py preparar POLIGONO.poly HGT_DIR FONTES SAIDA.txt
+    FONTES = lista separada por vírgulas (ex.: anadem,copernicus,view1,view3)
+    SAIDA.txt recebe: "arquivo: <caminho .hgt>" por bloco, "fontes: <fontes usadas>" e "credito: <texto>".
+    Sai com 0 se todos os blocos ficaram completos; 3 se algum bloco não pôde ser feito (use o pyhgtmap).
+Requer: numpy, rasterio.
+"""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+REMOTAS = ("anadem", "copernicus")
+CREDITOS = {
+    "anadem": "ANADEM v1 (ANA/UFRGS)",
+    "copernicus": "Copernicus DEM GLO-30 (c) DLR/Airbus, ESA",
+    "viewfinder": "Viewfinder Panoramas",
+}
+N = 3601          # pontos por lado de um bloco .hgt de 1"
+VAZIO = -32768
+
+
+def ler_poly(arq):
+    """Pontos (lon, lat) de um .poly do osmosis (todas as partes)."""
+    pts = []
+    for linha in Path(arq).read_text(encoding="utf-8").splitlines():
+        p = linha.split()
+        if len(p) == 2:
+            try:
+                pts.append((float(p[0]), float(p[1])))
+            except ValueError:
+                pass
+    return pts
+
+
+def blocos(pts):
+    x1 = min(p[0] for p in pts); x2 = max(p[0] for p in pts)
+    y1 = min(p[1] for p in pts); y2 = max(p[1] for p in pts)
+    return [(la, lo) for la in range(math.floor(y1), math.floor(y2) + 1)
+            for lo in range(math.floor(x1), math.floor(x2) + 1)]
+
+
+def nome_bloco(la, lo):
+    return f"{'N' if la >= 0 else 'S'}{abs(la):02d}{'E' if lo >= 0 else 'W'}{abs(lo):03d}"
+
+
+def mgrs_zona_banda(lon, lat):
+    zona = int((lon + 180) // 6) + 1
+    return f"{zona}{'CDEFGHJKLMNPQRSTUVWX'[min(int((lat + 80) // 8), 19)]}"
+
+
+def url(fonte, la, lo):
+    if fonte == "anadem":
+        if not (-57 <= la <= 13 and -82 <= lo <= -34):     # fora da América do Sul: nem tenta
+            return None
+        return ("https://metadados.snirh.gov.br/files/anadem_v1_tiles/"
+                f"anadem_v1_{mgrs_zona_banda(lo + 0.5, la + 0.5)}.tif")
+    ns = f"{'N' if la >= 0 else 'S'}{abs(la):02d}"; ew = f"{'E' if lo >= 0 else 'W'}{abs(lo):03d}"
+    nome = f"Copernicus_DSM_COG_10_{ns}_00_{ew}_00_DEM"
+    return f"https://copernicus-dem-30m.s3.amazonaws.com/{nome}/{nome}.tif"
+
+
+def grade(la, lo):
+    from rasterio.transform import from_origin
+    p = 1 / 3600
+    return from_origin(lo - p / 2, la + 1 + p / 2, p, p)
+
+
+def ler_remoto(u, la, lo):
+    """O bloco (la, lo) na grade .hgt, lido de um GeoTIFF remoto; NaN onde a fonte não tem dado."""
+    import rasterio
+    from rasterio.warp import Resampling, reproject, transform_bounds
+    from rasterio.windows import from_bounds
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+                      GDAL_HTTP_MAX_RETRY="3", GDAL_HTTP_RETRY_DELAY="2"):
+        with rasterio.open("/vsicurl/" + u) as ds:
+            f = 0.01
+            b = transform_bounds("EPSG:4326", ds.crs, lo - f, la - f, lo + 1 + f, la + 1 + f, densify_pts=21)
+            win = from_bounds(*b, ds.transform).round_offsets().round_lengths()
+            nd = ds.nodata if ds.nodata is not None else -9999
+            arr = ds.read(1, window=win, boundless=True, fill_value=nd).astype("float32")
+            arr[(arr == nd) | (arr < -500) | (arr > 9000)] = np.nan
+            dst = np.full((N, N), np.nan, dtype="float32")
+            reproject(arr, dst, src_transform=ds.window_transform(win), src_crs=ds.crs, src_nodata=np.nan,
+                      dst_transform=grade(la, lo), dst_crs="EPSG:4326", dst_nodata=np.nan,
+                      resampling=Resampling.bilinear)
+            return dst
+
+
+def ler_viewfinder(hgt_dir, la, lo):
+    """Viewfinder já baixado pelo pyhgtmap (VIEW1 ou VIEW3), levado à grade de 1"."""
+    nome = nome_bloco(la, lo) + ".hgt"
+    for sub in ("VIEW1", "VIEW3"):
+        f = Path(hgt_dir) / sub / nome
+        if f.exists():
+            d = np.fromfile(f, dtype=">i2")
+            n = int(round(math.sqrt(d.size)))
+            a = d.reshape(n, n).astype("float32")
+            a[a < -500] = np.nan
+            if n == N:
+                return a
+            # 3" -> 1": interpolação bilinear simples
+            t = np.linspace(0, n - 1, N)
+            i0 = np.floor(t).astype(int).clip(0, n - 2); w = (t - i0)[:, None]
+            linhas = a[i0] * (1 - w) + a[i0 + 1] * w
+            w = (t - i0)[None, :]
+            return linhas[:, i0] * (1 - w) + linhas[:, i0 + 1] * w
+    return None
+
+
+def tem_rasterio():
+    try:
+        import rasterio  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def preparar(poly, hgt_dir, fontes, saida):
+    fontes = [f.strip() for f in fontes.split(",") if f.strip()]
+    remotas = [f for f in fontes if f in REMOTAS]
+    if not remotas:
+        Path(saida).write_text("", encoding="utf-8")
+        print("relevo: nenhuma fonte remota na lista; fica com o pyhgtmap")
+        return 3
+    if not tem_rasterio():
+        print("relevo: rasterio não instalado (rode scripts/setup.sh); fica com o pyhgtmap")
+        return 3
+    cache = Path(hgt_dir) / ("RELEVO_" + "+".join(remotas))
+    cache.mkdir(parents=True, exist_ok=True)
+    usar_view = any(f.startswith("view") for f in fontes)
+    linhas, usadas, falhou = [], [], False
+    for la, lo in blocos(ler_poly(poly)):
+        nome = nome_bloco(la, lo)
+        arq = cache / f"{nome}.hgt"; meta = cache / f"{nome}.fontes"
+        if arq.exists() and meta.exists():
+            entrou = meta.read_text(encoding="utf-8").split()
+        else:
+            z, entrou, erro = None, [], False
+            for f in remotas:
+                u = url(f, la, lo)
+                if not u:
+                    continue
+                try:
+                    parte = ler_remoto(u, la, lo)
+                except Exception as e:  # noqa: BLE001 (servidor fora do ar, bloco inexistente etc.)
+                    print(f"relevo: {nome}: {f} indisponível ({str(e)[:120]})")
+                    erro = True
+                    continue
+                if np.isnan(parte).all():
+                    continue
+                z = parte if z is None else np.where(np.isnan(z), parte, z)
+                entrou.append(f)
+                if not np.isnan(z).any():
+                    break
+            if z is not None and np.isnan(z).any() and usar_view:
+                v = ler_viewfinder(hgt_dir, la, lo)
+                if v is not None:
+                    z = np.where(np.isnan(z), v, z); entrou.append("viewfinder")
+            if z is None:
+                print(f"relevo: {nome}: nenhuma fonte remota respondeu")
+                falhou = True
+                continue
+            vazios = float(np.isnan(z).mean())
+            if vazios > 0.5:   # mar aberto é vazio legítimo; acima disso, desconfie
+                print(f"relevo: {nome}: {vazios:.0%} sem dado (mar ou fora da cobertura)")
+            np.where(np.isnan(z), VAZIO, np.round(z)).astype(">i2").tofile(arq)
+            # com fonte fora do ar, o bloco serve para hoje mas é refeito na próxima vez
+            (cache / f"{nome}.provisorio" if erro else meta).write_text(" ".join(entrou) + "\n", encoding="utf-8")
+            if not erro:
+                (cache / f"{nome}.provisorio").unlink(missing_ok=True)
+        print(f"relevo: {nome}: {', '.join(entrou)}")
+        linhas.append(f"arquivo: {arq}")
+        usadas += [f for f in entrou if f not in usadas]
+    credito = "Relevo: " + "; ".join(CREDITOS[f] for f in usadas) if usadas else ""
+    linhas += [f"fontes: {','.join(usadas)}", f"credito: {credito}"]
+    Path(saida).write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    return 3 if falhou else 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 6 and sys.argv[1] == "preparar":
+        sys.exit(preparar(*sys.argv[2:]))
+    sys.exit(__doc__)

@@ -15,7 +15,7 @@ emergencia:
 fontes:
   saude: [cnes, osm]                       # CNES/DATASUS (API de Dados Abertos), fundido com o OSM
   areas_protegidas: [curados, osm]         # dados/parques.yaml (ICMBio e órgãos estaduais), depois o OSM
-  relevo: [view1, view3]                   # ANADEM (30 m) entra numa próxima etapa
+  relevo: [anadem, copernicus, view1, view3]   # ANADEM 30 m (ANA/UFRGS, terreno sem vegetação); reserva Copernicus GLO-30
 parques: dados/parques.yaml
 terceiros:
   tsbrasil: opcional                       # TS-Brasil (Tracksource), nunca redistribuído

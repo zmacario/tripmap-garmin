@@ -11,4 +11,4 @@ emergencia:
 fontes:
   saude: [osm]
   areas_protegidas: [osm]
-  relevo: [view1, view3]   # Viewfinder Panoramas (cobre altas latitudes); SRTM com credencial em casa.local.env
+  relevo: [copernicus, view1, view3]   # Copernicus GLO-30 (30 m, mundo); Viewfinder de reserva (sem cadastro)

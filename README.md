@@ -47,6 +47,17 @@ de busca e o caminho até a partida, ou vários extratos quando o roteiro cruza 
   (ex.: `regions/br`: CNES, parques curados em `regions/br/dados/parques.yaml`, números 192/193/190/199).
 - O relatório do roteiro mostra a região, o país e o pacote usados.
 
+### Relevo e curvas de nível
+As curvas usam a primeira fonte de relevo disponível na ordem do pacote regional (`fontes.relevo`), ou a de
+`DEM_FONTES` em `config.env`/`casa.local.env`, se definida:
+- `anadem`: ANADEM v1 (ANA/UFRGS), 30 m, modelo do **terreno** (sem árvores), América do Sul. Padrão no Brasil.
+- `copernicus`: Copernicus DEM GLO-30, 30 m, mundo (mede o topo da vegetação). Padrão fora do Brasil e reserva.
+- `view1`/`view3`: Viewfinder Panoramas (90 m na América do Sul), sem cadastro. Última reserva.
+
+`scripts/relevo.py` lê do servidor só os blocos de 1 grau que tocam a área, preenche vazios com a fonte
+seguinte e guarda em `data/hgt/RELEVO_<fontes>/`. Sem rede ou sem `rasterio`, cai no Viewfinder pelo pyhgtmap
+e avisa. O texto de crédito do relevo usado vai para o mapa de curvas e para a ficha.
+
 ### Hospitais, telefones e parques
 - CNES: as respostas da API de Dados Abertos ficam em cache mensal em `data/cnes/AAAAMM/` (o mesmo mês não
   baixa de novo). A ida e volta usa os hospitais e pronto-socorros de todas as UFs do roteiro.
@@ -80,7 +91,7 @@ trilhas nem waypoints. Para conferir os arquivos: `scripts/info_img.py MAPA.img`
 - **OpenStreetMap** via Geofabrik (ODbL 1.0, "© OpenStreetMap contributors"). Cada `.img` gerado leva essa
   atribuição no copyright do mapa (visível no aparelho e no BaseCamp); os GPX a trazem em `metadata/copyright`
   e a ficha PDF no rodapé. As curvas de nível citam a fonte do relevo.
-- **CNES/DataSUS** (dados abertos), relevo **Viewfinder Panoramas / NASA SRTM**.
+- **CNES/DataSUS** (dados abertos), relevo **ANADEM v1** (ANA/UFRGS, América do Sul), **Copernicus DEM GLO-30** (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do COPERNICUS pela União Europeia e ESA) e **Viewfinder Panoramas**, nesta ordem de preferência conforme o pacote regional.
 - **Não usados:** Google Maps e BirdsEye (os termos proíbem extrair os dados).
 - **GPX de terceiros** (ex.: Wikiloc) são baixados manualmente pelo usuário, para uso pessoal, e nunca entram no Git.
 - **Compartilhar mapas gerados:** os `.img`, GPX e fichas são "Produced Works" do OSM. Quem os distribuir deve

@@ -42,6 +42,7 @@ gmapi() {  # gmapi "Nome exibido" entrada.osm.pbf family-id estilo [opções do 
 gmapi "$NOME - Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" \
   --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" \
   --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines
+[ -s "$W/relevo.txt" ] && C=$(sed -n 's/^credito: //p' "$W/relevo.txt") && [ -n "$C" ] && COPYRIGHT_RELEVO="$C"
 [ -s "$W/curvas.osm.pbf" ] && COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" gmapi "$NOME - Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" \
   --transparent --draw-priority=28
 if [ -s "$W/ida_volta/area.osm.pbf" ]; then

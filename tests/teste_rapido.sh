@@ -16,6 +16,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" "$ROOT/tests/teste_pontos.py"
 "$PY" -I "$ROOT/tests/teste_saude.py"
 "$PY" -I "$ROOT/tests/teste_regiao.py"
+"$PY" -I "$ROOT/tests/teste_relevo.py" > /dev/null
 "$ROOT/tests/teste_privacidade.sh"
 "$ROOT/scripts/gerar_base.sh" --entrada "$T/amostra.osm.pbf" --sem-cnes
 img=$(ls -1 "$BASE_DIR"/brasil-base_*.img | tail -1)

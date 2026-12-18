@@ -30,8 +30,9 @@ cd "$TOOLS"
 ln -sfn "mkgmap-$MKGMAP_V/mkgmap.jar" mkgmap.jar
 ln -sfn "splitter-$SPLITTER_V/splitter.jar" splitter.jar
 # Python isolado: pyhgtmap (curvas), pyyaml (roteiro.yaml), shapely (polígonos), gpxpy (GPX),
-# matplotlib e scipy (ficha e ida e volta), pygeomag (declinação magnética pelo WMM2025, offline)
+# matplotlib e scipy (ficha e ida e volta), pygeomag (declinação magnética pelo WMM2025, offline),
+# rasterio (lê ANADEM e Copernicus por partes, direto do servidor)
 if [ ! -x "$TOOLS/venv/bin/python3" ]; then python3 -m venv "$TOOLS/venv"; fi
 "$TOOLS/venv/bin/pip" install -q --upgrade pip
-"$TOOLS/venv/bin/pip" install -q pyhgtmap pyyaml shapely gpxpy matplotlib scipy "pygeomag>=1.1"
+"$TOOLS/venv/bin/pip" install -q pyhgtmap pyyaml shapely gpxpy matplotlib scipy "pygeomag>=1.1" rasterio
 log "OK: $("$JAVA" -version 2>&1 | head -1); $(osmium --version | head -1); mkgmap $MKGMAP_V; splitter $SPLITTER_V"

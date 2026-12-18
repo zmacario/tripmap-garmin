@@ -107,12 +107,38 @@ ROTULO_MAPA="$NOME_MAPA_R - Roteiro" compilar "Roteiro" "$W/entrada.osm.pbf" "$F
 if [ "$SEM_CURVAS" = 0 ]; then
   [ -x "$PYHGTMAP" ] || falha "pyhgtmap não instalado: rode scripts/setup.sh"
   mkdir -p "$W/curvas" "$HGT_DIR"
+  rm -f "$W"/curvas/c*.pbf
   cred=(); [ -n "${SRTM_USUARIO:-}" ] && cred=(--srtm-user="$SRTM_USUARIO" --srtm-password="$SRTM_SENHA")
-  log "curvas de nível a cada $PASSO m ($DEM_FONTES)"
-  ( cd "$W/curvas" && "$PYHGTMAP" --polygon="$W/poligono.poly" --step="$PASSO" --line-cat="$CURVAS_CATEGORIAS" \
-      --sources="$DEM_FONTES" --hgtdir="$HGT_DIR" --pbf --max-nodes-per-tile=0 \
-      --simplifyContoursEpsilon=0.00001 --void-range-max=-500 ${cred[@]+"${cred[@]}"} -o "$W/curvas/c" ) \
-      > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap falhou"; }
+  # Ordem das fontes: DEM_FONTES (config/casa.local.env) > pacote regional > Viewfinder.
+  # ANADEM e Copernicus viram blocos .hgt de 1" (scripts/relevo.py); se faltar algum bloco, o pyhgtmap
+  # baixa tudo das fontes que ele mesmo conhece (view1, view3, srtm1...).
+  FONTES_DEM="${DEM_FONTES:-${FONTES_RELEVO:-view1,view3}}"
+  FONTES_PYHGTMAP=$(printf '%s' "$FONTES_DEM" | tr ',' '\n' | grep -Ev '^(anadem|copernicus)$' | paste -sd, -)
+  FONTES_PYHGTMAP="${FONTES_PYHGTMAP:-view1,view3}"
+  log "curvas de nível a cada $PASSO m ($FONTES_DEM)"
+  HGTS=(); : > "$W/relevo.txt"
+  if "$PY" -I "$ROOT/scripts/relevo.py" preparar "$W/poligono.poly" "$HGT_DIR" "$FONTES_DEM" "$W/relevo.txt" \
+       > "$W/curvas/relevo.log" 2>&1; then
+    while IFS= read -r a; do HGTS+=("$a"); done < <(sed -n 's/^arquivo: //p' "$W/relevo.txt")
+  else
+    case ",$FONTES_DEM," in *,anadem,*|*,copernicus,*) sed 's/^/  /' "$W/curvas/relevo.log" >&2;; esac
+    : > "$W/relevo.txt"
+  fi
+  if [ ${#HGTS[@]} -gt 0 ]; then
+    COPYRIGHT_RELEVO=$(sed -n 's/^credito: //p' "$W/relevo.txt")
+    log "relevo: $(sed -n 's/^fontes: //p' "$W/relevo.txt") (${#HGTS[@]} bloco(s))"
+    ( cd "$W/curvas" && "$PYHGTMAP" --polygon="$W/poligono.poly" --step="$PASSO" --line-cat="$CURVAS_CATEGORIAS" \
+        --pbf --max-nodes-per-tile=0 --simplifyContoursEpsilon=0.00001 --void-range-max=-500 \
+        -o "$W/curvas/c" "${HGTS[@]}" ) \
+        > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap falhou"; }
+  else
+    case ",$FONTES_DEM," in *,anadem,*|*,copernicus,*) log "AVISO: relevo de 30 m indisponível; usando $FONTES_PYHGTMAP";; esac
+    printf 'fontes: %s\ncredito: %s\n' "$FONTES_PYHGTMAP" "$COPYRIGHT_RELEVO" > "$W/relevo.txt"
+    ( cd "$W/curvas" && "$PYHGTMAP" --polygon="$W/poligono.poly" --step="$PASSO" --line-cat="$CURVAS_CATEGORIAS" \
+        --sources="$FONTES_PYHGTMAP" --hgtdir="$HGT_DIR" --pbf --max-nodes-per-tile=0 \
+        --simplifyContoursEpsilon=0.00001 --void-range-max=-500 ${cred[@]+"${cred[@]}"} -o "$W/curvas/c" ) \
+        > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap falhou"; }
+  fi
   ls "$W"/curvas/c*.pbf >/dev/null 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap não gerou curvas (relevo indisponível para a área?)"; }
   osmium merge --overwrite -o "$W/curvas.osm.pbf" "$W"/curvas/c*.pbf
   COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" ROTULO_MAPA="$NOME_MAPA_R - Curvas" compilar "Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" "$S/${NOME}_curvas.img" \
