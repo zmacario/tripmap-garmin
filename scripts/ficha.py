@@ -146,6 +146,17 @@ class Relevo:
         return (q[0, 0] * (1 - dx) * (1 - dy) + q[0, 1] * dx * (1 - dy) + q[1, 0] * (1 - dx) * dy + q[1, 1] * dx * dy)
 
 
+GENERICOS = {"hospital", "pronto socorro", "policia", "bombeiros", "guarita", "posto", "resgate"}
+
+
+def sem_duplicata_generica(grupo):
+    """Tira o ponto sem nome (só o tipo, ex.: "bombeiros") quando há um com nome a menos de 1 km: no OSM o mesmo
+    lugar às vezes aparece duas vezes (nó e prédio)."""
+    nomeados = [p for p in grupo if p["nome"].strip().lower() not in GENERICOS]
+    return [p for p in grupo if p in nomeados or not any(
+        dist_km((p["lon"], p["lat"]), (q["lon"], q["lat"])) < 1.0 for q in nomeados)]
+
+
 def dist_km(a, b):
     la1, lo1, la2, lo2 = map(math.radians, (a[1], a[0], b[1], b[0]))
     h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
@@ -285,7 +296,12 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
           fontsize=12, weight="bold")
     y -= 0.024
     grupos = [(t, sorted([p for p in pts if p["pref"] == pref], key=lambda p: p["km"] or 99)) for pref, t in GRUPOS_P1]
-    grupos = [(t, g) for t, g in grupos if g]
+    grupos = [(t, sem_duplicata_generica(g)) for t, g in grupos if g]
+    if not grupos:   # nada no OSM: diga isso e mostre ao menos as portarias/guarda-parques, se houver
+        texto(fig, 0.08, y, "Nenhum hospital, polícia, bombeiro ou resgate conhecido perto daqui: ligue para os números acima.",
+              fontsize=9, weight="bold", color=VERMELHO); y -= 0.024
+        port = sorted([p for p in pts if p["pref"] == "PORT"], key=lambda p: p["km"] or 99)
+        grupos = [("Portarias e guarda-parques", port)] if port else []
     por = next((n for n in (3, 2, 1) if y - 0.045 - len(grupos) * (0.023 + n * 0.016) > 0), 1)
     for titulo, grupo in grupos:
         if y - 0.018 - 0.016 < 0.045:             # não cabe mais nada acima do rodapé
