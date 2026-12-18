@@ -11,6 +11,8 @@ tools/
 data/osm/
 data/hgt/
 data/cnes/
+data/saude/
+data/fronteiras/
 roteiros/*/saida/
 base/*.img
 base/*.txt

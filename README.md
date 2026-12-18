@@ -71,6 +71,9 @@ e avisa. O texto de crédito do relevo usado vai para o mapa de curvas e para a 
   REFES/SISA), em cache mensal em `data/saude/<fonte>/AAAAMM/`, somados aos do OSM. Áreas protegidas oficiais
   (`scripts/areas_oficiais.py`: SNASPE na IDE do Ministerio del Medio Ambiente e IGN Argentina) aparecem no
   resumo da ficha quando o traçado passa por elas. Fonte fora do ar não para a geração: o roteiro segue só com o OSM e avisa.
+- Sem hospital ou posto na área de busca, entram os mais próximos do extrato (até 250 km), de preferência da base
+  oficial e do mesmo país do roteiro (contorno do Natural Earth, `scripts/fronteira.py`, cache em `data/fronteiras/`):
+  o extrato de um país passa da fronteira, e o hospital mais perto em linha reta pode estar atrás de uma aduana.
 
 ### TS-Brasil (Tracksource), atualização opcional
 ```

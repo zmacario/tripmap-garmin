@@ -22,6 +22,7 @@ Fontes de dados usadas na hora de gerar os mapas (baixadas pelo usuário, nunca 
   Viewfinder Panoramas            uso livre com atribuição, http://viewfinderpanoramas.org/
   ANADEM v1 (ANA/UFRGS)           dados abertos, https://hge-iph.github.io/anadem/ (Laipelt et al. 2024, doi:10.3390/rs16132321)
   Copernicus DEM GLO-30           licença Copernicus DEM (uso livre com atribuição), https://registry.opendata.aws/copernicus-dem/
+  Natural Earth (1:10m)           domínio público, https://www.naturalearthdata.com/ (contorno dos países)
   NASA SRTM                       domínio público
   TS-Brasil (Tracksource)         CC BY-NC-ND, opcional, nunca redistribuído pelo projeto
 

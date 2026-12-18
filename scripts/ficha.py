@@ -413,7 +413,7 @@ class Rotulos:
     ponto, cada vez mais longe, e fica com a primeira livre. Rótulo afastado do ponto ganha uma linha até ele."""
     POS = [(7, 3, "left", "bottom"), (-7, 3, "right", "bottom"), (7, -3, "left", "top"), (-7, -3, "right", "top"),
            (0, 9, "center", "bottom"), (0, -9, "center", "top"), (9, 0, "left", "center"), (-9, 0, "right", "center")]
-    ANEIS = (20, 34, 52)       # pontos tipográficos; além do primeiro anel o rótulo leva linha de ligação
+    ANEIS = (20, 34, 52, 75)   # pontos tipográficos; além do primeiro anel o rótulo leva linha de ligação
 
     @staticmethod
     def anel(r):
@@ -438,14 +438,15 @@ class Rotulos:
         self.ocup.append(bb)
 
     def _sobra(self, bb, xy):
-        """Área (px²) do rótulo que cai sobre o que já está ocupado."""
+        """Custo do rótulo sobre o que já está ocupado: área (px²) sobre outro rótulo pesa 10, sobre marcador 3."""
         tot = 0.0
         for o in self.ocup:
-            if getattr(o, "dono", None) == tuple(xy):
+            dono = getattr(o, "dono", None)
+            if dono == tuple(xy):
                 continue
             w = min(bb.x1, o.x1) - max(bb.x0, o.x0); h = min(bb.y1, o.y1) - max(bb.y0, o.y0)
             if w > 0 and h > 0:
-                tot += w * h
+                tot += w * h * (3 if dono is not None else 10)
         return tot
 
     def __call__(self, xy, texto_, lado=None, opcional=False, **kw):
@@ -470,7 +471,7 @@ class Rotulos:
             sobra = self._sobra(bb, xy)
             if ligada:   # a linha até o ponto não pode cruzar marcador nem rótulo alheio
                 seg = MPath([(px, py), (px + dx * k, py + dy * k)])
-                sobra += sum(bb.width * bb.height for o in self.ocup
+                sobra += sum(0.3 * bb.width * bb.height for o in self.ocup   # cruzar é ruim, cobrir texto é pior
                              if getattr(o, "dono", None) != tuple(xy) and seg.intersects_bbox(o, filled=True))
             if sobra == 0:
                 melhor = (0, (dx, dy, ha, va), ligada); break
@@ -485,6 +486,28 @@ class Rotulos:
         a.update_positions(self.rend)
         self.ocup.append(mtext.Text.get_window_extent(a, self.rend).padded(2))
         return a
+
+
+def legenda_livre(ax, coords, reservas=()):
+    """Legenda no canto com menos coisa embaixo: traçado, marcadores, rótulos, rosa e o que mais for reservado
+    (reservas: retângulos em fração dos eixos, ex. a escala e a seta do norte)."""
+    from matplotlib.transforms import Bbox
+    rend = ax.figure.canvas.get_renderer()
+    ocup = list(getattr(getattr(ax, "_rotulos", None), "ocup", []))
+    ocup += [Bbox(ax.transAxes.transform([(r[0], r[1]), (r[2], r[3])])) for r in reservas]
+    pts = ax.transData.transform(np.asarray(coords, dtype=float)) if len(coords) else np.empty((0, 2))
+    melhor = None
+    for loc in ("lower right", "lower left", "upper right", "upper left", "center right", "center left",
+                "lower center", "upper center"):
+        leg = ax.legend(fontsize=7, loc=loc)
+        bb = leg.get_window_extent(rend)
+        custo = sum(max(0, min(bb.x1, o.x1) - max(bb.x0, o.x0)) * max(0, min(bb.y1, o.y1) - max(bb.y0, o.y0)) for o in ocup)
+        custo += 50 * int(((pts[:, 0] >= bb.x0) & (pts[:, 0] <= bb.x1) & (pts[:, 1] >= bb.y0) & (pts[:, 1] <= bb.y1)).sum())
+        if melhor is None or custo < melhor[0]:
+            melhor = (custo, loc)
+        if custo == 0:
+            break
+    ax.legend(fontsize=7, loc=melhor[1])
 
 
 def rotulo_dentro(ax, xy, texto_, lim, **kw):
@@ -601,7 +624,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
                 fontsize=7, weight="bold", zorder=8)
     ax.annotate("N", xy=(0.04, 0.97), xytext=(0.04, 0.88), xycoords="axes fraction", ha="center", va="top",
                 fontsize=11, weight="bold", arrowprops=dict(arrowstyle="-|>", color="black", lw=2))
-    ax.legend(fontsize=7, loc="best")   # o canto com menos pontos e linhas
+    legenda_livre(ax, t_ida + t_vol + (trilha or []), reservas=[(0.0, 0.0, 0.25, 0.1), (0.0, 0.84, 0.09, 1.0)])
     # Lista de hospitais
     y = 0.335
     texto(fig, 0.06, y, "Hospitais e pronto-socorros pelo caminho (o mais perto da via em cada trecho de 30 km)",
@@ -788,7 +811,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
                 fontsize=7, weight="bold", zorder=8)
     ax.grid(True, linewidth=0.4, alpha=0.6)
     ax.tick_params(labelsize=6)
-    ax.legend(fontsize=7, loc="best")   # o canto com menos pontos e linhas
+    legenda_livre(ax, coords, reservas=[(0.0, 0.0, 0.25, 0.1)])   # a rosa já está reservada em ax._rotulos
     # Orientação: norte verdadeiro (= grade lat/lon) e norte magnético pela declinação do WMM2025
     dec = resumo.get("dec")
     if dec:

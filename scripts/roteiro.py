@@ -378,6 +378,11 @@ CATEGORIAS = [
 ]
 
 
+def codigos_diferentes(a, b):
+    """Dois pontos com código oficial (CNES, DEIS, REFES) diferente nunca são o mesmo estabelecimento."""
+    return any(a.get(k) and b.get(k) and a[k] != b[k] for k in ("ref:CNES", "ref:DEIS", "ref:REFES"))
+
+
 def centro(geom):
     g = shape(geom)
     return g if g.geom_type == "Point" else g.representative_point()
@@ -430,6 +435,15 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                 dist = trac_km.distance(transform(ida, pt))
                 achados[cat].append((dist, pt, t, sym, pre))
                 break
+    # Contorno do país do roteiro (fronteira.py): o que vem de longe fica, de preferência, do mesmo lado da fronteira
+    pa_arq = os.environ.get("PAIS_AREA", "")
+    pais_area = shape(json.loads(Path(pa_arq).read_text())["geometry"]) if pa_arq and Path(pa_arq).exists() else None
+    def mesmo_pais(lst):
+        if pais_area is None:
+            return lst
+        from shapely.prepared import prep
+        pp = prep(pais_area)
+        return [x for x in lst if pp.covers(x[1])] or lst
     # Combustível longe da área de busca (ex.: parque a 60 km da cidade): os postos mais próximos do país inteiro,
     # até POSTOS_MAX_KM, vindos de POSTOS (geojsonseq só com amenity=fuel, feito por gerar_roteiro.sh)
     arq_postos = os.environ.get("POSTOS", "")
@@ -443,7 +457,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                 if (round(pt.x, 5), round(pt.y, 5)) not in vistos:
                     longe.append((trac_km.distance(transform(ida, pt)), pt, t, "Gas Station", "POSTO"))
         longe = sorted([x for x in longe if x[0] <= float(os.environ.get("POSTOS_MAX_KM", "250"))], key=lambda x: x[0])
-        achados["combustivel"] += longe[:8]   # o mesmo posto às vezes vem como nó e prédio: a fusão abaixo junta
+        achados["combustivel"] += mesmo_pais(longe)[:8]   # o mesmo posto às vezes vem como nó e prédio: a fusão abaixo junta
     # Nenhum hospital ou pronto-atendimento na área de busca (ex.: Torres del Paine, 90 km de Puerto Natales): os mais
     # próximos do extrato e da base oficial do país, até SAUDE_MAX_KM (SAUDE_LONGE: arquivos separados por espaço)
     avisos_longe = []
@@ -462,7 +476,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         # Com base oficial do país, só ela: o extrato da Geofabrik passa da fronteira (ex.: o do Chile tem Río Turbio,
         # na Argentina, mais perto de Torres del Paine em linha reta que Puerto Natales, mas atrás de uma aduana)
         oficial_ = [x for x in longe if any(x[2].get(k) for k in ("ref:CNES", "ref:DEIS", "ref:REFES"))]
-        longe = oficial_ or longe
+        longe = mesmo_pais(oficial_ or longe)
         achados["hospital"] += longe[:8]
         if longe:
             avisos_longe = [f"nenhum hospital na área de busca: o mais próximo fica a {longe[0][0]:.0f} km"]
@@ -491,7 +505,8 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         for it in itens:
             if fundir:
                 d_it = {"lon": it[1].x, "lat": it[1].y, "nome": it[2].get("name")}
-                igual = next((o for o in filtrados if saude.mesmo_estab(d_it, {"lon": o[1].x, "lat": o[1].y, "nome": o[2].get("name")})), None)
+                igual = next((o for o in filtrados if saude.mesmo_estab(d_it, {"lon": o[1].x, "lat": o[1].y, "nome": o[2].get("name")})
+                              and not codigos_diferentes(it[2], o[2])), None)
             else:
                 igual = next((o for o in filtrados if transform(ida, it[1]).distance(transform(ida, o[1])) <= 0.15), None)
             if igual is None:

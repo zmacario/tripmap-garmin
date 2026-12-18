@@ -183,7 +183,11 @@ if osmium tags-filter --overwrite -o "$W/saude_extrato.osm.pbf" "$ENTRADA" nwr/a
    && osmium export --overwrite -f geojsonseq -o "$W/saude_extrato.geojsonseq" "$W/saude_extrato.osm.pbf" 2>/dev/null; then
   SAUDE_LONGE="$W/saude_extrato.geojsonseq${SAUDE_LONGE:+ $SAUDE_LONGE}"
 fi
-POSTOS="$POSTOS" SAUDE_LONGE="$SAUDE_LONGE" "$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
+# Contorno do país do roteiro: postos e hospitais distantes ficam de preferência do mesmo lado da fronteira
+PAIS_AREA=""
+if [ -n "$(rv pais)" ] && "$PY" -I "$ROOT/scripts/fronteira.py" "$(rv pais)" "$W/pais.geojson"; then PAIS_AREA="$W/pais.geojson"
+else log "AVISO: contorno do país indisponível; postos e hospitais distantes podem ficar do outro lado da fronteira"; fi
+POSTOS="$POSTOS" SAUDE_LONGE="$SAUDE_LONGE" PAIS_AREA="$PAIS_AREA" "$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
 
 # Ida e volta de carro (falha não derruba o roteiro; sem coordenadas de partida, só avisa)
 if [ "$SEM_IDA_VOLTA" = 0 ]; then
