@@ -82,8 +82,12 @@ for FA in $FONTES_AREAS; do
   log "AVISO: limites oficiais ($FA) indisponíveis"; rm -f "$W/areas_oficiais.geojson"
 done
 # Fonte oficial fora do ar e sem cache: o nome da área vem do OSM, marcado como tal na ficha
-if [ "$TENTOU_AREAS" = 1 ] && [ ! -s "$W/areas_oficiais.geojson" ]; then
-  "$PY" -I "$ROOT/scripts/areas_oficiais.py" osm "$ALVO" "$W/areas_oficiais.geojson" "$W/feicoes.geojsonseq" \
+# (do extrato inteiro: recortado pelo retângulo, o limite de um parque grande fica incompleto e não vira polígono)
+if [ "$TENTOU_AREAS" = 1 ] && [ ! -s "$W/areas_oficiais.geojson" ] \
+   && osmium tags-filter --overwrite -o "$W/areas_osm.osm.pbf" "$ENTRADA" \
+        nwr/boundary=national_park,protected_area nwr/leisure=nature_reserve 2>/dev/null \
+   && osmium export --overwrite -f geojsonseq -o "$W/areas_osm.geojsonseq" "$W/areas_osm.osm.pbf" 2>/dev/null; then
+  "$PY" -I "$ROOT/scripts/areas_oficiais.py" osm "$ALVO" "$W/areas_oficiais.geojson" "$W/areas_osm.geojsonseq" \
     || { log "AVISO: a ficha fica sem o nome da área protegida"; rm -f "$W/areas_oficiais.geojson"; }
 fi
 N_NOS=$(osmium fileinfo -e -g data.count.nodes "$W/area.osm.pbf" 2>/dev/null || echo 0)
