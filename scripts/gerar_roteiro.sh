@@ -148,7 +148,13 @@ if [ "$SEM_CURVAS" = 0 ]; then
 fi
 
 "$PY" -I "$RT" saidas "$DIR" "$W" "$W/feicoes.geojsonseq" || log "AVISO: rotas de fuga não calculadas"
-"$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
+# Postos do extrato inteiro: o GPX e a ficha mostram os mais próximos mesmo fora da área de busca
+POSTOS=""
+if osmium tags-filter --overwrite -o "$W/postos.osm.pbf" "$ENTRADA" nwr/amenity=fuel 2>/dev/null \
+   && osmium export --overwrite -f geojsonseq -o "$W/postos.geojsonseq" "$W/postos.osm.pbf" 2>/dev/null; then
+  POSTOS="$W/postos.geojsonseq"
+fi
+POSTOS="$POSTOS" "$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
 
 # Ida e volta de carro (falha não derruba o roteiro; sem coordenadas de partida, só avisa)
 if [ "$SEM_IDA_VOLTA" = 0 ]; then

@@ -374,7 +374,7 @@ CATEGORIAS = [
     ("abrigo", lambda t: e_abrigo(t), "Lodge", "ABRIGO", 10, True),
     ("camping", lambda t: t.get("tourism") == "camp_site", "Campground", "CAMP", 10, True),
     ("cume", lambda t: t.get("natural") == "peak" and t.get("name"), "Summit", "CUME", 15, True),
-    ("combustivel", lambda t: t.get("amenity") == "fuel", "Gas Station", "POSTO", 2, False),
+    ("combustivel", lambda t: t.get("amenity") == "fuel", "Gas Station", "POSTO", 3, False),
 ]
 
 
@@ -430,6 +430,20 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                 dist = trac_km.distance(transform(ida, pt))
                 achados[cat].append((dist, pt, t, sym, pre))
                 break
+    # Combustível longe da área de busca (ex.: parque a 60 km da cidade): os postos mais próximos do país inteiro,
+    # até POSTOS_MAX_KM, vindos de POSTOS (geojsonseq só com amenity=fuel, feito por gerar_roteiro.sh)
+    arq_postos = os.environ.get("POSTOS", "")
+    if len(achados["combustivel"]) < 2 and arq_postos and Path(arq_postos).exists():
+        vistos = {(round(p.x, 5), round(p.y, 5)) for _, p, _, _, _ in achados["combustivel"]}
+        longe = []
+        for f in feicoes(arq_postos):
+            t = f.get("properties", {})
+            if f.get("geometry") and t.get("amenity") == "fuel":
+                pt = centro(f["geometry"])
+                if (round(pt.x, 5), round(pt.y, 5)) not in vistos:
+                    longe.append((trac_km.distance(transform(ida, pt)), pt, t, "Gas Station", "POSTO"))
+        longe = sorted([x for x in longe if x[0] <= float(os.environ.get("POSTOS_MAX_KM", "250"))], key=lambda x: x[0])
+        achados["combustivel"] += longe[:2]
     gpx = gpxpy.gpx.GPX(); gpx.name = r["nome"]; atribuicao.atribuir_gpx(gpx)
     nomes_vistos = set(); avisos = []; contagem = {}
     # Parques cadastrados (regions/br/dados/parques.yaml): portarias e abrigos curados dentro do polígono

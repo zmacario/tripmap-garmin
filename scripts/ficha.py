@@ -769,8 +769,22 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     if carro:
         texto(fig, 0.06, 0.075, "Combustível perto do destino e na estrada: na última página. Mapa da viagem inteira: página 2.", fontsize=9, weight="bold", color=LARANJA)
     else:
-        texto(fig, 0.06, 0.075, ("Água na trilha: " + lista) if lista else "Água: nenhum ponto conhecido perto da trilha",
-              fontsize=9, weight="bold", color=AZUL)
+        if not lista:
+            texto(fig, 0.06, 0.075, "Água: nenhum ponto conhecido perto da trilha", fontsize=9, weight="bold", color=AZUL)
+        else:   # cabe na largura da página: quebra em até 2 linhas e, se ainda sobrar, manda para a tabela
+            itens = ["Água na trilha:"] + lista.split(" · ")
+            linhas_ = [[]]
+            for k, it in enumerate(itens):
+                resto = f"… (+{len(itens) - k - 1} na tabela)" if len(linhas_) == 2 and k < len(itens) - 1 else ""
+                if linhas_[-1] and largura_texto(fig, " · ".join(linhas_[-1] + [it] + ([resto] if resto else [])), 9) > 0.86:
+                    if len(linhas_) == 2:
+                        linhas_[-1].append(f"… (+{len(itens) - k} na tabela)")
+                        break
+                    linhas_.append([])
+                linhas_[-1].append(it)
+            for k, l in enumerate(linhas_):
+                s = " · ".join(l).replace("Água na trilha: · ", "Água na trilha: ").replace(" · …", " …")
+                texto(fig, 0.06, 0.088 - 0.016 * k if len(linhas_) > 1 else 0.075, s, fontsize=9, weight="bold", color=AZUL)
         texto(fig, 0.06, 0.052, "Tabelas de água, rotas de fuga e combustível na página seguinte.", fontsize=8.5, color=CINZA)
     texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Distâncias em linha reta.", fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
