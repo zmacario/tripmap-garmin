@@ -155,6 +155,23 @@ def tracado_osm(r, arq_feicoes, arq_membros=None):
     return linhas
 
 
+# Vias usadas só para ligar pedaços de trilha quando a rede de trilhas sozinha não liga dois pontos
+# (ex.: trilha que passa por acesso de hotel/serviço). Rodovias grandes ficam de fora.
+VIAS_LIGACAO = ("service", "unclassified", "residential", "living_street", "tertiary", "pedestrian")
+
+
+def vias_ligacao(r, arq_feicoes):
+    perto = Polygon.from_bounds(*bbox_pontos(r, 3))
+    out = []
+    for f in feicoes(arq_feicoes):
+        g = f.get("geometry") or {}
+        if g.get("type") == "LineString" and f.get("properties", {}).get("highway") in VIAS_LIGACAO:
+            linha = shape(g)
+            if linha.intersects(perto):
+                out.append(linha)
+    return out
+
+
 def recortar_entre(linhas, a, b, ida, volta, tol_km=0.03):
     """Menor caminho pela rede de linhas entre os pontos a e b (lon, lat). Devolve (LineString, aviso)."""
     import heapq
@@ -230,9 +247,16 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
         # Pela rede: menor caminho passando por todos os pontos do trecho, na ordem do roteiro
         i0, i1 = (int(trecho[0]), int(trecho[1])) if trecho else (0, len(r["pontos"]) - 1)
         seq = r["pontos"][i0:i1 + 1]
-        partes = []
+        partes, vias = [], None
         for pa, pb in zip(seq, seq[1:]):
             l, aviso = recortar_entre(linhas, (pa["lon"], pa["lat"]), (pb["lon"], pb["lat"]), ida, volta, tol_km=0.05)
+            if l is None:   # tenta de novo deixando a trilha passar por vias de acesso (serviço, vicinais)
+                vias = vias_ligacao(r, arq_feicoes) if vias is None else vias
+                if vias:
+                    l, aviso = recortar_entre(linhas + vias, (pa["lon"], pa["lat"]), (pb["lon"], pb["lat"]), ida, volta,
+                                              tol_km=0.05)
+                    if l is not None:
+                        avisos.append(f"{pa['nome']} > {pb['nome']}: a trilha usa trechos de estrada de acesso; confira na prévia")
             if l is None:
                 avisos.append(f"sem trilha no OSM entre '{pa['nome']}' e '{pb['nome']}': ligação reta nesse trecho")
                 l = LineString([(pa["lon"], pa["lat"]), (pb["lon"], pb["lat"])])
@@ -284,7 +308,8 @@ def e_portaria(t):
     if t.get("leisure") or t.get("shop") or t.get("club") or t.get("sport") or t.get("office") == "company":
         return False
     nome = sem_acento(t.get("name", ""))
-    return re.search(r"\b(portaria|guarita|centro de visitantes|posto de informac)", nome) is not None
+    return re.search(r"\b(portaria|guarita|centro de visitantes|posto de informac|porteria|guarderia|guardaparques?|"
+                     r"centro de (bienvenida|informes|informacion)|seccional|ranger)", nome) is not None
 
 
 # Hospedagem comercial não é abrigo de montanha (no OSM há pousadas marcadas como alpine_hut)
@@ -322,11 +347,15 @@ def descricao_tipo(t):
     return next((d for k, v, d in DESCRICAO_TIPO if t.get(k) == v), "")
 
 
+# Posto de guarda-parque marcado como polícia no OSM não é polícia (ex.: "Ranger office" em Torres del Paine)
+GUARDAPARQUE = re.compile(r"\b(ranger|guardaparques?|guarda ?parques?|conaf|icmbio)\b")
+
 # categoria -> (teste das tags, símbolo Garmin, prefixo do nome, máximo, só dentro do polígono?)
 CATEGORIAS = [
     ("hospital", lambda t: t.get("amenity") == "hospital" or (t.get("amenity") == "clinic" and t.get("emergency") == "yes"),
      "Medical Facility", "PS", 4, False),
-    ("policia", lambda t: t.get("amenity") == "police", "Police Station", "POL", 3, False),
+    ("policia", lambda t: t.get("amenity") == "police" and not GUARDAPARQUE.search(sem_acento(t.get("name", ""))),
+     "Police Station", "POL", 3, False),
     ("bombeiros", lambda t: t.get("amenity") == "fire_station", "Building", "BOMB", 2, False),
     ("resgate", lambda t: t.get("emergency") in ("mountain_rescue", "ambulance_station"), "Medical Facility", "RESG", 3, False),
     ("portaria", lambda t: e_portaria(t), "Trail Head", "PORT", 10, True),

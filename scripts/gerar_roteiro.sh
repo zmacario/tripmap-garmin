@@ -97,8 +97,10 @@ EST=$("$ROOT/scripts/montar_estilo.sh" | tail -1)
 # Nome e famílias do roteiro no aparelho (ex.: "Serra Fina - Roteiro" e "Serra Fina - Curvas")
 NOME_MAPA_R=$(nome_mapa_roteiro "$DIR"); F0=$(familia_roteiro "$DIR")
 FAMILY_ID_ROTEIRO=$F0; FAMILY_ID_CURVAS=$(( F0 + 1 ))
-printf 'roteiro_mapa: %s - Roteiro\ncurvas_mapa: %s - Curvas\nbase_mapa: %s Base\nfamilia_roteiro: %s\n' \
-  "$NOME_MAPA_R" "$NOME_MAPA_R" "$NOME_MAPA" "$F0" > "$W/mapas.txt"
+# O mapa base (gerar_base.sh) só cobre o Brasil: fora dele a ficha não manda ativá-lo
+BASE_ROTULO=""; [ "${PACOTE:-}" = br ] && BASE_ROTULO="$NOME_MAPA Base"
+printf 'roteiro_mapa: %s - Roteiro\ncurvas_mapa: %s - Curvas\nbase_mapa: %s\nfamilia_roteiro: %s\n' \
+  "$NOME_MAPA_R" "$NOME_MAPA_R" "$BASE_ROTULO" "$F0" > "$W/mapas.txt"
 ROTULO_MAPA="$NOME_MAPA_R - Roteiro" compilar "Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" "$S/${NOME}_mapa.img" \
   --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" \
   --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines \

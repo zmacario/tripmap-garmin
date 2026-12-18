@@ -8,13 +8,13 @@ mapa:
   mao: right
   tags_nome: name,name:es,int_name
 emergencia:                                # nome como aparece na ficha: número
-  Ambulancia (SAMU): "131"
+  SAMU: "131"                              # ambulancia
   Bomberos: "132"
   Carabineros: "133"
   Socorro Andino: "136"
   Rescate marítimo: "137"
-  Rescate aéreo (FACh): "138"
-  Incendios forestales (CONAF): "130"
+  Rescate aéreo: "138"                     # FACh
+  CONAF incendios: "130"
 fontes:
   saude: [osm]                             # previsto: MINSAL, camada "Establecimientos de Salud" (IDE-Minsal)
   areas_protegidas: [osm]                  # previsto: SNASPE (CONAF) / Registro Nacional de Áreas Protegidas (MMA)

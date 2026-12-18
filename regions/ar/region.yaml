@@ -8,11 +8,11 @@ mapa:
   mao: right
   tags_nome: name,name:es,int_name
 emergencia:                                # nome como aparece na ficha: número
-  Emergencias (central nacional): "911"
+  Emergencias: "911"                       # central nacional
   Bomberos: "100"
-  "Emergencias médicas (SAME, donde exista)": "107"
+  SAME (donde exista): "107"               # emergencias médicas; não existe em todo o país
   Defensa Civil: "103"
-  Emergencia náutica: "106"
+  Náutica: "106"
 fontes:
   saude: [osm]                             # previsto: REFES (Registro Federal de Establecimientos de Salud, datos.gob.ar)
   areas_protegidas: [osm]                  # previsto: APN/SIFAP (parques nacionales e áreas protegidas)

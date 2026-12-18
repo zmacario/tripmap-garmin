@@ -230,13 +230,18 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     fig.patches.append(plt.Rectangle((0.05, y - 0.045), 0.90, 0.045, transform=fig.transFigure,
                                      facecolor=VERMELHO, edgecolor="none"))
     itens = [f"{n} {t}" for n, t in EMERGENCIA]
-    linha = "    ".join(itens)
-    if len(linha) <= 64:
-        fig.text(0.5, y - 0.0225, linha, fontsize=13, weight="bold", color="white", ha="center", va="center")
-    else:   # muitos números (ex.: Chile): duas linhas, letra menor
-        meio = (len(itens) + 1) // 2
-        for k, parte in enumerate((itens[:meio], itens[meio:])):
-            fig.text(0.5, y - 0.0125 - 0.02 * k, "    ".join(parte), fontsize=10, weight="bold", color="white",
+    if largura_texto(fig, "    ".join(itens), 13) <= 0.86:
+        fig.text(0.5, y - 0.0225, "    ".join(itens), fontsize=13, weight="bold", color="white", ha="center", va="center")
+    else:   # muitos números (ex.: Chile): até 3 linhas, letra menor, sem quebrar um item ao meio
+        linhas = [[]]
+        for it in itens:
+            if linhas[-1] and largura_texto(fig, "   ".join(linhas[-1] + [it]), 10) > 0.86:
+                linhas.append([])
+            linhas[-1].append(it)
+        tam, passo = (10, 0.02) if len(linhas) <= 2 else (8.5, 0.0135)
+        y0 = y - 0.0225 + passo * (len(linhas) - 1) / 2
+        for k, parte in enumerate(linhas):
+            fig.text(0.5, y0 - passo * k, "   ".join(parte), fontsize=tam, weight="bold", color="white",
                      ha="center", va="center")
     y -= 0.07
 
@@ -295,12 +300,28 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
             texto(fig, 0.80, y, coord(p["lat"], p["lon"]), fontsize=7.5, color=CINZA)
             y -= 0.016
         y -= 0.005
-    texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL), "
-          f"{FONTE_SAUDE}{CREDITO_RELEVO[0]}.", fontsize=6.5, color=CINZA)
+    rodape(fig, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL), "
+           f"{FONTE_SAUDE}{CREDITO_RELEVO[0]}.")
     pdf.savefig(fig); plt.close(fig)
 
 
 AZUL = "#1e6fd9"
+
+
+def largura_texto(fig, s, tam):
+    """Largura do texto em negrito, em fração da largura da página."""
+    t = fig.text(0, 0, s, fontsize=tam, weight="bold")
+    w = t.get_window_extent(fig.canvas.get_renderer()).width / (fig.dpi * fig.get_figwidth())
+    t.remove()
+    return w
+
+
+def rodape(fig, s, largura=150):
+    """Rodapé em uma ou duas linhas, sem passar da margem."""
+    import textwrap
+    partes = textwrap.wrap(s, largura)[:2]
+    for k, p in enumerate(partes):
+        texto(fig, 0.06, 0.022 - 0.011 * k + (0.011 if len(partes) > 1 else 0), p, fontsize=6.5, color=CINZA)
 CREDITO_RELEVO = ["relevo Viewfinder Panoramas"]   # trocado em main() pelo relevo realmente usado
 LARANJA = "#d9822b"
 
@@ -745,7 +766,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     for pq in resumo.get("parques") or []:
         y = pagina_parque(fig, y - 0.005, pq) + 0.005
     if not carro:
-        y = faixa(fig, y - 0.005, f"ÁGUA NA TRILHA ({len(agua)} pontos)" if agua
+        y = faixa(fig, y - 0.005, f"ÁGUA NA TRILHA ({len(agua)} ponto{'s' if len(agua) > 1 else ''})" if agua
                   else "ÁGUA NA TRILHA: nenhum ponto conhecido, leve toda a água", AZUL)
     if agua:
         for x, cab in ((0.07, "nº"), (0.12, "nome"), (0.37, "km na trilha / distância"), (0.56, "próxima água"),
@@ -913,7 +934,7 @@ def main(d, work, hgt_dir, contatos=None):
         resumo["altitude"] = (f"início {alt[0]:.0f} m · máxima {np.nanmax(alt):.0f} m · destino {alt[-1]:.0f} m · "
                               f"subida acumulada {subida:.0f} m · descida {descida:.0f} m") if tem_alt else "relevo indisponível"
         n_agua = [p for p in pts if p["pref"] == "AGUA" and na_trilha(p, coords, km)[1] <= 1.0]
-        resumo["agua"] = (f"{len(n_agua)} pontos a até 1 km da trilha (mapa e lista nas páginas seguintes)" if n_agua
+        resumo["agua"] = (f"{len(n_agua)} ponto{'s' if len(n_agua) > 1 else ''} a até 1 km da trilha (mapa e lista nas páginas seguintes)" if n_agua
                           else "nenhum ponto conhecido perto da trilha: leve toda a água")
         marcos = sorted([0.0, km[-1]] + [na_trilha(p, coords, km)[0] for p in n_agua])
         maior = max((b - a for a, b in zip(marcos, marcos[1:])), default=0)
@@ -942,8 +963,9 @@ def main(d, work, hgt_dir, contatos=None):
     arq_m = work / "mapas.txt"     # nomes dos mapas no aparelho, escritos por gerar_roteiro.sh
     m = dict(l.split(": ", 1) for l in arq_m.read_text(encoding="utf-8").splitlines() if ": " in l) if arq_m.exists() else {}
     if m.get("roteiro_mapa"):
-        resumo["aparelho"] = (f"ative '{m['roteiro_mapa']}', '{m['curvas_mapa']}' e '{m.get('base_mapa', 'Brasil Vida Base')}' "
-                              "em Configurar > Mapa > Informações do mapa")
+        base = m.get("base_mapa", "").strip()
+        resumo["aparelho"] = (f"ative '{m['roteiro_mapa']}', '{m['curvas_mapa']}'" + (f" e '{base}'" if base else
+                              " e um mapa de ruas da região") + " em Configurar > Mapa > Informações do mapa")
     iv_arq = work / "ida_volta.json"
     if iv_arq.exists():
         iv = json.loads(iv_arq.read_text(encoding="utf-8")); resumo["iv"] = iv
