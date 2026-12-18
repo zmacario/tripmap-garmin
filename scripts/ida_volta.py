@@ -254,7 +254,7 @@ def main(d, work, entrada, casa_env, cnes=None):
             if a not in ("fuel", "police") and not e_hosp:
                 continue
             km, dd = ao_longo(lon, lat)
-            item = {"nome": t.get("name") or t.get("brand") or {"fuel": "posto", "police": "policia"}.get(a, "hospital"),
+            item = {"nome": t.get("name") or t.get("brand") or {"fuel": "posto sem nome", "police": "policia"}.get(a, "hospital"),
                     "lat": lat, "lon": lon, "km": round(km, 1), "dist_m": round(dd * 1000), "tel": t.get("phone", "")}
             if e_hosp:
                 item.update({k: v for k, v in saude.de_tags(t, lon, lat).items() if k in ("cnes", "h24", "fonte")})

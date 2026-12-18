@@ -78,8 +78,8 @@ nome_mapa_roteiro() {
   "$PY" -I -c '
 import sys, unicodedata, yaml
 r = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
-n = r.get("nome_mapa") or " ".join(w if w in ("do", "da", "de", "dos", "das", "e") else w.capitalize()
-                                   for w in r["nome_curto"].split("-"))
+n = r.get("nome_mapa") or " ".join(w if i and w in ("do", "da", "de", "dos", "das", "e", "del", "la", "las", "los", "el", "y")
+                                   else w.capitalize() for i, w in enumerate(r["nome_curto"].split("-")))
 n = unicodedata.normalize("NFKD", str(n)).encode("ascii", "ignore").decode()
 print(n[:20].strip())' "$1/roteiro.yaml"
 }

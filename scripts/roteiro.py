@@ -338,7 +338,7 @@ DESCRICAO_TIPO = [
     ("natural", "spring", "nascente"), ("amenity", "drinking_water", "bebedouro"), ("man_made", "water_tap", "torneira"),
     ("amenity", "water_point", "ponto de agua"), ("amenity", "parking", "estacionamento"), ("tourism", "camp_site", "camping"),
     ("amenity", "hospital", "hospital"), ("amenity", "clinic", "pronto socorro"), ("amenity", "police", "policia"),
-    ("amenity", "fire_station", "bombeiros"), ("amenity", "ranger_station", "guarita"), ("amenity", "fuel", "posto"),
+    ("amenity", "fire_station", "bombeiros"), ("amenity", "ranger_station", "guarita"), ("amenity", "fuel", "posto sem nome"),
     ("emergency", "ambulance_station", "ambulancia"), ("emergency", "mountain_rescue", "resgate montanha"),
 ]
 
@@ -443,7 +443,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                 if (round(pt.x, 5), round(pt.y, 5)) not in vistos:
                     longe.append((trac_km.distance(transform(ida, pt)), pt, t, "Gas Station", "POSTO"))
         longe = sorted([x for x in longe if x[0] <= float(os.environ.get("POSTOS_MAX_KM", "250"))], key=lambda x: x[0])
-        achados["combustivel"] += longe[:2]
+        achados["combustivel"] += longe[:8]   # o mesmo posto às vezes vem como nó e prédio: a fusão abaixo junta
     gpx = gpxpy.gpx.GPX(); gpx.name = r["nome"]; atribuicao.atribuir_gpx(gpx)
     nomes_vistos = set(); avisos = []; contagem = {}
     # Parques cadastrados (regions/br/dados/parques.yaml): portarias e abrigos curados dentro do polígono
@@ -489,7 +489,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
             contagem_tel = (sum(1 for f in filtrados if f[2].get("phone")), tel_detalhe)
         contagem[cat] = len(filtrados)
         for dist, pt, t, sym, pre in filtrados:
-            rotulo = t.get("name") or f"{descricao_tipo(t)} {dist:.1f}km".strip()
+            rotulo = t.get("name") or t.get("brand") or f"{descricao_tipo(t)} {dist:.1f}km".strip()
             nome = curto(f"{pre} {rotulo}".strip(), 40)
             base, k = nome, 2
             while nome in nomes_vistos:

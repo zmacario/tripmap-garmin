@@ -146,7 +146,7 @@ class Relevo:
         return (q[0, 0] * (1 - dx) * (1 - dy) + q[0, 1] * dx * (1 - dy) + q[1, 0] * (1 - dx) * dy + q[1, 1] * dx * dy)
 
 
-GENERICOS = {"hospital", "pronto socorro", "policia", "bombeiros", "guarita", "posto", "resgate"}
+GENERICOS = {"hospital", "pronto socorro", "policia", "bombeiros", "guarita", "posto", "posto sem nome", "resgate"}
 
 
 def sem_duplicata_generica(grupo):
@@ -791,6 +791,16 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
 
     # Página 3: tabelas de água e combustível
     fig = plt.figure(figsize=A4)
+    def quebra(y, precisa):
+        """Começa outra página se o que vem não cabe nesta."""
+        nonlocal fig
+        if y - precisa > 0.05:
+            return y
+        texto(fig, 0.06, 0.022, "Continua na próxima página.", fontsize=6.5, color=CINZA)
+        pdf.savefig(fig); plt.close(fig)
+        fig = plt.figure(figsize=A4)
+        texto(fig, 0.06, 0.975, f"{r['nome']}: continuação", fontsize=12, weight="bold")
+        return 0.955
     texto(fig, 0.06, 0.975, f"{r['nome']}: " + ("combustível" if carro else "água e combustível"), fontsize=12, weight="bold")
     y = 0.955 + 0.005
     for pq in resumo.get("parques") or []:
@@ -799,12 +809,16 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         y = faixa(fig, y - 0.005, f"ÁGUA NA TRILHA ({len(agua)} ponto{'s' if len(agua) > 1 else ''})" if agua
                   else "ÁGUA NA TRILHA: nenhum ponto conhecido, leve toda a água", AZUL)
     if agua:
-        for x, cab in ((0.07, "nº"), (0.12, "nome"), (0.37, "km na trilha / distância"), (0.56, "próxima água"),
-                       (0.69, "altitude"), (0.78, "coordenadas")):
-            texto(fig, x, y, cab, fontsize=8, color=CINZA)
-        y -= 0.018
-        tabela = [p for p in agua if p["dist"] <= 1.0][:26] + [p for p in agua if p["dist"] > 1.0][:3]
+        def cabecalho(y):
+            for x, cab in ((0.07, "nº"), (0.12, "nome"), (0.37, "km na trilha / distância"), (0.56, "próxima água"),
+                           (0.69, "altitude"), (0.78, "coordenadas")):
+                texto(fig, x, y, cab, fontsize=8, color=CINZA)
+            return y - 0.018
+        y = cabecalho(y)
+        tabela = [p for p in agua if p["dist"] <= 1.0][:40] + [p for p in agua if p["dist"] > 1.0][:3]
         for p in tabela:
+            if y - 0.045 < 0.05:   # não cabe: continua na página seguinte, com o cabeçalho
+                y = cabecalho(quebra(y, 1.0) - 0.01)
             nome = "nascente sem nome" if p["nome"].startswith("nascente") else p["nome"]
             onde = (f"km {p['ao_longo']:.1f} · a {p['dist'] * 1000:.0f} m" if p["dist"] <= 1.0
                     else f"fora da trilha, a {p['dist']:.1f} km")
@@ -828,16 +842,20 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
               fontsize=7.5, color=CINZA)
         y -= 0.02
     if not carro and secos:
+        y = quebra(y, 0.06)
         texto(fig, 0.07, y, f"TRECHOS SEM ÁGUA CONHECIDA COM MAIS DE {SECO_KM:g} KM (carregue água para eles):", fontsize=9,
               weight="bold", color=VERMELHO); y -= 0.019
         for a_, b_, de, ate in secos:
+            y = quebra(y, 0.025)
             texto(fig, 0.09, y, f"km {a_:.1f} a {b_:.1f}  ({b_ - a_:.1f} km): de {de[:30]} até {ate[:30]}", fontsize=9,
                   color=VERMELHO); y -= 0.018
         y -= 0.006
     if abrigos:
+        y = quebra(y, 0.06)
         texto(fig, 0.07, y, f"ABRIGOS ({len(abrigos)}; reserva e situação: confirme com o parque antes de contar com eles):",
               fontsize=9, weight="bold", color=MARROM); y -= 0.019
         for p in abrigos[:8]:
+            y = quebra(y, 0.025)
             onde = (f"km {p['ao_longo']:.1f} · a {p['dist'] * 1000:.0f} m" if p["dist"] <= 1.0
                     else f"fora da trilha, a {p['dist']:.1f} km")
             altura = "" if math.isnan(p["alt"]) else f"{p['alt']:.0f} m"
@@ -846,19 +864,10 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             texto(fig, 0.37, y, onde, fontsize=9)
             texto(fig, 0.56, y, ("curado" if p["verificado"] else "não verificado (OSM)") + (" · reserva" if p["reserva"] else ""),
                   fontsize=8, color="black" if p["verificado"] else VERMELHO)
-            texto(fig, 0.78, y, altura, fontsize=9)
+            texto(fig, 0.69, y, altura, fontsize=9)
+            texto(fig, 0.78, y, coord(p["lat"], p["lon"]), fontsize=8.5, family="DejaVu Sans Mono")
             y -= 0.019
         y -= 0.006
-    def quebra(y, precisa):
-        """Começa outra página se o que vem não cabe nesta."""
-        nonlocal fig
-        if y - precisa > 0.05:
-            return y
-        texto(fig, 0.06, 0.022, "Continua na próxima página.", fontsize=6.5, color=CINZA)
-        pdf.savefig(fig); plt.close(fig)
-        fig = plt.figure(figsize=A4)
-        texto(fig, 0.06, 0.975, f"{r['nome']}: continuação", fontsize=12, weight="bold")
-        return 0.955
     # Rotas de fuga (trilhas do traçado até estradas, do OSM)
     if not carro:
         y = quebra(y, 0.08 + 0.019 * min(10, len(resumo.get("saidas") or [])))
@@ -888,7 +897,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     # Combustível: distância até o início da trilha (onde se chega de carro)
     y = quebra(y, 0.30)
     alvo_txt = "do destino" if carro else "do início"
-    y = faixa(fig, y - 0.005, f"COMBUSTÍVEL ({len(postos)} postos mais perto {alvo_txt})" if postos
+    y = faixa(fig, y - 0.005, f"COMBUSTÍVEL ({len(postos)} posto{'s' if len(postos) > 1 else ''} mais perto {alvo_txt})" if postos
               else "COMBUSTÍVEL: nenhum posto conhecido na área", LARANJA)
     if postos:
         for x, cab in ((0.07, "nº"), (0.12, "nome"), (0.40, "até o destino" if carro else "até o início da trilha"), (0.62, "telefone"), (0.77, "coordenadas")):
