@@ -410,9 +410,11 @@ class Rotulos:
         from matplotlib.transforms import Bbox
         x, y = self.ax.transData.transform(xy)
         r = r * self.ax.figure.dpi / 72
-        self.ocup.append(Bbox([[x - r, y - r], [x + r, y + r]]))
+        bb = Bbox([[x - r, y - r], [x + r, y + r]]); bb.dono = tuple(xy)   # o rótulo do próprio ponto pode encostar nele
+        self.ocup.append(bb)
 
-    def __call__(self, xy, texto_, lado=None, **kw):
+    def __call__(self, xy, texto_, lado=None, opcional=False, **kw):
+        """opcional: sem lugar livre, o rótulo não entra (nomes de cidade e cume), em vez de cobrir outro."""
         kw.setdefault("bbox", dict(facecolor="white", alpha=0.75, edgecolor="none", pad=0.6))   # legível sobre a linha
         quadro = self.ax.get_window_extent(self.rend).padded(-2)
         opcoes = [o for o in self.POS if lado is None or o[2] == lado or o[2] == "center"]
@@ -423,7 +425,7 @@ class Rotulos:
             a = self.ax.annotate(texto_, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, **kw)
             bb = a.get_window_extent(self.rend)
             dentro = quadro.x0 <= bb.x0 and bb.x1 <= quadro.x1 and quadro.y0 <= bb.y0 and bb.y1 <= quadro.y1
-            if dentro and not any(bb.overlaps(o) for o in self.ocup):
+            if dentro and not any(bb.overlaps(o) for o in self.ocup if getattr(o, "dono", None) != tuple(xy)):
                 if primeiro_dentro is not None:
                     primeiro_dentro.remove()
                 self.ocup.append(bb.padded(2)); return a
@@ -431,6 +433,8 @@ class Rotulos:
                 primeiro_dentro = a
             else:
                 a.remove()
+        if primeiro_dentro is not None and opcional:
+            primeiro_dentro.remove(); return None
         if primeiro_dentro is not None:           # não há lugar livre: ao menos dentro do quadro
             self.ocup.append(primeiro_dentro.get_window_extent(self.rend).padded(2))
         return primeiro_dentro
@@ -505,7 +509,8 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     ax.set_xticks([]); ax.set_yticks([])
     ax._rotulos = Rotulos(ax)                    # reserva os marcadores antes de pôr os rótulos
     dest = tuple(resumo["ref"])
-    for q in [t_ida[0], dest] + ([t_vol[-1]] if t_vol else []) + [(q["lon"], q["lat"]) for q in cidades + hosp] \
+    for q in [t_ida[0], dest] + ([t_vol[-1]] if t_vol else []) + ([trilha[-1]] if trilha else []) \
+            + [(q["lon"], q["lat"]) for q in cidades + hosp] \
             + [(d_[0]["lon"], d_[0]["lat"]) for d_ in destaques]:
         ax._rotulos.ponto(q)
     ax.plot([c[0] for c in t_ida], [c[1] for c in t_ida], color=VERMELHO, linewidth=2.2, zorder=3,
@@ -519,7 +524,6 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     rotulo_dentro(ax, t_ida[0], "saída (região de origem)", lim, fontsize=8, weight="bold", color="green", zorder=6)
     for c in cidades:
         ax.plot(c["lon"], c["lat"], "o", color="#555555", markersize=4 if not c["cidade"] else 6, zorder=4)
-        rotulo_dentro(ax, (c["lon"], c["lat"]), c["nome"][:22], lim, lado="left", fontsize=7, color="#333333", zorder=6)
     for i, h in enumerate(hosp, 1):
         h["id"] = f"H{i}"
         ax.plot(h["lon"], h["lat"], "P", color="#c0392b", markersize=10, markeredgecolor="white", zorder=5,
@@ -534,6 +538,10 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     if t_vol and trilha:
         ax.plot(*trilha[-1], "s", color="#8e44ad", markersize=9, zorder=5, label="fim da trilha")
         rotulo_dentro(ax, trilha[-1], resumo["fim_nome"][:32], lim, fontsize=8.5, weight="bold", color="#8e44ad", zorder=6)
+    # Cidades por último: só onde não cobrem o que importa (postos, hospitais, início e fim)
+    for c in cidades:
+        rotulo_dentro(ax, (c["lon"], c["lat"]), c["nome"][:22], lim, lado="left", fontsize=7, color="#333333", zorder=6,
+                      opcional=True)
     # Escala e norte
     larg_km = (x1 - x0) * 111.32 / esc
     passo = next((v for v in (1, 2, 5, 10, 20, 50, 100) if v >= larg_km / 6), 100)
@@ -672,23 +680,25 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     if resumo.get("dec"):                         # canto da rosa e do texto da declinação
         from matplotlib.transforms import Bbox
         ax._rotulos.ocup.append(Bbox(ax.transAxes.transform([(0.50, 0.66), (1.0, 1.0)] if rosa_dir else [(0.0, 0.66), (0.5, 1.0)])))
-    for q in [tuple(ref)] + [(p["lon"], p["lat"]) for p in postos] + [xy for xy, _, _ in adiados]:
+    dentro_ = lambda p: x0 <= p["lon"] <= x1 and y0 <= p["lat"] <= y1
+    cumes = [p for p in pts if p["pref"] == "CUME" and dentro_(p)]
+    # Reserva todos os marcadores antes de qualquer rótulo, para nenhum texto cobrir um ponto
+    for q in [tuple(ref), tuple(coords[0])] + [(p["lon"], p["lat"]) for p in postos] + [xy for xy, _, _ in adiados] \
+            + [(p["lon"], p["lat"]) for p in agua + abrigos + cumes if dentro_(p)] \
+            + [(sa["lon"], sa["lat"]) for sa in resumo.get("saidas") or [] if dentro_(sa)]:
         ax._rotulos.ponto(q)
     for xy, t_, kw in adiados:
         rotulo_dentro(ax, xy, t_, None, zorder=6, **kw)
-    cumes = [p for p in pts if p["pref"] == "CUME" and x0 <= p["lon"] <= x1 and y0 <= p["lat"] <= y1]
     if cumes:
         ax.plot([p["lon"] for p in cumes], [p["lat"] for p in cumes], "^", color="#7a5230", markersize=4, zorder=2, label="cume")
-        for p in cumes:
-            rotulo_dentro(ax, (p["lon"], p["lat"]), p["nome"][:22], (x0, x1, y0, y1), fontsize=5, color="#7a5230")
     for grupo, cor, mk, rot in ((agua, AZUL, "o", "água"), (abrigos, MARROM, "p", "abrigo"), (perto, LARANJA, "D", "combustível")):
-        vis = [p for p in grupo if x0 <= p["lon"] <= x1 and y0 <= p["lat"] <= y1]
+        vis = [p for p in grupo if dentro_(p)]
         if vis:
             ax.plot([p["lon"] for p in vis], [p["lat"] for p in vis], mk, color=cor, markersize=11, zorder=5,
                     markeredgecolor="white", label=rot)
             for p in vis:
-                ax.annotate(p["id"], (p["lon"], p["lat"]), fontsize=8, weight="bold", color=cor, xytext=(6, -3),
-                            textcoords="offset points", zorder=6)
+                rotulo_dentro(ax, (p["lon"], p["lat"]), p["id"], None, fontsize=8, weight="bold", color=cor, zorder=6,
+                              bbox=dict(facecolor="white", alpha=0.6, edgecolor="none", pad=0.3))
     for i, sa in enumerate(resumo.get("saidas") or [], 1):
         if x0 <= sa["lon"] <= x1 and y0 <= sa["lat"] <= y1:
             ax.plot(sa["lon"], sa["lat"], "X", color="#2e7d32", markersize=10, markeredgecolor="white", zorder=5,
@@ -714,9 +724,11 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     for bx, by, ux, uy, rots in setas:
         ax.annotate("", xy=(bx, by), xytext=(bx - ux * 0.012, by - uy * 0.012 / esc),
                     arrowprops=dict(arrowstyle="-|>", color=LARANJA, lw=2.5), zorder=6)
-        ax.annotate("\n".join(rots), (bx - ux * 0.012, by - uy * 0.012 / esc),
-                    fontsize=7, weight="bold", color=LARANJA, ha="left" if ux < 0 else "right",
-                    va="bottom" if uy < 0 else "top", zorder=6)
+        ax._rotulos.ponto((bx, by), r=9)
+        rotulo_dentro(ax, (bx - ux * 0.012, by - uy * 0.012 / esc), "\n".join(rots), None, lado="left" if ux < 0 else "right",
+                      fontsize=7, weight="bold", color=LARANJA, zorder=6)
+    for p in cumes:   # nomes de cume por último e só onde couberem
+        rotulo_dentro(ax, (p["lon"], p["lat"]), p["nome"][:22], (x0, x1, y0, y1), fontsize=5, color="#7a5230", opcional=True)
     # Escala gráfica no canto inferior esquerdo
     larg_km = (x1 - x0) * 111.32 / esc
     passo = next(v for v in (0.5, 1, 2, 5, 10, 20) if v >= larg_km / 6)
