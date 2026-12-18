@@ -291,10 +291,13 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
       + ([("Declinação", "magnética " + texto_declinacao(resumo["dec"], date.today())[0] + " (rosa no mapa)")]
          if resumo.get("dec") else [])
     import textwrap
+    # coluna dos valores logo depois do rótulo mais largo (ex.: "Área protegida:"), medido em negrito
+    xv = max(0.20, 0.08 + max(largura_texto(fig, rot + ":", 9) for rot, _ in linhas) + 0.012)
+    cab = int(98 * (0.94 - xv) / (0.94 - 0.20))
     for rot, val in linhas:
         texto(fig, 0.08, y, rot + ":", weight="bold")
-        for i, parte in enumerate(textwrap.wrap(val, 98) or [""]):
-            texto(fig, 0.20, y, parte); y -= 0.02
+        for i, parte in enumerate(textwrap.wrap(val, cab) or [""]):
+            texto(fig, xv, y, parte); y -= 0.02
 
     # Pontos de apoio: 3 por grupo se couber, senão 2
     y -= 0.012
@@ -406,10 +409,20 @@ SAIDA_OCULTA_KM = 10   # o mapa geral não mostra nada a menos disso (em linha r
 
 
 class Rotulos:
-    """Coloca rótulos sem cortar na borda do mapa e sem sobrepor os já colocados: tenta várias posições
-    em volta do ponto e fica com a primeira livre."""
+    """Coloca rótulos sem cortar na borda do mapa e sem sobrepor os já colocados: tenta posições em volta do
+    ponto, cada vez mais longe, e fica com a primeira livre. Rótulo afastado do ponto ganha uma linha até ele."""
     POS = [(7, 3, "left", "bottom"), (-7, 3, "right", "bottom"), (7, -3, "left", "top"), (-7, -3, "right", "top"),
-           (0, 9, "center", "bottom"), (0, -9, "center", "top")]
+           (0, 9, "center", "bottom"), (0, -9, "center", "top"), (9, 0, "left", "center"), (-9, 0, "right", "center")]
+    ANEIS = (20, 34, 52)       # pontos tipográficos; além do primeiro anel o rótulo leva linha de ligação
+
+    @staticmethod
+    def anel(r):
+        out = []
+        for g in range(0, 360, 30):
+            c, s_ = math.cos(math.radians(g)), math.sin(math.radians(g))
+            out.append((r * c, r * s_, "left" if c > 0.3 else "right" if c < -0.3 else "center",
+                        "bottom" if s_ > 0.3 else "top" if s_ < -0.3 else "center"))
+        return out
 
     def __init__(self, ax):
         self.ax, self.ocup = ax, []
@@ -424,31 +437,46 @@ class Rotulos:
         bb = Bbox([[x - r, y - r], [x + r, y + r]]); bb.dono = tuple(xy)   # o rótulo do próprio ponto pode encostar nele
         self.ocup.append(bb)
 
+    def _sobra(self, bb, xy):
+        """Área (px²) do rótulo que cai sobre o que já está ocupado."""
+        tot = 0.0
+        for o in self.ocup:
+            if getattr(o, "dono", None) == tuple(xy):
+                continue
+            w = min(bb.x1, o.x1) - max(bb.x0, o.x0); h = min(bb.y1, o.y1) - max(bb.y0, o.y0)
+            if w > 0 and h > 0:
+                tot += w * h
+        return tot
+
     def __call__(self, xy, texto_, lado=None, opcional=False, **kw):
         """opcional: sem lugar livre, o rótulo não entra (nomes de cidade e cume), em vez de cobrir outro."""
+        import matplotlib.text as mtext
         kw.setdefault("bbox", dict(facecolor="white", alpha=0.75, edgecolor="none", pad=0.6))   # legível sobre a linha
         quadro = self.ax.get_window_extent(self.rend).padded(-2)
-        opcoes = [o for o in self.POS if lado is None or o[2] == lado or o[2] == "center"]
-        opcoes = opcoes + [(dx * 2.6, dy * 2.6 + (8 if dy > 0 else -8), ha, va) for dx, dy, ha, va in opcoes] \
-                 + [(dx * 2.6, dy * 2.6 + (8 if dy > 0 else -8), ha, va) for dx, dy, ha, va in self.POS]
-        primeiro_dentro = None
-        for dx, dy, ha, va in opcoes:
+        filtro = lambda lst: [o for o in lst if lado is None or o[2] == lado or o[2] == "center"]
+        opcoes = [(o, False) for o in filtro(self.POS)] + [(o, True) for r in self.ANEIS for o in filtro(self.anel(r))]
+        melhor = None     # (sobra, opção, ligada): o menos ruim dentro do quadro, se nenhum lugar estiver livre
+        for (dx, dy, ha, va), ligada in opcoes:
             a = self.ax.annotate(texto_, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, **kw)
-            bb = a.get_window_extent(self.rend)
-            dentro = quadro.x0 <= bb.x0 and bb.x1 <= quadro.x1 and quadro.y0 <= bb.y0 and bb.y1 <= quadro.y1
-            if dentro and not any(bb.overlaps(o) for o in self.ocup if getattr(o, "dono", None) != tuple(xy)):
-                if primeiro_dentro is not None:
-                    primeiro_dentro.remove()
-                self.ocup.append(bb.padded(2)); return a
-            if dentro and primeiro_dentro is None:
-                primeiro_dentro = a
-            else:
-                a.remove()
-        if primeiro_dentro is not None and opcional:
-            primeiro_dentro.remove(); return None
-        if primeiro_dentro is not None:           # não há lugar livre: ao menos dentro do quadro
-            self.ocup.append(primeiro_dentro.get_window_extent(self.rend).padded(2))
-        return primeiro_dentro
+            a.update_positions(self.rend)          # só o texto, sem a linha de ligação
+            bb = mtext.Text.get_window_extent(a, self.rend)
+            a.remove()
+            if not (quadro.x0 <= bb.x0 and bb.x1 <= quadro.x1 and quadro.y0 <= bb.y0 and bb.y1 <= quadro.y1):
+                continue
+            sobra = self._sobra(bb, xy)
+            if sobra == 0:
+                melhor = (0, (dx, dy, ha, va), ligada); break
+            if melhor is None or sobra < melhor[0]:
+                melhor = (sobra, (dx, dy, ha, va), ligada)
+        if melhor is None or (melhor[0] > 0 and opcional):
+            return None
+        (dx, dy, ha, va), ligada = melhor[1], melhor[2]
+        if ligada:
+            kw = dict(kw, arrowprops=dict(arrowstyle="-", color=kw.get("color", "black"), lw=0.7, shrinkA=0, shrinkB=4))
+        a = self.ax.annotate(texto_, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, **kw)
+        a.update_positions(self.rend)
+        self.ocup.append(mtext.Text.get_window_extent(a, self.rend).padded(2))
+        return a
 
 
 def rotulo_dentro(ax, xy, texto_, lim, **kw):
@@ -532,23 +560,24 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     if trilha:
         ax.plot([c[0] for c in trilha], [c[1] for c in trilha], color="green", linewidth=2.6, zorder=4, label="trilha")
     ax.plot(*t_ida[0], "o", color="green", markersize=9, markeredgecolor="white", zorder=5, label="saída")
-    rotulo_dentro(ax, t_ida[0], "saída (região de origem)", lim, fontsize=8, weight="bold", color="green", zorder=6)
-    for c in cidades:
-        ax.plot(c["lon"], c["lat"], "o", color="#555555", markersize=4 if not c["cidade"] else 6, zorder=4)
-    for i, h in enumerate(hosp, 1):
-        h["id"] = f"H{i}"
-        ax.plot(h["lon"], h["lat"], "P", color="#c0392b", markersize=10, markeredgecolor="white", zorder=5,
-                label="hospital" if i == 1 else None)
-        rotulo_dentro(ax, (h["lon"], h["lat"]), h["id"], lim, lado="right", fontsize=8, weight="bold", color="#c0392b", zorder=6)
-    for q, rot, mk, cor, leg in destaques:
-        ax.plot(q["lon"], q["lat"], mk, color=cor, markersize=10, markeredgecolor="black" if mk == "D" else "white",
-                zorder=5, label=leg)
-        rotulo_dentro(ax, (q["lon"], q["lat"]), rot.format(km=q["km"]), lim, fontsize=8, weight="bold", color=cor, zorder=6)
+    # Rótulos por ordem de importância: início e fim da trilha, postos e terra, hospitais, saída e, por último, cidades
     ax.plot(*dest, "s", color="black", markersize=9, zorder=5, label="início da trilha" if trilha else "destino")
     rotulo_dentro(ax, dest, resumo["ini_nome" if trilha else "fim_nome"][:32], lim, fontsize=8.5, weight="bold", zorder=6)
     if t_vol and trilha:
         ax.plot(*trilha[-1], "s", color="#8e44ad", markersize=9, zorder=5, label="fim da trilha")
         rotulo_dentro(ax, trilha[-1], resumo["fim_nome"][:32], lim, fontsize=8.5, weight="bold", color="#8e44ad", zorder=6)
+    for c in cidades:
+        ax.plot(c["lon"], c["lat"], "o", color="#555555", markersize=4 if not c["cidade"] else 6, zorder=4)
+    for q, rot, mk, cor, leg in destaques:
+        ax.plot(q["lon"], q["lat"], mk, color=cor, markersize=10, markeredgecolor="black" if mk == "D" else "white",
+                zorder=5, label=leg)
+        rotulo_dentro(ax, (q["lon"], q["lat"]), rot.format(km=q["km"]), lim, fontsize=8, weight="bold", color=cor, zorder=6)
+    for i, h in enumerate(hosp, 1):
+        h["id"] = f"H{i}"
+        ax.plot(h["lon"], h["lat"], "P", color="#c0392b", markersize=10, markeredgecolor="white", zorder=5,
+                label="hospital" if i == 1 else None)
+        rotulo_dentro(ax, (h["lon"], h["lat"]), h["id"], lim, fontsize=8, weight="bold", color="#c0392b", zorder=6)
+    rotulo_dentro(ax, t_ida[0], "saída (região de origem)", lim, fontsize=8, weight="bold", color="green", zorder=6)
     # Cidades por último: só onde não cobrem o que importa (postos, hospitais, início e fim)
     for c in cidades:
         rotulo_dentro(ax, (c["lon"], c["lat"]), c["nome"][:22], lim, lado="left", fontsize=7, color="#333333", zorder=6,
@@ -1039,6 +1068,13 @@ def main(d, work, hgt_dir, contatos=None):
         base = m.get("base_mapa", "").strip()
         resumo["aparelho"] = (f"ative '{m['roteiro_mapa']}', '{m['curvas_mapa']}'" + (f" e '{base}'" if base else
                               " e um mapa de ruas da região") + " em Configurar > Mapa > Informações do mapa")
+    # A base oficial de saúde só vai ao rodapé se deu algum ponto (GPX) ou alimentou a ida e volta
+    global FONTE_SAUDE
+    pt_arq = work / "pontos.txt"
+    pt_txt = pt_arq.read_text(encoding="utf-8") if pt_arq.exists() else ""
+    m_of = re.search(r"pontos_fonte_oficial_saude: (\d+)", pt_txt)
+    if m_of and int(m_of.group(1)) == 0 and not (work / "ida_volta.json").exists():
+        FONTE_SAUDE = ""
     iv_arq = work / "ida_volta.json"
     if iv_arq.exists():
         iv = json.loads(iv_arq.read_text(encoding="utf-8")); resumo["iv"] = iv

@@ -42,8 +42,8 @@ with tempfile.TemporaryDirectory() as t:
     (t / "deis_cl" / MES).mkdir(parents=True)
     (t / "deis_cl" / MES / "dados.csv").write_text(DEIS, encoding="utf-8")
     s, todos, out = rodar("deis_cl", t, (-74, -52, -71, -50))
-    assert "Hospital Teste Natales (Urgencia hospitalaria)" in s and "+56 612291012" in s, s
-    assert "SAPU Teste (SAPU)" in s and "Posta Rural Teste (Posta Rural)" in s, s
+    assert "v=\"Hospital Teste Natales\"" in s and "+56 61 229 1012" in s and "Urgencia hospitalaria" in s, s
+    assert "v=\"SAPU Teste\"" in s and "v=\"Posta Rural Teste\"" in s, s
     assert "Laboratorio" not in s and "Fechado" not in s and "Longe" not in s, s
     assert "Hospital Longe" in todos and "Posta Rural Teste" not in todos, todos   # país inteiro: só hospital/urgência
     assert "rotulo: DEIS/MINSAL (Chile)" in out
@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as t:
         z.writestr("refes_georef.csv", REFES.encode("latin-1"))
     (t / "refes_ar" / MES / "dados.zip").write_bytes(buf.getvalue())
     s, todos, out = rodar("refes_ar", t, (-73.2, -49.5, -72.7, -49.2))
-    assert "PUESTO SANITARIO TESTE (Con internación)" in s and "amenity\" v=\"hospital\"" in s.replace("'", "\""), s
-    assert "GUARDIA TESTE (Guardia)" in s and "emergency" in s and "CAPS TESTE (Centro de Salud)" in s, s
-    assert "SEM COORD" not in s and "CAPS TESTE" not in todos, todos
+    assert "v=\"Puesto Sanitario Teste\"" in s and "con internación" in s and "amenity\" v=\"hospital\"" in s.replace("'", "\""), s
+    assert "v=\"Guardia Teste\"" in s and "emergency" in s and "v=\"CAPS Teste\"" in s, s
+    assert "SEM COORD" not in s and "CAPS Teste" not in todos, todos
 print("teste_saude_oficial ok")

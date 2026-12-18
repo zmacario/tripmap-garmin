@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as t:
     ao.pegar = lambda url, timeout=90: ARCGIS
     ao.main("snaspe_cl", trac, t / "cl.geojson")
     fs = json.loads((t / "cl.geojson").read_text())["features"]
-    assert [f["properties"]["nome"] for f in fs] == ["Parque Nacional Torres Del Paine"], fs
+    assert [f["properties"]["nome"] for f in fs] == ["Parque Nacional Torres del Paine"], fs
     assert fs[0]["properties"]["fonte"].startswith("SNASPE"), fs
 
     trac.write_text(json.dumps({"type": "Feature", "geometry": {"type": "LineString",

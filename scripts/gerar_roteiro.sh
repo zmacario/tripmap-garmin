@@ -177,7 +177,13 @@ if osmium tags-filter --overwrite -o "$W/postos.osm.pbf" "$ENTRADA" nwr/amenity=
    && osmium export --overwrite -f geojsonseq -o "$W/postos.geojsonseq" "$W/postos.osm.pbf" 2>/dev/null; then
   POSTOS="$W/postos.geojsonseq"
 fi
-POSTOS="$POSTOS" "$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
+# Hospitais do extrato inteiro e da base oficial do país: só entram quando a área de busca não tem nenhum
+SAUDE_LONGE="${CNES_UFS}"
+if osmium tags-filter --overwrite -o "$W/saude_extrato.osm.pbf" "$ENTRADA" nwr/amenity=hospital nwr/amenity=clinic 2>/dev/null \
+   && osmium export --overwrite -f geojsonseq -o "$W/saude_extrato.geojsonseq" "$W/saude_extrato.osm.pbf" 2>/dev/null; then
+  SAUDE_LONGE="$W/saude_extrato.geojsonseq${SAUDE_LONGE:+ $SAUDE_LONGE}"
+fi
+POSTOS="$POSTOS" SAUDE_LONGE="$SAUDE_LONGE" "$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
 
 # Ida e volta de carro (falha não derruba o roteiro; sem coordenadas de partida, só avisa)
 if [ "$SEM_IDA_VOLTA" = 0 ]; then

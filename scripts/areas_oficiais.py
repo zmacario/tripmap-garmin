@@ -16,6 +16,9 @@ from pathlib import Path
 from shapely.geometry import LinearRing, MultiPolygon, Polygon, mapping, shape
 from shapely.ops import unary_union
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+from nomes import nome_proprio  # noqa: E402
+
 UA = {"User-Agent": "tripmap-garmin/0.2"}
 SMA = "https://ideserver.sma.gob.cl/arcgis/rest/services/IDE/Areas_proteccion_oficial2/MapServer/41/query"
 IGN = "https://wms.ign.gob.ar/geoserver/ows"
@@ -85,7 +88,7 @@ def main(fonte, arq_tracado, saida):
         if isinstance(g, (Polygon, MultiPolygon)):
             g = g.simplify(0.0005)
         feats.append({"type": "Feature", "geometry": mapping(g),
-                      "properties": {"nome": nome, "categoria": cat, "fonte": FONTES[fonte]}})
+                      "properties": {"nome": nome_proprio(nome), "categoria": cat, "fonte": FONTES[fonte]}})
     Path(saida).write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False), encoding="utf-8")
     print(f"{fonte}: {len(areas)} área(s) no retângulo, {len(feats)} tocando o traçado: "
           + "; ".join(f["properties"]["nome"] for f in feats), file=sys.stderr)

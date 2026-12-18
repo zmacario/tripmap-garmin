@@ -17,6 +17,9 @@ from datetime import date
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+from nomes import nome_proprio  # noqa: E402
+
 CACHE = Path(os.environ.get("SAUDE_CACHE", Path(__file__).resolve().parent.parent / "data" / "saude"))
 UA = {"User-Agent": "tripmap-garmin/0.2"}
 ID_INICIAL = 51_000_000_000   # acima dos IDs do OSM e dos do CNES
@@ -104,6 +107,15 @@ def campo(r, *nomes):
     return ""
 
 
+def tel_cl(n):
+    """+56 2 2345 6789 (Santiago), +56 9 8765 4321 (celular), +56 61 229 1012 (demais regiões)."""
+    if len(n) == 9 and n[0] in "29":
+        return f"+56 {n[0]} {n[1:5]} {n[5:]}"
+    if len(n) == 9:
+        return f"+56 {n[:2]} {n[2:5]} {n[5:]}"
+    return "+56 " + n
+
+
 def deis_cl(r):
     """(tags, rótulo, é_emergência) de uma linha do DEIS, ou None se fechado ou sem uso para a trilha."""
     estado = campo(r, "EstadoFuncionamiento").lower()
@@ -128,7 +140,7 @@ def deis_cl(r):
         return None   # laboratórios, odontologia, programas etc.
     tel = re.sub(r"\D", "", campo(r, "TelefonoMovil_TelefonoFijo", "Telefono", "TelefonoFijo"))
     if len(tel) >= 8:
-        t["phone"] = "+56 " + tel[-9:]
+        t["phone"] = tel_cl(tel[-9:])
     cod = campo(r, "EstablecimientoCodigo", "CodigoVigente", "Codigo")
     if cod:
         t["ref:DEIS"] = cod
@@ -141,7 +153,7 @@ def refes_ar(r):
     t = {"source": "REFES/SISA"}
     guarda = "guardia" in tipo.lower()
     if sigla.startswith("ESCI"):
-        t.update(amenity="hospital"); rot = "Con internación"
+        t.update(amenity="hospital"); rot = "con internación"
     elif guarda:
         t.update(amenity="clinic", healthcare="centre"); rot = "Guardia"
     elif sigla.startswith("ESSI"):
@@ -185,7 +197,7 @@ def main():
     ft = open(a.saida_todos, "w", encoding="utf-8") if a.saida_todos else None
     if ft:
         ft.write(cab)
-    nid, n, n_todos, sem_coord = ID_INICIAL, 0, 0, 0
+    nid, n, n_todos, sem_coord, sem_coord_emerg = ID_INICIAL, 0, 0, 0, 0
     for r in linhas:
         res = conv(r)
         if not res:
@@ -193,9 +205,10 @@ def main():
         tags, rot, emerg, nome = res
         c = coordenadas(r, FONTES[a.fonte]["pais"])
         if not c or not nome:
-            sem_coord += 1; continue
+            sem_coord += 1; sem_coord_emerg += bool(emerg); continue
         lat, lon = c
-        tags = dict(tags, name=f"{nome} ({rot})")
+        # nome limpo (o aparelho mostra poucas letras); o tipo vai para a descrição do ponto
+        tags = dict(tags, name=nome_proprio(nome), tipo_oficial=rot)
         if ft and emerg:
             no_osm(ft, nid, lat, lon, tags); nid += 1; n_todos += 1
         if a.bbox[0] <= lon <= a.bbox[2] and a.bbox[1] <= lat <= a.bbox[3]:
@@ -204,7 +217,9 @@ def main():
         if x:
             x.write("</osm>\n"); x.close()
     print(f"{a.fonte}: {len(linhas)} linhas ({'cache' if do_cache else 'baixado'}), {n} POIs na área"
-          + (f", {n_todos} hospitais/urgências no país" if ft else "") + f", {sem_coord} sem coordenada", file=sys.stderr)
+          + (f", {n_todos} hospitais/urgências no país com coordenada" if ft else "")
+          + f"; sem coordenada (ficam de fora): {sem_coord_emerg} hospitais/urgências e {sem_coord - sem_coord_emerg} outros",
+          file=sys.stderr)
     print(f"rotulo: {FONTES[a.fonte]['rotulo']}")
     if n == 0:
         print(f"AVISO: {a.fonte} não tem estabelecimentos na área do roteiro", file=sys.stderr)

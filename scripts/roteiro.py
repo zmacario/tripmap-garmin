@@ -444,8 +444,26 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                     longe.append((trac_km.distance(transform(ida, pt)), pt, t, "Gas Station", "POSTO"))
         longe = sorted([x for x in longe if x[0] <= float(os.environ.get("POSTOS_MAX_KM", "250"))], key=lambda x: x[0])
         achados["combustivel"] += longe[:8]   # o mesmo posto às vezes vem como nó e prédio: a fusão abaixo junta
+    # Nenhum hospital ou pronto-atendimento na área de busca (ex.: Torres del Paine, 90 km de Puerto Natales): os mais
+    # próximos do extrato e da base oficial do país, até SAUDE_MAX_KM (SAUDE_LONGE: arquivos separados por espaço)
+    avisos_longe = []
+    if not achados["hospital"]:
+        teste_h = CATEGORIAS[0][1]
+        longe = []
+        for arq_l in os.environ.get("SAUDE_LONGE", "").split():
+            if not Path(arq_l).exists():
+                continue
+            for f in (ler_cnes(arq_l) if arq_l.endswith(".osm") else feicoes(arq_l)):
+                t = f.get("properties", {})
+                if f.get("geometry") and teste_h(t):
+                    pt = centro(f["geometry"])
+                    longe.append((trac_km.distance(transform(ida, pt)), pt, t, "Medical Facility", "PS"))
+        longe = sorted([x for x in longe if x[0] <= float(os.environ.get("SAUDE_MAX_KM", "250"))], key=lambda x: x[0])
+        achados["hospital"] += longe[:8]
+        if longe:
+            avisos_longe = [f"nenhum hospital na área de busca: o mais próximo fica a {longe[0][0]:.0f} km"]
     gpx = gpxpy.gpx.GPX(); gpx.name = r["nome"]; atribuicao.atribuir_gpx(gpx)
-    nomes_vistos = set(); avisos = []; contagem = {}
+    nomes_vistos = set(); avisos = avisos_longe; contagem = {}
     # Parques cadastrados (regions/br/dados/parques.yaml): portarias e abrigos curados dentro do polígono
     parques = []
     for pq in ler_parques():
@@ -455,6 +473,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         if port_ or abr_:
             parques.append({**pq, "portarias": port_, "abrigos": abr_})
     curados = [(pq, a_) for pq in parques for a_ in pq["abrigos"]]
+    oficiais = 0
     for cat, _, _, _, maximo, _ in CATEGORIAS:
         itens = sorted(achados[cat], key=lambda x: x[0])
         if cat == "abrigo":   # o do OSM a até 200 m de um curado é o mesmo abrigo: fica o curado
@@ -474,7 +493,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
             if igual is None:
                 filtrados.append((it[0], it[1], dict(it[2]), it[3], it[4]))
             elif fundir:
-                for k in ("phone", "ref:CNES", "opening_hours"):
+                for k in ("phone", "ref:CNES", "ref:DEIS", "ref:REFES", "tipo_oficial", "opening_hours"):
                     if not igual[2].get(k) and it[2].get(k):
                         igual[2][k] = it[2][k]
         filtrados = filtrados[:maximo]
@@ -488,6 +507,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                     t["opening_hours"] = "24/7"
             contagem_tel = (sum(1 for f in filtrados if f[2].get("phone")), tel_detalhe)
         contagem[cat] = len(filtrados)
+        oficiais += sum(1 for f in filtrados if any(f[2].get(k) for k in ("ref:CNES", "ref:DEIS", "ref:REFES")))
         for dist, pt, t, sym, pre in filtrados:
             rotulo = t.get("name") or t.get("brand") or f"{descricao_tipo(t)} {dist:.1f}km".strip()
             nome = curto(f"{pre} {rotulo}".strip(), 40)
@@ -496,7 +516,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                 nome = f"{curto(base, 37)} {k}"; k += 1
             nomes_vistos.add(nome)
             desc = [f"{dist:.1f} km do traçado"] + (["não verificado (OSM)"] if cat == "abrigo" else [])
-            for chave, rot in (("phone", "tel"), ("opening_hours", "horário"), ("fee", "taxa"), ("drinking_water", "potável"), ("ele", "altitude m")):
+            for chave, rot in (("tipo_oficial", "tipo"), ("phone", "tel"), ("opening_hours", "horário"), ("fee", "taxa"), ("drinking_water", "potável"), ("ele", "altitude m")):
                 if t.get(chave):
                     desc.append(f"{rot}: {t[chave]}")
             gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=pt.y, longitude=pt.x, name=nome, symbol=sym,
@@ -563,6 +583,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         for cat, n in contagem.items():
             f.write(f"pontos_{cat}: {n}\n")
         f.write(f"pontos_abrigo_curados: {len(curados)}\n")
+        f.write(f"pontos_fonte_oficial_saude: {oficiais}\n")
         if "contagem_tel" in locals():
             f.write(f"pontos_hospital_com_tel: {contagem_tel[0]}\npontos_hospital_tel_consulta_individual: {contagem_tel[1]}\n")
         for a in avisos:
