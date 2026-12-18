@@ -71,6 +71,14 @@ if [ -s "$W/membros.txt" ]; then
 fi
 "$PY" -I "$RT" poligono "$DIR" "$W" "$W/feicoes.geojsonseq" ${MEMBROS:+"$MEMBROS"}
 osmium extract --overwrite -s smart -p "$W/poligono.geojson" -o "$W/area.osm.pbf" "$W/regiao.osm.pbf"
+# Limites oficiais de áreas protegidas que a trilha atravessa (só o nome e a categoria vão para a ficha)
+rm -f "$W/areas_oficiais.geojson"
+for FA in $FONTES_AREAS; do
+  case "$FA" in snaspe_cl|ign_ar) ;; *) continue;; esac
+  ALVO="$W/tracado.geojson"; [ -s "$ALVO" ] || ALVO="$W/poligono.geojson"
+  "$PY" -I "$ROOT/scripts/areas_oficiais.py" "$FA" "$ALVO" "$W/areas_oficiais.geojson" \
+    || { log "AVISO: limites oficiais ($FA) indisponíveis; a ficha fica sem o nome oficial da área protegida"; rm -f "$W/areas_oficiais.geojson"; }
+done
 N_NOS=$(osmium fileinfo -e -g data.count.nodes "$W/area.osm.pbf" 2>/dev/null || echo 0)
 [ "${N_NOS:-0}" -gt 0 ] || falha "o extrato OSM não tem dados na área do roteiro: confira as coordenadas e a região"
 partes=("$W/area.osm.pbf")
@@ -87,6 +95,21 @@ if [ "$USAR_CNES" = 1 ] && [ "$SEM_CNES" = 0 ] && [ "$TEM_CNES" = 1 ] && [ -n "$
     partes+=("$W/cnes_area.osm.pbf")
   else log "AVISO: CNES indisponível; seguindo só com OSM"; echo "aviso: CNES indisponível" >> "$W/poligono.txt"; fi
 fi
+[ -n "$CNES_OSM" ] && SAUDE_ROTULO="CNES/DataSUS" || SAUDE_ROTULO=""
+# Bases oficiais de saúde de outros países (pacote regional): mesmo formato do CNES, fundidas com o OSM
+for FS in $FONTES_SAUDE; do
+  case "$FS" in deis_cl|refes_ar) ;; *) continue;; esac
+  [ "$SEM_CNES" = 0 ] || continue
+  if saida_fs=$("$PY" -I "$ROOT/scripts/saude_oficial.py" "$FS" "$W/saude.osm" --bbox "$X1" "$Y1" "$X2" "$Y2" \
+                 --saida-todos "$W/saude_todos.osm"); then
+    CNES_OSM="$W/saude.osm"; CNES_UFS="$W/saude_todos.osm"
+    SAUDE_ROTULO=$(printf '%s\n' "$saida_fs" | sed -n 's/^rotulo: //p')
+    osmium sort --overwrite -o "$W/saude.osm.pbf" "$W/saude.osm"
+    osmium extract --overwrite -s simple -p "$W/poligono.geojson" -o "$W/saude_area.osm.pbf" "$W/saude.osm.pbf"
+    partes+=("$W/saude_area.osm.pbf")
+    break
+  else log "AVISO: base oficial de saúde ($FS) indisponível; seguindo só com OSM"; echo "aviso: $FS indisponível" >> "$W/poligono.txt"; fi
+done
 if [ -f "$DIR/pois_extras.osm" ]; then
   osmium sort --overwrite -o "$W/extras.osm.pbf" "$DIR/pois_extras.osm"; partes+=("$W/extras.osm.pbf")
 fi
@@ -165,7 +188,7 @@ fi
 # Ficha de emergência em PDF (dados pessoais: o console só mostra contagens). Falha da ficha não derruba o roteiro.
 CONTATOS="${CONTATOS:-$ROOT/contatos.local.env}"
 [ -f "$CONTATOS" ] || log "AVISO: $CONTATOS não existe; a ficha sai sem contatos de confiança"
-FICHA_SAUDE=""; [ -n "$CNES_OSM" ] && FICHA_SAUDE="CNES/DataSUS"
+FICHA_SAUDE="$SAUDE_ROTULO"
 EMERGENCIA="$EMERGENCIA" FICHA_SAUDE="$FICHA_SAUDE" MPLCONFIGDIR="$W/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$DIR" "$W" "$HGT_DIR" "$CONTATOS" \
   || log "AVISO: ficha de emergência não foi gerada"
 

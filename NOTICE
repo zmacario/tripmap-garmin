@@ -15,6 +15,10 @@ Fontes de dados usadas na hora de gerar os mapas (baixadas pelo usuário, nunca 
 
   OpenStreetMap (via Geofabrik)   ODbL 1.0   © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
   CNES / DataSUS                  dados abertos do Ministério da Saúde
+  DEIS / MINSAL (Chile)           dados abertos, datos.gob.cl (estabelecimentos de saúde)
+  REFES / SISA (Argentina)        dados abertos do Ministerio de Salud, sisa.msal.gov.ar
+  SNASPE / SMA (Chile)            IDE do Ministerio del Medio Ambiente, ideserver.sma.gob.cl (áreas protegidas)
+  IGN Argentina                   dados abertos com atribuição, wms.ign.gob.ar (áreas protegidas)
   Viewfinder Panoramas            uso livre com atribuição, http://viewfinderpanoramas.org/
   ANADEM v1 (ANA/UFRGS)           dados abertos, https://hge-iph.github.io/anadem/ (Laipelt et al. 2024, doi:10.3390/rs16132321)
   Copernicus DEM GLO-30           licença Copernicus DEM (uso livre com atribuição), https://registry.opendata.aws/copernicus-dem/

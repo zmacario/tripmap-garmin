@@ -16,6 +16,6 @@ emergencia:                                # nome como aparece na ficha: número
   Rescate aéreo: "138"                     # FACh
   CONAF incendios: "130"
 fontes:
-  saude: [osm]                             # previsto: MINSAL, camada "Establecimientos de Salud" (IDE-Minsal)
-  areas_protegidas: [osm]                  # previsto: SNASPE (CONAF) / Registro Nacional de Áreas Protegidas (MMA)
+  saude: [deis_cl, osm]                    # DEIS/MINSAL, Base de Establecimientos de Salud (datos.gob.cl, CC0), fundida com o OSM
+  areas_protegidas: [snaspe_cl, osm]       # SNASPE/CONAF (IDE da SMA): nome e categoria oficiais na ficha; desenho do OSM
   relevo: [anadem, copernicus, view1, view3]   # ANADEM cobre a América do Sul inteira

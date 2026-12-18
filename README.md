@@ -67,6 +67,10 @@ e avisa. O texto de crédito do relevo usado vai para o mapa de curvas e para a 
 - `regions/br/dados/parques.yaml` (versionado, só dados públicos, curadoria manual): contatos, regras e portarias de
   parques. Portaria dentro do polígono do roteiro entra no GPX como `PORT` e a ficha ganha a seção do parque,
   com a fonte, a data da verificação e a confiabilidade.
+- Chile e Argentina: estabelecimentos de saúde oficiais (`scripts/saude_oficial.py`: DEIS/MINSAL em datos.gob.cl e
+  REFES/SISA), em cache mensal em `data/saude/<fonte>/AAAAMM/`, somados aos do OSM. Áreas protegidas oficiais
+  (`scripts/areas_oficiais.py`: SNASPE na IDE do Ministerio del Medio Ambiente e IGN Argentina) aparecem no
+  resumo da ficha quando o traçado passa por elas. Fonte fora do ar não para a geração: o roteiro segue só com o OSM e avisa.
 
 ### TS-Brasil (Tracksource), atualização opcional
 ```
@@ -91,7 +95,7 @@ trilhas nem waypoints. Para conferir os arquivos: `scripts/info_img.py MAPA.img`
 - **OpenStreetMap** via Geofabrik (ODbL 1.0, "© OpenStreetMap contributors"). Cada `.img` gerado leva essa
   atribuição no copyright do mapa (visível no aparelho e no BaseCamp); os GPX a trazem em `metadata/copyright`
   e a ficha PDF no rodapé. As curvas de nível citam a fonte do relevo.
-- **CNES/DataSUS** (dados abertos), relevo **ANADEM v1** (ANA/UFRGS, América do Sul), **Copernicus DEM GLO-30** (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do COPERNICUS pela União Europeia e ESA) e **Viewfinder Panoramas**, nesta ordem de preferência conforme o pacote regional.
+- **CNES/DataSUS**, **DEIS/MINSAL** (Chile), **REFES/SISA** (Argentina), **SNASPE/SMA** (Chile) e **IGN Argentina** (dados abertos), relevo **ANADEM v1** (ANA/UFRGS, América do Sul), **Copernicus DEM GLO-30** (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do COPERNICUS pela União Europeia e ESA) e **Viewfinder Panoramas**, nesta ordem de preferência conforme o pacote regional.
 - **Não usados:** Google Maps e BirdsEye (os termos proíbem extrair os dados).
 - **GPX de terceiros** (ex.: Wikiloc) são baixados manualmente pelo usuário, para uso pessoal, e nunca entram no Git.
 - **Compartilhar mapas gerados:** os `.img`, GPX e fichas são "Produced Works" do OSM. Quem os distribuir deve

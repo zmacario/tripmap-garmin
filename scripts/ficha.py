@@ -272,6 +272,12 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
         ("Água", resumo["agua"]),
         ("Combustível", resumo["combustivel"]),
     ] + ([("Fuga", resumo["fuga"])] if resumo.get("fuga") else [])
+    curados = {sem_acento_(pq["nome"]) for pq in resumo.get("parques") or []}
+    for a_ in resumo.get("areas") or []:   # limites oficiais (areas_oficiais.py): em que área protegida a trilha passa
+        if not any(sem_acento_(a_["nome"]) in c or c in sem_acento_(a_["nome"]) for c in curados):
+            linhas.append(("Área protegida", f"{a_['nome']}" + (f" ({a_['categoria']})" if a_.get("categoria")
+                                                                  and a_["categoria"].lower() not in a_["nome"].lower() else "")
+                           + f" · fonte: {a_['fonte']}"))
     for pq in resumo.get("parques") or []:
         c_ = pq.get("contatos") or {}
         partes_ = [f"{pq['nome']}"] + [f"{rot} {c_[k]}" for k, rot in (("administracao", "adm."), ("whatsapp", "WhatsApp"))
@@ -322,6 +328,11 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
 
 
 AZUL = "#1e6fd9"
+
+
+def sem_acento_(s):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", s or "") if unicodedata.category(c) != "Mn").lower()
 
 
 def largura_texto(fig, s, tam):
@@ -1011,6 +1022,9 @@ def main(d, work, hgt_dir, contatos=None):
     if b.get("base_mes"):
         velho = int(b.get("base_idade_dias", 0)) > int(b.get("base_max_dias", 90))
         resumo["base"] = f"de {b['base_mes']} no aparelho" + (" (desatualizado: considere atualizar)" if velho else "")
+    ar_arq = work / "areas_oficiais.geojson"   # áreas protegidas oficiais que o traçado toca (areas_oficiais.py)
+    resumo["areas"] = [f["properties"] for f in json.loads(ar_arq.read_text(encoding="utf-8"))["features"]] \
+        if ar_arq.exists() else []
     pq_arq = work / "parques.json"     # parques cadastrados com portaria dentro do roteiro (roteiro.py gpx)
     resumo["parques"] = json.loads(pq_arq.read_text(encoding="utf-8")) if pq_arq.exists() else []
     sai_arq = work / "saidas.json"

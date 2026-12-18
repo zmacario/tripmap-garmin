@@ -14,8 +14,8 @@ emergencia:                                # nome como aparece na ficha: número
   Defensa Civil: "103"
   Náutica: "106"
 fontes:
-  saude: [osm]                             # previsto: REFES (Registro Federal de Establecimientos de Salud, datos.gob.ar)
-  areas_protegidas: [osm]                  # previsto: APN/SIFAP (parques nacionales e áreas protegidas)
+  saude: [refes_ar, osm]                   # REFES georreferenciado (SISA/Ministerio de Salud), fundido com o OSM; sem telefones
+  areas_protegidas: [ign_ar, osm]          # IGN (área_protegida, inclui a APN): nome e categoria oficiais na ficha; desenho do OSM
   relevo: [anadem, copernicus, view1, view3]   # ANADEM cobre a América do Sul inteira
 # Resgate em montanha é provincial (ex.: patrulhas de rescate das polícias provinciais, Gendarmería):
 # o número da área entra nos dados curados do parque, quando houver.
