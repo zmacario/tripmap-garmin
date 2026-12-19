@@ -12,7 +12,10 @@ import argparse, json, os, sys, time, urllib.request, urllib.parse
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-API = "https://apidadosabertos.saude.gov.br/cnes/estabelecimentos"
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import fontes  # noqa: E402
+
+API = fontes.url("cnes")   # endereços em scripts/fontes.py
 UF = {"RO":11,"AC":12,"AM":13,"RR":14,"PA":15,"AP":16,"TO":17,"MA":21,"PI":22,"CE":23,"RN":24,"PB":25,"PE":26,"AL":27,"SE":28,"BA":29,
       "MG":31,"ES":32,"RJ":33,"SP":35,"PR":41,"SC":42,"RS":43,"MS":50,"MT":51,"GO":52,"DF":53}
 # tipo de unidade CNES -> (tags OSM, rótulo)
@@ -123,4 +126,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:   # API fora do ar ou resposta em outro formato: o roteiro segue com o OSM
+        fontes.registrar("cnes", e, "só OpenStreetMap")
+        raise

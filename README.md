@@ -46,6 +46,11 @@ de busca e o caminho até a partida, ou vários extratos quando o roteiro cruza 
 - `regions/<país>/region.yaml`: pacote regional com as fontes oficiais daquele país em ordem de preferência
   (ex.: `regions/br`: CNES, parques curados em `regions/br/dados/parques.yaml`, números 192/193/190/199).
 - O relatório do roteiro mostra a região, o país e o pacote usados.
+- Fonte oficial que falha (servidor fora, endereço ou formato mudou) não para a geração: entra o cache, a fonte
+  seguinte ou o OSM, e o fim do relatório lista a fonte (país, pacote, endereço, erro, o que entrou no lugar) com
+  um link para avisar no GitHub. A ficha mostra a falha em vermelho quando ela afeta saúde, áreas ou relevo.
+- Endereços de todas as fontes: `scripts/fontes.py`. Formato do pacote: `regions/README.md`. Conferir um pacote:
+  `scripts/validar_pacote.py [país] [--rede]`. Correções de usuários: `CONTRIBUTING.md`.
 
 ### Relevo e curvas de nível
 As curvas usam a primeira fonte de relevo disponível na ordem do pacote regional (`fontes.relevo`), ou a de

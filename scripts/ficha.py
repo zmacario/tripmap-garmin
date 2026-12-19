@@ -18,6 +18,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import fontes  # noqa: E402
+
 NS = {"g": "http://www.topografix.com/GPX/1/1"}
 A4 = (8.27, 11.69)
 VERMELHO = "#b00020"
@@ -289,15 +292,17 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
       + ([("Mapa base", resumo["base"])] if resumo.get("base") else []) \
       + ([("No aparelho", resumo["aparelho"])] if resumo.get("aparelho") else []) \
       + ([("Declinação", "magnética " + texto_declinacao(resumo["dec"], date.today())[0] + " (rosa no mapa)")]
-         if resumo.get("dec") else [])
+         if resumo.get("dec") else []) \
+      + ([("Atenção", resumo["falhas"])] if resumo.get("falhas") else [])
     import textwrap
     # coluna dos valores logo depois do rótulo mais largo (ex.: "Área protegida:"), medido em negrito
     xv = max(0.20, 0.08 + max(largura_texto(fig, rot + ":", 9) for rot, _ in linhas) + 0.012)
     cab = int(98 * (0.94 - xv) / (0.94 - 0.20))
     for rot, val in linhas:
-        texto(fig, 0.08, y, rot + ":", weight="bold")
+        cor = {"color": VERMELHO} if rot == "Atenção" else {}   # fonte oficial que falhou nesta geração
+        texto(fig, 0.08, y, rot + ":", weight="bold", **cor)
         for i, parte in enumerate(textwrap.wrap(val, cab) or [""]):
-            texto(fig, xv, y, parte); y -= 0.02
+            texto(fig, xv, y, parte, **cor); y -= 0.02
 
     # Pontos de apoio: 3 por grupo se couber, senão 2
     y -= 0.012
@@ -1085,6 +1090,7 @@ def main(d, work, hgt_dir, contatos=None):
     ar_arq = work / "areas_oficiais.geojson"   # áreas protegidas oficiais que o traçado toca (areas_oficiais.py)
     resumo["areas"] = [f["properties"] for f in json.loads(ar_arq.read_text(encoding="utf-8"))["features"]] \
         if ar_arq.exists() else []
+    resumo["falhas"] = fontes.resumo_ficha(work / "fontes_falhas.jsonl")   # escrito pelos scripts das fontes
     pq_arq = work / "parques.json"     # parques cadastrados com portaria dentro do roteiro (roteiro.py gpx)
     resumo["parques"] = json.loads(pq_arq.read_text(encoding="utf-8")) if pq_arq.exists() else []
     sai_arq = work / "saidas.json"

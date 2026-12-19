@@ -22,10 +22,11 @@ from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 from nomes import nome_proprio  # noqa: E402
+import fontes  # noqa: E402
 
 UA = {"User-Agent": "tripmap-garmin/0.2"}
-SMA = "https://ideserver.sma.gob.cl/arcgis/rest/services/IDE/Areas_proteccion_oficial2/MapServer/41/query"
-IGN = "https://wms.ign.gob.ar/geoserver/ows"
+SMA = fontes.url("snaspe_cl")   # endereços em scripts/fontes.py
+IGN = fontes.url("ign_ar")
 FONTES = {"snaspe_cl": "SNASPE/CONAF (IDE SMA, Chile)", "ign_ar": "IGN Argentina (áreas protegidas)",
           "osm": "OpenStreetMap (fonte oficial indisponível)"}
 
@@ -124,6 +125,7 @@ def consultar(fonte, bbox):
         if areas is None:
             raise
         print(f"AVISO: {fonte} indisponível ({str(e)[:80]}); usando o cache de {idade:.0f} dia(s)", file=sys.stderr)
+        fontes.registrar(fonte, e, f"cache de {idade:.0f} dia(s)")
         return areas, f"cache antigo, {idade:.0f} dia(s)"
     gravar_cache(fonte, bbox, novas)
     return novas, "servidor"
@@ -155,6 +157,8 @@ def main(fonte, arq_tracado, saida, arq_feicoes=None):
     try:
         areas, origem = (osm(arq_feicoes, alvo), "extrato") if fonte == "osm" else consultar(fonte, alvo.bounds)
     except Exception as e:
+        if fonte != "osm":
+            fontes.registrar(fonte, e, "nome da área pelo OpenStreetMap")
         sys.exit(f"{fonte}: servidor indisponível e sem cache ({type(e).__name__}: {str(e)[:120]})")
     feats, vistos = [], set()
     for nome, cat, g in areas:

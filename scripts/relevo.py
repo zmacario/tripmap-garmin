@@ -23,6 +23,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import fontes  # noqa: E402
+
 REMOTAS = ("anadem", "copernicus")
 CREDITOS = {
     "anadem": "ANADEM v1 (ANA/UFRGS)",
@@ -73,10 +76,10 @@ def url(fonte, la, lo):
         codigo = mgrs_zona_banda(lo + 0.5, la + 0.5)
         if codigo not in ANADEM_BLOCOS:                    # fora da América do Sul ou só mar: nem tenta
             return None
-        return f"https://metadados.snirh.gov.br/files/anadem_v1_tiles/anadem_v1_{codigo}.tif"
+        return f"{fontes.url('anadem')}anadem_v1_{codigo}.tif"
     ns = f"{'N' if la >= 0 else 'S'}{abs(la):02d}"; ew = f"{'E' if lo >= 0 else 'W'}{abs(lo):03d}"
     nome = f"Copernicus_DSM_COG_10_{ns}_00_{ew}_00_DEM"
-    return f"https://copernicus-dem-30m.s3.amazonaws.com/{nome}/{nome}.tif"
+    return f"{fontes.url('copernicus')}{nome}/{nome}.tif"
 
 
 def grade(la, lo):
@@ -135,9 +138,9 @@ def tem_rasterio():
         return False
 
 
-def preparar(poly, hgt_dir, fontes, saida):
-    fontes = [f.strip() for f in fontes.split(",") if f.strip()]
-    remotas = [f for f in fontes if f in REMOTAS]
+def preparar(poly, hgt_dir, fontes_lista, saida):
+    fontes_ = [f.strip() for f in fontes_lista.split(",") if f.strip()]
+    remotas = [f for f in fontes_ if f in REMOTAS]
     if not remotas:
         Path(saida).write_text("", encoding="utf-8")
         print("relevo: nenhuma fonte remota na lista; fica com o pyhgtmap")
@@ -147,7 +150,7 @@ def preparar(poly, hgt_dir, fontes, saida):
         return 3
     cache = Path(hgt_dir) / ("RELEVO_" + "+".join(remotas))
     cache.mkdir(parents=True, exist_ok=True)
-    usar_view = any(f.startswith("view") for f in fontes)
+    usar_view = any(f.startswith("view") for f in fontes_)
     linhas, usadas, falhou = [], [], False
     for la, lo in blocos(ler_poly(poly)):
         nome = nome_bloco(la, lo)
@@ -164,6 +167,8 @@ def preparar(poly, hgt_dir, fontes, saida):
                     parte = ler_remoto(u, la, lo)
                 except Exception as e:  # noqa: BLE001 (servidor fora do ar, bloco inexistente etc.)
                     print(f"relevo: {nome}: {f} indisponível ({str(e)[:120]})")
+                    seguintes = [x for x in fontes_ if x != f and fontes_.index(x) > fontes_.index(f)]
+                    fontes.registrar(f, e, "fonte seguinte: " + (", ".join(seguintes) or "nenhuma"), url_=u)
                     erro = True
                     continue
                 if np.isnan(parte).all():

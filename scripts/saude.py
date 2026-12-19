@@ -9,7 +9,9 @@
 import json, math, os, re, unicodedata, urllib.request
 from pathlib import Path
 
-API = "https://apidadosabertos.saude.gov.br/cnes/estabelecimentos/"
+import fontes  # noqa: E402  (mesma pasta; quem importa este módulo já a pôs no path)
+
+API = fontes.url("cnes") + "/"   # endereços em scripts/fontes.py
 CACHE = Path(os.environ.get("CNES_CACHE", Path(__file__).resolve().parent.parent / "data" / "cnes")) / "detalhe"
 GENERICAS = {"hospital", "municipal", "regional", "estadual", "de", "da", "do", "das", "dos", "e", "pronto", "socorro",
              "unidade", "upa", "24h", "ps", "santa", "casa", "caridade", "misericordia", "saude", "centro", "posto",

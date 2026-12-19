@@ -19,16 +19,16 @@ from xml.sax.saxutils import quoteattr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 from nomes import nome_proprio  # noqa: E402
+import fontes  # noqa: E402
 
 CACHE = Path(os.environ.get("SAUDE_CACHE", Path(__file__).resolve().parent.parent / "data" / "saude"))
 UA = {"User-Agent": "tripmap-garmin/0.2"}
 ID_INICIAL = 51_000_000_000   # acima dos IDs do OSM e dos do CNES
 
 FONTES = {
-    "deis_cl": {"rotulo": "DEIS/MINSAL (Chile)", "pais": (-56.5, -110.0, -17.0, -66.0),
-                "ckan": "https://datos.gob.cl/api/3/action/package_show?id=3bf4cf7c-f638-4735-9a01-f65faae4beca"},
-    "refes_ar": {"rotulo": "REFES/SISA (Argentina)", "pais": (-55.5, -74.0, -21.0, -53.0),
-                 "url": "https://sisa.msal.gov.ar/datos/descargas/georef/files/refes_georef.zip"},
+    # endereços em scripts/fontes.py
+    "deis_cl": {"rotulo": "DEIS/MINSAL (Chile)", "pais": (-56.5, -110.0, -17.0, -66.0), "ckan": fontes.url("deis_cl")},
+    "refes_ar": {"rotulo": "REFES/SISA (Argentina)", "pais": (-55.5, -74.0, -21.0, -53.0), "url": fontes.url("refes_ar")},
 }
 
 
@@ -67,8 +67,11 @@ def arquivo_do_mes(fonte):
     except Exception as e:  # noqa: BLE001
         antigos = sorted((CACHE / fonte).glob("*/dados.*"))
         if antigos:
-            print(f"AVISO: {fonte} indisponível ({e}); usando o cache de {antigos[-1].parent.name}", file=sys.stderr)
+            mes = antigos[-1].parent.name
+            print(f"AVISO: {fonte} indisponível ({e}); usando o cache de {mes}", file=sys.stderr)
+            fontes.registrar(fonte, e, f"cache de {mes[4:]}/{mes[:4]}")
             return antigos[-1], True
+        fontes.registrar(fonte, e, "só OpenStreetMap")
         raise
 
 
@@ -197,13 +200,14 @@ def main():
     ft = open(a.saida_todos, "w", encoding="utf-8") if a.saida_todos else None
     if ft:
         ft.write(cab)
-    nid, n, n_todos, sem_coord, sem_coord_emerg = ID_INICIAL, 0, 0, 0, 0
+    nid, n, n_todos, sem_coord, sem_coord_emerg, reconhecidas = ID_INICIAL, 0, 0, 0, 0, 0
     for r in linhas:
         res = conv(r)
         if not res:
             continue
         tags, rot, emerg, nome = res
         c = coordenadas(r, FONTES[a.fonte]["pais"])
+        reconhecidas += bool(c and nome)
         if not c or not nome:
             sem_coord += 1; sem_coord_emerg += bool(emerg); continue
         lat, lon = c
@@ -216,6 +220,11 @@ def main():
     for x in (f, ft):
         if x:
             x.write("</osm>\n"); x.close()
+    if not reconhecidas:
+        # nenhuma linha virou estabelecimento no país inteiro: a fonte mudou de formato (colunas ou valores)
+        msg = f"nenhuma das {len(linhas)} linhas foi reconhecida (colunas ou valores mudaram?)"
+        fontes.registrar(a.fonte, msg, "só OpenStreetMap")
+        sys.exit(f"{a.fonte}: {msg}")
     print(f"{a.fonte}: {len(linhas)} linhas ({'cache' if do_cache else 'baixado'}), {n} POIs na área"
           + (f", {n_todos} hospitais/urgências no país com coordenada" if ft else "")
           + f"; sem coordenada (ficam de fora): {sem_coord_emerg} hospitais/urgências e {sem_coord - sem_coord_emerg} outros",

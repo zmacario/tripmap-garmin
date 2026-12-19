@@ -46,6 +46,10 @@ log "região: $(rv nomes) | país: $(rv pais) | pacote regional: $PACOTE_ID"
 [ "$PACOTE_ID" != nenhum ] || log "AVISO: não há pacote regional para $(rv pais): só OpenStreetMap e fontes globais, confira os dados com mais cuidado"
 [ "$(rv paises)" = "$(rv pais)" ] || log "AVISO: o roteiro passa por mais de um país ($(rv paises)); as fontes oficiais vêm só do pacote de $(rv pais)"
 "$PY" -I "$ROOT/scripts/regiao.py" env "$PACOTE_ID" > "$W/pacote.env"; source "$W/pacote.env"
+# Fontes que falharem daqui em diante (cache antigo, fonte seguinte ou OSM no lugar) ficam anotadas aqui;
+# o fim da geração e a ficha avisam qual fonte precisa de revisão (scripts/fontes.py)
+export FONTES_FALHAS="$W/fontes_falhas.jsonl" FONTES_PACOTE="${PACOTE:-}"; : > "$FONTES_FALHAS"
+falha_fonte() { "$PY" -I "$ROOT/scripts/fontes.py" registrar "$1" "$2" "${3:-falhou (detalhes no console)}" --se-novo || true; }
 PAIS_NOME="${PAIS_NOME:-$(rv nomes | cut -d';' -f1)}"; PAIS_ABREV="${PAIS_ABREV:-$(rv pais)}"
 printf 'PAIS_NOME=%q\nPAIS_ABREV=%q\n' "$PAIS_NOME" "$PAIS_ABREV" >> "$W/pacote.env"   # a prévia relê este arquivo
 export PARQUES="${PARQUES:-$PARQUES_PACOTE}"
@@ -80,6 +84,7 @@ for FA in $FONTES_AREAS; do
   TENTOU_AREAS=1
   if "$PY" -I "$ROOT/scripts/areas_oficiais.py" "$FA" "$ALVO" "$W/areas_oficiais.geojson"; then break; fi
   log "AVISO: limites oficiais ($FA) indisponíveis"; rm -f "$W/areas_oficiais.geojson"
+  falha_fonte "$FA" "nome da área pelo OpenStreetMap"
 done
 # Fonte oficial fora do ar e sem cache: o nome da área vem do OSM, marcado como tal na ficha
 # (do extrato inteiro: recortado pelo retângulo, o limite de um parque grande fica incompleto e não vira polígono)
@@ -105,7 +110,8 @@ if [ "$USAR_CNES" = 1 ] && [ "$SEM_CNES" = 0 ] && [ "$TEM_CNES" = 1 ] && [ -n "$
     osmium sort --overwrite -o "$W/cnes.osm.pbf" "$W/cnes.osm"
     osmium extract --overwrite -s simple -p "$W/poligono.geojson" -o "$W/cnes_area.osm.pbf" "$W/cnes.osm.pbf"
     partes+=("$W/cnes_area.osm.pbf")
-  else log "AVISO: CNES indisponível; seguindo só com OSM"; echo "aviso: CNES indisponível" >> "$W/poligono.txt"; fi
+  else log "AVISO: CNES indisponível; seguindo só com OSM"; echo "aviso: CNES indisponível" >> "$W/poligono.txt"
+       falha_fonte cnes "só OpenStreetMap"; fi
 fi
 [ -n "$CNES_OSM" ] && SAUDE_ROTULO="CNES/DataSUS" || SAUDE_ROTULO=""
 # Bases oficiais de saúde de outros países (pacote regional): mesmo formato do CNES, fundidas com o OSM
@@ -120,7 +126,8 @@ for FS in $FONTES_SAUDE; do
     osmium extract --overwrite -s simple -p "$W/poligono.geojson" -o "$W/saude_area.osm.pbf" "$W/saude.osm.pbf"
     partes+=("$W/saude_area.osm.pbf")
     break
-  else log "AVISO: base oficial de saúde ($FS) indisponível; seguindo só com OSM"; echo "aviso: $FS indisponível" >> "$W/poligono.txt"; fi
+  else log "AVISO: base oficial de saúde ($FS) indisponível; seguindo só com OSM"; echo "aviso: $FS indisponível" >> "$W/poligono.txt"
+       falha_fonte "$FS" "só OpenStreetMap"; fi
 done
 if [ -f "$DIR/pois_extras.osm" ]; then
   osmium sort --overwrite -o "$W/extras.osm.pbf" "$DIR/pois_extras.osm"; partes+=("$W/extras.osm.pbf")
@@ -198,7 +205,8 @@ fi
 # Contorno do país do roteiro: postos e hospitais distantes ficam de preferência do mesmo lado da fronteira
 PAIS_AREA=""
 if [ -n "$(rv pais)" ] && "$PY" -I "$ROOT/scripts/fronteira.py" "$(rv pais)" "$W/pais.geojson"; then PAIS_AREA="$W/pais.geojson"
-else log "AVISO: contorno do país indisponível; postos e hospitais distantes podem ficar do outro lado da fronteira"; fi
+else log "AVISO: contorno do país indisponível; postos e hospitais distantes podem ficar do outro lado da fronteira"
+     falha_fonte natural_earth "sem preferência pelo mesmo país"; fi
 POSTOS="$POSTOS" SAUDE_LONGE="$SAUDE_LONGE" PAIS_AREA="$PAIS_AREA" "$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
 
 # Ida e volta de carro (falha não derruba o roteiro; sem coordenadas de partida, só avisa)
@@ -225,7 +233,12 @@ EMERGENCIA="$EMERGENCIA" FICHA_SAUDE="$FICHA_SAUDE" MPLCONFIGDIR="$W/mpl" "$PY" 
   for f in "$S"/*.txt; do [ -e "$f" ] && { echo "---"; cat "$f"; }; done
   echo "---"; contar_pois "$W/entrada.osm.pbf"
   echo "tempo_s: $(( $(date +%s) - T0 ))"
+  echo "---"; "$PY" -I "$ROOT/scripts/fontes.py" relatorio "$FONTES_FALHAS"
 } > "$W/relatorio.txt"
 rm -f "${S:?}"/*_mapa.txt "${S:?}"/*_curvas.txt
 cp "$W/relatorio.txt" "$S/relatorio.txt"
 cat "$S/relatorio.txt"
+# Por último, em destaque: fonte oficial que falhou (o mapa saiu, mas com reserva no lugar)
+if [ "$(sed -n 's/^fontes_com_falha: //p' "$S/relatorio.txt")" != 0 ]; then
+  log "AVISO: $(sed -n 's/^fontes_com_falha: //p' "$S/relatorio.txt") fonte(s) oficial(is) falharam; o mapa foi gerado com reservas. Detalhes e link para avisar no fim do relatório acima."
+fi

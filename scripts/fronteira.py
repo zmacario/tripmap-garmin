@@ -11,7 +11,10 @@ from pathlib import Path
 
 from shapely.geometry import mapping, shape
 
-URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson"
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import fontes  # noqa: E402
+
+URL = fontes.url("natural_earth")   # endereços em scripts/fontes.py
 RAIZ = Path(__file__).resolve().parent.parent
 
 
@@ -23,10 +26,14 @@ def main():
     cache = Path(a.cache); cache.mkdir(parents=True, exist_ok=True)
     arq = cache / "ne_10m_admin_0_countries.geojson"
     if not arq.exists():
-        req = urllib.request.Request(URL, headers={"User-Agent": "tripmap-garmin/0.2"})
-        with urllib.request.urlopen(req, timeout=120) as r:
-            dados = r.read()
-        json.loads(dados)                      # só grava se for JSON válido
+        try:
+            req = urllib.request.Request(URL, headers={"User-Agent": "tripmap-garmin/0.2"})
+            with urllib.request.urlopen(req, timeout=120) as r:
+                dados = r.read()
+            json.loads(dados)                      # só grava se for JSON válido
+        except Exception as e:
+            fontes.registrar("natural_earth", e, "sem preferência pelo mesmo país")
+            raise
         tmp = arq.with_suffix(".tmp"); tmp.write_bytes(dados); tmp.replace(arq)
     iso = a.iso2.upper()
     for f in json.loads(arq.read_text(encoding="utf-8"))["features"]:

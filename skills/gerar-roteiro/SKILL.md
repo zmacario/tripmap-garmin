@@ -58,6 +58,13 @@ Rode em segundo plano (pode levar de 2 a 30 min). Opções: `--sem-cnes`, `--sem
 `<nome>_ida_volta.gpx`, `<nome>_ficha.pdf`, `relatorio.txt`. Leia o `relatorio.txt` (contagens, avisos, nomes no
 aparelho e famílias) e relate só números e avisos — nunca coordenadas da partida.
 
+**Fontes com falha:** se o relatório terminar com `fontes_com_falha:` maior que 0, diga ao usuário, em destaque,
+qual fonte falhou (nome, pacote, endereço, erro) e o que entrou no lugar (cache, fonte seguinte, OSM): o mapa
+saiu, mas aquela parte pode estar desatualizada ou incompleta. Ofereça: (1) testar de novo com
+`scripts/validar_pacote.py --rede <pacote>`; (2) abrir a issue pelo link `avisar:` do relatório (já preenchida, só
+com dados da fonte); (3) se achar o endereço novo numa página oficial, preparar a correção em `scripts/fontes.py`
+seguindo o `CONTRIBUTING.md`. Não troque de fonte nem aceite termos de um site novo sem perguntar.
+
 ## 4. Prévia
 - BaseCamp: `scripts/previa_basecamp.sh roteiros/DIR` (instala "<Nome> - Roteiro/Curvas/Estrada" em
   `~/Library/Application Support/Garmin/Maps/`). Se o BaseCamp estiver aberto, peça ao usuário para fechar com

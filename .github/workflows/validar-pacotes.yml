@@ -1,0 +1,32 @@
+name: Validar pacotes regionais
+on:
+  pull_request:
+    paths:
+      - "regions/**"
+      - "scripts/fontes.py"
+      - "scripts/validar_pacote.py"
+      - "tests/teste_fontes.py"
+      - ".github/workflows/validar-pacotes.yml"
+  push:
+    branches: [develop]
+    paths:
+      - "regions/**"
+      - "scripts/fontes.py"
+      - "scripts/validar_pacote.py"
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml shapely
+      - name: Formato dos pacotes (sem internet)
+        run: python -I scripts/validar_pacote.py
+      - name: Registro de falhas e validador
+        run: python -I tests/teste_fontes.py
+      - name: Privacidade (nada de dados pessoais ou mapas gerados)
+        run: tests/teste_privacidade.sh

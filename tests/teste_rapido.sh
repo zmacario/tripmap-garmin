@@ -22,6 +22,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_areas.py"
 "$PY" -I "$ROOT/tests/teste_saude_longe.py"
 "$PY" -I "$ROOT/tests/teste_fronteira.py"
+"$PY" -I "$ROOT/tests/teste_fontes.py"
 "$ROOT/tests/teste_privacidade.sh"
 "$ROOT/scripts/gerar_base.sh" --entrada "$T/amostra.osm.pbf" --sem-cnes
 img=$(ls -1 "$BASE_DIR"/brasil-base_*.img | tail -1)
@@ -74,6 +75,9 @@ for f in morro-teste_mapa.img morro-teste_curvas.img morro-teste_rota.gpx relato
   [ -s "$R/saida/$f" ] || { echo "FALHA: roteiro sem $f"; exit 1; }
 done
 grep -q "tracado_origem: osm" "$R/saida/relatorio.txt" || { echo "FALHA: traçado não veio da trilha do OSM"; exit 1; }
+# O relatório sempre diz quantas fontes falharam (o teste não usa fontes oficiais de saúde nem de áreas)
+grep -q "^fontes_com_falha: [0-9]" "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem a contagem de fontes com falha"; exit 1; }
+grep -E "^- .*\[(cnes|deis_cl|refes_ar|snaspe_cl|ign_ar)," "$R/saida/relatorio.txt" && { echo "FALHA: fonte oficial registrada sem ser usada"; exit 1; }
 for p in "AGUA Nascente Teste" "PORT Portaria Teste" "ESTAC Estacionamento Teste" "PS Pronto Socorro Teste" "CUME Morro Teste"; do
   grep -q "<name>$p</name>" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: GPX sem '$p'"; exit 1; }
 done
