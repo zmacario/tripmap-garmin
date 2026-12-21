@@ -85,10 +85,12 @@ def ler_gpx(arq):
         desc = (w.findtext("g:desc", "", NS) or "").strip()
         km = re.search(r"([\d.]+) km", desc)
         tel = re.search(r"tel:\s*([^;]+)", desc)
+        tipo = re.search(r"tipo:\s*([^;]+)", desc)   # tipo oficial (ex.: "hospital II-1, 24 h", "policlínica, puerta de urgencia")
         pref, _, resto = nome.partition(" ")
         resto = re.sub(r"\s[\d.]+km(\s\d+)?$", "", resto) if km else resto  # "policia 6.4km" -> "policia"
         pts.append({"pref": pref, "nome": resto or nome, "lat": float(w.get("lat")), "lon": float(w.get("lon")),
-                    "km": float(km.group(1)) if km else None, "tel": tel.group(1).strip() if tel else "", "desc": desc})
+                    "km": float(km.group(1)) if km else None, "tel": tel.group(1).strip() if tel else "", "desc": desc,
+                    "tipo": tipo.group(1).strip() if tipo else ""})
     return pts
 
 
@@ -270,7 +272,9 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     ] if carro else [
         ("Início", f"{resumo['ini_nome']}  ({coord(*resumo['ini'])})"),
         ("Destino", f"{resumo['fim_nome']}  ({coord(*resumo['fim'])})"),
-        ("Distância", f"{resumo['km']:.1f} km" + (" de travessia (termina longe do início)" if resumo.get("volta") else " só ida")),
+        ("Distância", f"{resumo['km']:.1f} km" + (" de travessia (termina longe do início)" if resumo.get("volta") else " só ida")
+         + (f"; ATENÇÃO: {resumo['reta_km']:.1f} km em linha reta, sem trilha no OSM (o caminho real pode ser outro)"
+            if resumo.get("reta_km", 0) >= 0.1 else "")),
         ("Altitude", resumo["altitude"]),
         ("Água", resumo["agua"]),
         ("Combustível", resumo["combustivel"]),
@@ -324,7 +328,12 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
         texto(fig, 0.08, y, titulo, fontsize=9.5, weight="bold", color=VERMELHO); y -= 0.018
         for p in grupo[:por]:
             km = f"{p['km']:.1f} km" if p["km"] is not None else ""
-            texto(fig, 0.10, y, p["nome"][:44], fontsize=8.5)
+            if p.get("tipo"):   # o tipo oficial ajuda a decidir para onde ir (hospital ou só posto)
+                n_ = p["nome"][:max(18, 46 - len(p["tipo"]))]
+                texto(fig, 0.10, y, n_, fontsize=8.5)
+                texto(fig, 0.10 + largura_texto(fig, n_ + " ", 8.5) * 0.93, y, f"({p['tipo']})"[:30], fontsize=7, color=CINZA)
+            else:
+                texto(fig, 0.10, y, p["nome"][:44], fontsize=8.5)
             texto(fig, 0.54, y, km, fontsize=8.5)
             texto(fig, 0.63, y, p["tel"], fontsize=8.5)
             texto(fig, 0.80, y, coord(p["lat"], p["lon"]), fontsize=7.5, color=CINZA)
@@ -362,10 +371,21 @@ LARANJA = "#d9822b"
 
 
 def na_trilha(p, coords, km):
-    """km ao longo da trilha do ponto mais próximo e distância (km) até ela."""
-    ds = [dist_km(c, (p["lon"], p["lat"])) for c in coords]
-    i = int(np.argmin(ds))
-    return km[i], ds[i]
+    """km ao longo da trilha do ponto mais próximo e distância (km) até ela, medida até os segmentos (não só até
+    os vértices: um trecho em linha reta tem só dois)."""
+    if len(coords) < 2:
+        return (km[0] if len(km) else 0.0), dist_km(coords[0], (p["lon"], p["lat"]))
+    c = np.asarray(coords, dtype=float)
+    kx = 111.32 * math.cos(math.radians(p["lat"]))
+    x, y = (c[:, 0] - p["lon"]) * kx, (c[:, 1] - p["lat"]) * 110.57      # km, com o ponto na origem
+    ax_, ay_, bx_, by_ = x[:-1], y[:-1], x[1:], y[1:]
+    dx, dy = bx_ - ax_, by_ - ay_
+    l2 = dx * dx + dy * dy
+    t = np.clip(np.where(l2 > 0, -(ax_ * dx + ay_ * dy) / np.where(l2 > 0, l2, 1), 0), 0, 1)
+    d = np.hypot(ax_ + t * dx, ay_ + t * dy)
+    i = int(np.argmin(d))
+    k = np.asarray(km, dtype=float)
+    return float(k[i] + t[i] * (k[i + 1] - k[i])), float(d[i])
 
 
 MARROM = "#5d4037"
@@ -1029,6 +1049,16 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     else:
         meio, w = (x0 + x1) / 2, (y1 - y0) * esc / alvo / 2; x0, x1 = meio - w, meio + w
     ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect(esc, adjustable="box")
+    # Limite da área protegida oficial (areas_oficiais.py), tracejado, quando passa pelo mapa
+    from shapely.geometry import box as caixa_, shape as forma_
+    vis_, rot_lim = caixa_(x0, y0, x1, y1), "limite da área protegida"
+    for g_ in resumo.get("areas_geo") or []:
+        borda = forma_(g_).boundary.intersection(vis_)
+        for l_ in getattr(borda, "geoms", [borda]):
+            if l_.geom_type == "LineString" and l_.length > 0:
+                xs_, ys_ = l_.xy
+                ax.plot(xs_, ys_, color="#2e7d32", linewidth=1.1, linestyle=(0, (5, 3)), alpha=0.75, zorder=2, label=rot_lim)
+                rot_lim = None                    # uma entrada só na legenda
     # Rosa e declinação no canto de cima com menos traçado (direita, se empatar)
     no_canto = lambda dir_: sum(1 for c in coords if y0 + (y1 - y0) * 0.66 <= c[1] <= y1 and
                                 ((x0 + x1) / 2 <= c[0] <= x1 if dir_ else x0 <= c[0] <= (x0 + x1) / 2))
@@ -1097,6 +1127,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         ax.annotate("", xy=(bx, by), xytext=(bx - ux * 0.012, by - uy * 0.012 / esc),
                     arrowprops=dict(arrowstyle="-|>", color=LARANJA, lw=2.5), zorder=6)
         ax._rotulos.ponto((bx, by), r=9)
+        ax._rotulos.linha([(bx, by), (bx - ux * 0.012, by - uy * 0.012 / esc)])   # nenhum outro rótulo sobre a seta
         rotulo_dentro(ax, (bx - ux * 0.012, by - uy * 0.012 / esc), "\n".join(rots), None, lado="left" if ux < 0 else "right",
                       fontsize=7, weight="bold", color=LARANJA, zorder=6)
     for p in cumes:   # nomes de cume por último e só onde couberem
@@ -1138,7 +1169,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
                 else f"Bússola: verdadeiro = magnético + {graus(d)}; magnético = verdadeiro − {graus(d)}")
         ax.text(0.985 if rosa_dir else 0.015, 0.765, f"Declinação magnética: {txt}\nvariação ~{f"{abs(var) * 60:.{0 if abs(var) * 60 >= 1 else 1}f}".replace(".", ",")}′/ano para "
                 f"{'oeste' if var < 0 else 'leste'} · {modelo}\n{dica}", transform=ax.transAxes, ha="right" if rosa_dir else "left", va="top",
-                fontsize=7, color=VERMELHO, bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=2), zorder=9)
+                fontsize=7, color=VERMELHO, bbox=dict(facecolor="white", alpha=0.6, edgecolor="none", pad=2), zorder=2.5)   # sob a trilha (zorder 3): o texto nunca esconde o traçado
 
     # Perfil com a água marcada
     ax2 = fig.add_axes([0.08, 0.135, 0.86, 0.12])  # faixa fina (12% da página) abaixo do mapa
@@ -1162,7 +1193,9 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         texto(fig, 0.06, 0.075, "Combustível perto do destino e na estrada: na última página. Mapa da viagem inteira: página 2.", fontsize=9, weight="bold", color=LARANJA)
     else:
         if not lista:
-            texto(fig, 0.06, 0.075, "Água: nenhum ponto conhecido perto da trilha", fontsize=9, weight="bold", color=AZUL)
+            texto(fig, 0.06, 0.075, "Água: nenhum ponto a até 1 km da trilha" + (
+                f"; o mais perto fica a {min(p['dist'] for p in agua):.1f} km (lista na página seguinte)" if agua else ""),
+                fontsize=9, weight="bold", color=AZUL)
         else:   # cabe na largura da página: quebra em até 2 linhas e, se ainda sobrar, manda para a tabela
             itens = ["Água na trilha:"] + lista.split(" · ")
             linhas_ = [[]]
@@ -1365,8 +1398,10 @@ def main(d, work, hgt_dir, contatos=None):
         resumo["altitude"] = (f"início {alt[0]:.0f} m · máxima {np.nanmax(alt):.0f} m · destino {alt[-1]:.0f} m · "
                               f"subida acumulada {subida:.0f} m · descida {descida:.0f} m") if tem_alt else "relevo indisponível"
         n_agua = [p for p in pts if p["pref"] == "AGUA" and na_trilha(p, coords, km)[1] <= 1.0]
+        longe_ = [na_trilha(p, coords, km)[1] for p in pts if p["pref"] == "AGUA"]
         resumo["agua"] = (f"{len(n_agua)} ponto{'s' if len(n_agua) > 1 else ''} a até 1 km da trilha (mapa e lista nas páginas seguintes)" if n_agua
-                          else "nenhum ponto conhecido perto da trilha: leve toda a água")
+                          else "nenhum ponto a até 1 km da trilha: leve toda a água" + (
+                              f" (o mais perto fica a {min(longe_):.1f} km, fora da trilha)" if longe_ else ""))
         marcos = sorted([0.0, km[-1]] + [na_trilha(p, coords, km)[0] for p in n_agua])
         maior = max((b - a for a, b in zip(marcos, marcos[1:])), default=0)
         if n_agua and maior > SECO_KM:
@@ -1383,9 +1418,13 @@ def main(d, work, hgt_dir, contatos=None):
     if b.get("base_mes"):
         velho = int(b.get("base_idade_dias", 0)) > int(b.get("base_max_dias", 90))
         resumo["base"] = f"de {b['base_mes']} no aparelho" + (" (desatualizado: considere atualizar)" if velho else "")
+    pl_arq = work / "poligono.txt"   # roteiro.py poligono: quanto do traçado é ligação reta
+    m_reta = re.search(r"tracado_reta_km: ([\d.]+)", pl_arq.read_text(encoding="utf-8")) if pl_arq.exists() else None
+    resumo["reta_km"] = float(m_reta.group(1)) if m_reta else 0.0
     ar_arq = work / "areas_oficiais.geojson"   # áreas protegidas oficiais que o traçado toca (areas_oficiais.py)
-    resumo["areas"] = [f["properties"] for f in json.loads(ar_arq.read_text(encoding="utf-8"))["features"]] \
-        if ar_arq.exists() else []
+    ar_fs = json.loads(ar_arq.read_text(encoding="utf-8"))["features"] if ar_arq.exists() else []
+    resumo["areas"] = [f["properties"] for f in ar_fs]
+    resumo["areas_geo"] = [f["geometry"] for f in ar_fs if f.get("geometry")]
     resumo["falhas"] = fontes.resumo_ficha(work / "fontes_falhas.jsonl")   # escrito pelos scripts das fontes
     pq_arq = work / "parques.json"     # parques cadastrados com portaria dentro do roteiro (roteiro.py gpx)
     resumo["parques"] = json.loads(pq_arq.read_text(encoding="utf-8")) if pq_arq.exists() else []
@@ -1393,7 +1432,7 @@ def main(d, work, hgt_dir, contatos=None):
     if not carro:
         resumo["saidas"] = json.loads(sai_arq.read_text(encoding="utf-8")) if sai_arq.exists() else []
         n = len(resumo["saidas"])
-        resumo["fuga"] = (f"{n} saída{'s' if n > 1 else ''} da trilha para estrada no OSM (S1…S{n} no mapa da trilha e na lista)"
+        resumo["fuga"] = (f"{n} saída{'s' if n > 1 else ''} da trilha para estrada no OSM (" + ("S1" if n == 1 else f"S1…S{n}") + " no mapa da trilha e na lista)"
                           if n else "nenhuma saída da trilha para estrada no OSM: volte ou siga até o fim")
     arq_m = work / "mapas.txt"     # nomes dos mapas no aparelho, escritos por gerar_roteiro.sh
     m = dict(l.split(": ", 1) for l in arq_m.read_text(encoding="utf-8").splitlines() if ": " in l) if arq_m.exists() else {}
@@ -1408,6 +1447,10 @@ def main(d, work, hgt_dir, contatos=None):
     m_of = re.search(r"pontos_fonte_oficial_saude: (\d+)", pt_txt)
     if m_of and int(m_of.group(1)) == 0 and not (work / "ida_volta.json").exists():
         FONTE_SAUDE = ""
+    # fontes oficiais das áreas protegidas citadas no resumo também vão ao rodapé
+    extra_ = sorted({a_["fonte"] for a_ in resumo.get("areas") or [] if a_.get("fonte") and not a_["fonte"].startswith("OpenStreetMap")})
+    if extra_:
+        FONTE_SAUDE += ", ".join(extra_) + ", "
     iv_arq = work / "ida_volta.json"
     if iv_arq.exists():
         iv = json.loads(iv_arq.read_text(encoding="utf-8")); resumo["iv"] = iv

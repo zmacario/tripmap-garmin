@@ -242,6 +242,9 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
             avisos.append("Sem GPX e sem trilha do OSM com esse nome: o traçado é só a ligação reta entre os pontos do roteiro.")
     lat0 = sum(p["lat"] for p in r["pontos"]) / len(r["pontos"])
     ida, volta = projetores(lat0)
+    reta_km = 0.0   # quanto do traçado é ligação reta (sem trilha no OSM): a ficha avisa
+    if origem == "pontos" and linhas:
+        reta_km = transform(ida, linhas[0]).length
     trecho = r["trilha"].get("trecho")  # [índice do ponto inicial, índice do ponto final]
     if origem == "osm" and r["trilha"].get("rede"):
         # Pela rede: menor caminho passando por todos os pontos do trecho, na ordem do roteiro
@@ -260,6 +263,7 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
             if l is None:
                 avisos.append(f"sem trilha no OSM entre '{pa['nome']}' e '{pb['nome']}': ligação reta nesse trecho")
                 l = LineString([(pa["lon"], pa["lat"]), (pb["lon"], pb["lat"])])
+                reta_km += transform(ida, l).length
             elif aviso:
                 avisos.append(f"{pa['nome']} > {pb['nome']}: {aviso}")
             partes.append(list(l.coords))
@@ -293,7 +297,8 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
     km2 = area.area
     comp = sum(transform(ida, l).length for l in linhas)
     (work / "poligono.txt").write_text(
-        f"tracado_origem: {origem}\ntracado_km: {comp:.1f}\narea_km2: {km2:.0f}\n" + "".join(f"aviso: {a}\n" for a in avisos))
+        f"tracado_origem: {origem}\ntracado_km: {comp:.1f}\ntracado_reta_km: {reta_km:.1f}\n"
+        f"area_km2: {km2:.0f}\n" + "".join(f"aviso: {a}\n" for a in avisos))
     print(f"traçado ({origem}): {comp:.1f} km; área: {km2:.0f} km²", file=sys.stderr)
     for a in avisos:
         print("AVISO: " + a, file=sys.stderr)
@@ -382,6 +387,21 @@ CATEGORIAS = [
 REFS_OFICIAIS = ("ref:CNES", "ref:DEIS", "ref:REFES", "ref:IPRESS", "ref:ASSE")
 
 
+POSTO_SAUDE = re.compile(r"\b(puesto|posta|postos?|centros? de salud|centros? de saude|ubs|usf|unidade basica|"
+                         r"policlinica|consultorio|dispensario|caps|cesfam|cecosf)\b")
+
+
+def e_forte(t):
+    """Hospital ou urgência em que dá para confiar numa emergência (não um posto de saúde de horário reduzido)."""
+    if t.get("emergency") == "yes":
+        return True
+    if t.get("amenity") != "hospital":
+        return False
+    if any(t.get(k) for k in REFS_OFICIAIS):       # base oficial chamou de hospital
+        return True
+    return not POSTO_SAUDE.search(sem_acento(t.get("name", "")))
+
+
 def codigos_diferentes(a, b):
     """Dois pontos com código oficial (CNES, DEIS, REFES) diferente nunca são o mesmo estabelecimento."""
     return any(a.get(k) and b.get(k) and a[k] != b[k] for k in REFS_OFICIAIS)
@@ -464,9 +484,13 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         achados["combustivel"] += mesmo_pais(longe)[:8]   # o mesmo posto às vezes vem como nó e prédio: a fusão abaixo junta
     # Nenhum hospital ou pronto-atendimento na área de busca (ex.: Torres del Paine, 90 km de Puerto Natales): os mais
     # próximos do extrato e da base oficial do país, até SAUDE_MAX_KM (SAUDE_LONGE: arquivos separados por espaço)
+    # "Forte": hospital de verdade ou urgência confirmada. Um posto de saúde do OSM marcado como hospital (ex.: Puesto de
+    # Salud Huashao, I-1, só de manhã, perto da Laguna 69) não basta: completa com os hospitais mais próximos.
     avisos_longe = []
-    if not achados["hospital"]:
-        teste_h = CATEGORIAS[0][1]
+    if not any(e_forte(x[2]) for x in achados["hospital"]):
+        fracos = sorted(achados["hospital"], key=lambda x: x[0])
+        achados["hospital"] = fracos[:1]
+        teste_h = e_forte
         longe = []
         for arq_l in os.environ.get("SAUDE_LONGE", "").split():
             if not Path(arq_l).exists():
@@ -483,7 +507,8 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         longe = mesmo_pais(oficial_ or longe)
         achados["hospital"] += longe[:8]
         if longe:
-            avisos_longe = [f"nenhum hospital na área de busca: o mais próximo fica a {longe[0][0]:.0f} km"]
+            avisos_longe = [f"nenhum hospital na área de busca: o mais próximo fica a {longe[0][0]:.0f} km"
+                            + (" (perto, só um posto de saúde)" if fracos else "")]
     gpx = gpxpy.gpx.GPX(); gpx.name = r["nome"]; atribuicao.atribuir_gpx(gpx)
     nomes_vistos = set(); avisos = avisos_longe; contagem = {}
     # Parques cadastrados (regions/br/dados/parques.yaml): portarias e abrigos curados dentro do polígono

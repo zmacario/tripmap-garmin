@@ -57,6 +57,14 @@ try:
                        env=dict(env, SAUDE_LONGE=str(ext), PAIS_AREA=str(pais)), capture_output=True, text=True)
     g = (d / "saida" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
     assert p.returncode == 0 and "PS Hospital Perto" in g and "Vizinho" not in g, p.stderr + g
+    # na área só um posto de saúde marcado como hospital no OSM: entra, mas os hospitais de longe também
+    (w / "feicoes.geojsonseq").write_text(json.dumps({"type": "Feature", "properties": {"amenity": "hospital", "name": "Puesto de Salud Huashao"},
+                                                      "geometry": {"type": "Point", "coordinates": [-73.01, -51.01]}}) + "\n")
+    p = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "roteiro.py"), "gpx", str(d), str(w), str(w / "feicoes.geojsonseq")],
+                       env=env, capture_output=True, text=True)
+    g = (d / "saida" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
+    assert p.returncode == 0 and "Puesto de Salud Huashao" in g and "PS SAPU Natales" in g, p.stderr + g
+    assert "só um posto de saúde" in (w / "pontos.txt").read_text()
     # com hospital na área, nada de longe entra
     (w / "feicoes.geojsonseq").write_text(json.dumps({"type": "Feature", "properties": {"amenity": "hospital", "name": "Hospital Local"},
                                                       "geometry": {"type": "Point", "coordinates": [-73.01, -51.01]}}) + "\n")
