@@ -338,7 +338,7 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
                     n_ = n_.rstrip() + "…"
                 texto(fig, 0.10, y, n_, fontsize=8.5)
                 x_t = 0.10 + larg_n(n_)
-                t_ = re.sub(r"puerta de (emergencia|urgencia)", r"p. \1", p["tipo"])
+                t_ = re.sub(r"puerta de (emergencia|urgencia)", r"\1", p["tipo"])   # "hospital, emergencia"
                 while len(t_) > 3 and x_t + largura_texto(fig, f"({t_})", 7) * 0.93 > 0.535:
                     t_ = t_[:-2].rstrip(" ,") + "…" if not t_.endswith("…") else t_[:-2].rstrip(" ,") + "…"
                 if x_t < 0.52:
@@ -543,6 +543,8 @@ class Rotulos:
             # a linha até o ponto não cruza marcador nem rótulo alheio, salvo o que já está em cima do próprio ponto
             if fio_ and not o.contains(*p) and cruza_caixa(fio_, o):
                 custo += self.P_FIO if getattr(o, "leve", False) else 0.3 * bb.width * bb.height + self.P_FIO
+        if tol == 0 and linha_:                   # rótulo que não marca nada na via (seta de combustível): sobre a trilha, nunca
+            custo += self.P_TEXTO
         return custo + sum(self._par(bb, fio_, None, f) for f in self.fios)
 
     def _par(self, bb, fio_, bb2, fio2):
@@ -1334,9 +1336,13 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             texto(fig, 0.07, y, "Trilhas do OSM que saem do traçado e chegam a uma estrada; confira o estado delas antes, "
                   "podem estar fechadas.", fontsize=7.5, color=CINZA)
         else:
-            texto(fig, 0.07, y, "O OSM não tem trilha ligando o traçado a uma estrada no meio do caminho: em emergência, "
-                  "volte ao início ou siga ao fim, o que for mais perto; ligue 193.", fontsize=8, color=VERMELHO)
-        y -= 0.024
+            # o número do pacote do país: emergência geral, senão bombeiros (BR 193, PE 116, PY 132...)
+            num_ = next((f"{t_} ({n_})" for chave in ("emerg", "bomb") for n_, t_ in EMERGENCIA if chave in sem_acento_(n_)), "")
+            import textwrap
+            for parte in textwrap.wrap("O OSM não tem trilha ligando o traçado a uma estrada no meio do caminho: em emergência, "
+                                       "volte ao início ou siga ao fim, o que for mais perto" + (f"; ligue {num_}." if num_ else "."), 105):
+                texto(fig, 0.07, y, parte, fontsize=8, color=VERMELHO); y -= 0.016
+        y -= 0.008
 
     # Combustível: distância até o início da trilha (onde se chega de carro)
     y = quebra(y, 0.30)
