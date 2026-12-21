@@ -3,10 +3,11 @@
 
 Uso: fronteira.py ISO2 SAIDA.geojson [--cache DIR]
 O extrato da Geofabrik de um país passa da fronteira (ex.: o do Chile tem Río Turbio, na Argentina). Este contorno
-diz o que fica de cada lado. O arquivo mundial (~13 MB) fica em cache (DIR, padrão data/fronteiras/) e não expira.
+diz o que fica de cada lado. O arquivo mundial (~13 MB) fica em cache (DIR, padrão FRONTEIRAS_CACHE ou data/fronteiras/)
+e não expira.
 Sai com erro se não houver rede nem cache: o roteiro segue sem a preferência e avisa.
 """
-import argparse, json, sys, urllib.request
+import argparse, json, os, sys, urllib.request
 from pathlib import Path
 
 from shapely.geometry import mapping, shape
@@ -21,7 +22,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iso2"); ap.add_argument("saida")
-    ap.add_argument("--cache", default=str(RAIZ / "data" / "fronteiras"))
+    ap.add_argument("--cache", default=os.environ.get("FRONTEIRAS_CACHE") or str(RAIZ / "data" / "fronteiras"))
     a = ap.parse_args()
     cache = Path(a.cache); cache.mkdir(parents=True, exist_ok=True)
     arq = cache / "ne_10m_admin_0_countries.geojson"

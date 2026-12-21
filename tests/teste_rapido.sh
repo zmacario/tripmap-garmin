@@ -66,6 +66,11 @@ printf '%s\n' 'TITULAR_NOME="Titular Ficticio Teste"' 'CONTATO1_NOME="Contato Fi
 printf '%s\n' 'CASA_LAT=-22.44891' 'CASA_LON=-42.99487' > "$T/casa.env"
 # Sem internet: nada de consulta individual ao CNES; parque fictício no lugar de regions/br/dados/parques.yaml
 export CNES_DETALHE=0 PARQUES="$ROOT/tests/parques-teste.yaml"
+# Contorno fictício do Brasil (no formato do Natural Earth): fronteira.py não vai à rede
+mkdir -p "$T/fronteiras"
+printf '%s\n' '{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"ISO_A2":"BR","ISO_A2_EH":"BR","NAME":"Brasil teste"},"geometry":{"type":"Polygon","coordinates":[[[-74,-34],[-34,-34],[-34,6],[-74,6],[-74,-34]]]}}]}' \
+  > "$T/fronteiras/ne_10m_admin_0_countries.geojson"
+export FRONTEIRAS_CACHE="$T/fronteiras"
 CASA="$T/casa.env" CONTATOS="$T/contatos.env" HGT_DIR="$T/hgt" DEM_FONTES=view3 "$ROOT/scripts/gerar_roteiro.sh" "$R" --entrada "$T/amostra.osm.pbf" --sem-cnes 2>&1 | tee "$T/roteiro.log"
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "FALHA: gerar_roteiro.sh"; exit 1; }
 # Busca: acha a relação de rota e não repete áreas
@@ -77,7 +82,7 @@ done
 grep -q "tracado_origem: osm" "$R/saida/relatorio.txt" || { echo "FALHA: traçado não veio da trilha do OSM"; exit 1; }
 # O relatório sempre diz quantas fontes falharam (o teste não usa fontes oficiais de saúde nem de áreas)
 grep -q "^fontes_com_falha: [0-9]" "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem a contagem de fontes com falha"; exit 1; }
-grep -E "^- .*\[(cnes|deis_cl|refes_ar|snaspe_cl|ign_ar)," "$R/saida/relatorio.txt" && { echo "FALHA: fonte oficial registrada sem ser usada"; exit 1; }
+grep -q "^fontes_com_falha: 0$" "$R/saida/relatorio.txt" || { echo "FALHA: o teste registrou fonte com falha (foi à rede?)"; grep -A6 "^ATENÇÃO" "$R/saida/relatorio.txt"; exit 1; }
 for p in "AGUA Nascente Teste" "PORT Portaria Teste" "ESTAC Estacionamento Teste" "PS Pronto Socorro Teste" "CUME Morro Teste"; do
   grep -q "<name>$p</name>" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: GPX sem '$p'"; exit 1; }
 done
