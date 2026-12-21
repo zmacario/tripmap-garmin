@@ -329,9 +329,20 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
         for p in grupo[:por]:
             km = f"{p['km']:.1f} km" if p["km"] is not None else ""
             if p.get("tipo"):   # o tipo oficial ajuda a decidir para onde ir (hospital ou só posto)
-                n_ = p["nome"][:max(18, 46 - len(p["tipo"]))]
+                # o nome vem primeiro (até 24 letras sempre); o tipo, abreviado, ocupa o que sobrar até a coluna do km
+                n_ = p["nome"][:44]
+                larg_n = lambda s_: largura_texto(fig, s_ + " ", 8.5) * 0.93
+                while len(n_) > 24 and 0.10 + larg_n(n_) > 0.535 - 0.11:
+                    n_ = n_[:-1]
+                if n_ != p["nome"][:44]:
+                    n_ = n_.rstrip() + "…"
                 texto(fig, 0.10, y, n_, fontsize=8.5)
-                texto(fig, 0.10 + largura_texto(fig, n_ + " ", 8.5) * 0.93, y, f"({p['tipo']})"[:30], fontsize=7, color=CINZA)
+                x_t = 0.10 + larg_n(n_)
+                t_ = re.sub(r"puerta de (emergencia|urgencia)", r"p. \1", p["tipo"])
+                while len(t_) > 3 and x_t + largura_texto(fig, f"({t_})", 7) * 0.93 > 0.535:
+                    t_ = t_[:-2].rstrip(" ,") + "…" if not t_.endswith("…") else t_[:-2].rstrip(" ,") + "…"
+                if x_t < 0.52:
+                    texto(fig, x_t, y, f"({t_})", fontsize=7, color=CINZA)
             else:
                 texto(fig, 0.10, y, p["nome"][:44], fontsize=8.5)
             texto(fig, 0.54, y, km, fontsize=8.5)
@@ -514,11 +525,12 @@ class Rotulos:
         bb.leve = leve
         self.ocup.append(bb)
 
-    def _fixo(self, xy, p, bb, fio_, anel_):
-        """Custo de um lugar em relação ao que já está no mapa: marcadores, rótulos, linhas de ligação e traçado."""
+    def _fixo(self, xy, p, bb, fio_, anel_, tol=6):
+        """Custo de um lugar em relação ao que já está no mapa: marcadores, rótulos, linhas de ligação e traçado.
+        tol: células de linha toleradas sob um rótulo junto do ponto (0 para o que não fica numa via, como as setas)."""
         linha_ = self._na_linha(bb)
         if fio_ is None:                          # perto do ponto: encostar na via é normal
-            custo = self.P_LINHA * max(0, linha_ - 6)
+            custo = self.P_LINHA * max(0, linha_ - tol)
         else:
             custo = self.P_LINHA * linha_ + self.P_LIGA * self._cruza_linha(*fio_) + self.P_ANEL * anel_
         for o in self.ocup:
@@ -557,6 +569,7 @@ class Rotulos:
         opcoes = [(o, 0) for o in filtro(self.POS)] + \
                  ([] if opcional and not ligar else [(o, n) for n, r in enumerate(self.ANEIS, 1) for o in filtro(self.anel(r))])
         px, py = self.ax.transData.transform(xy); k = self.ax.figure.dpi / 72
+        tol = kw.pop("tol_linha", 6)               # sai de kw: não é argumento do matplotlib
         a = self.ax.annotate(texto_, xy, xytext=(0, 0), textcoords="offset points", ha="left", va="bottom", **kw)
         a.update_positions(self.rend)              # mede só o texto, uma vez; as posições saem por conta
         t0 = mtext.Text.get_window_extent(a, self.rend)
@@ -570,7 +583,7 @@ class Rotulos:
             bb = Bbox([[bx, by], [bx + larg, by + alt_]])
             if quadro.x0 <= bb.x0 and bb.x1 <= quadro.x1 and quadro.y0 <= bb.y0 and bb.y1 <= quadro.y1:
                 fio_ = ((px, py), (x, y)) if anel_ else None
-                out.append((self._fixo(xy, (px, py), bb, fio_, anel_), bb, fio_, (dx, dy, ha, va)))
+                out.append((self._fixo(xy, (px, py), bb, fio_, anel_, tol), bb, fio_, (dx, dy, ha, va)))
         return sorted(out, key=lambda l: l[0])     # estável: no empate vale a ordem de POS
 
     def _desenhar(self, xy, texto_, lugar, kw):
@@ -1052,13 +1065,18 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     # Limite da área protegida oficial (areas_oficiais.py), tracejado, quando passa pelo mapa
     from shapely.geometry import box as caixa_, shape as forma_
     vis_, rot_lim = caixa_(x0, y0, x1, y1), "limite da área protegida"
-    for g_ in resumo.get("areas_geo") or []:
+    for g_ in filter(None, resumo.get("areas_geo") or []):
         borda = forma_(g_).boundary.intersection(vis_)
         for l_ in getattr(borda, "geoms", [borda]):
             if l_.geom_type == "LineString" and l_.length > 0:
                 xs_, ys_ = l_.xy
                 ax.plot(xs_, ys_, color="#2e7d32", linewidth=1.1, linestyle=(0, (5, 3)), alpha=0.75, zorder=2, label=rot_lim)
                 rot_lim = None                    # uma entrada só na legenda
+    if rot_lim:                                   # nenhum limite na janela: o mapa inteiro pode estar dentro da área
+        for g_, pr_ in zip(resumo.get("areas_geo") or [], resumo.get("areas") or []):
+            if g_ and forma_(g_).contains(vis_):
+                ax.plot([], [], " ", label=f"tudo dentro de: {pr_.get('nome', 'área protegida')}"[:48])
+                break
     # Rosa e declinação no canto de cima com menos traçado (direita, se empatar)
     no_canto = lambda dir_: sum(1 for c in coords if y0 + (y1 - y0) * 0.66 <= c[1] <= y1 and
                                 ((x0 + x1) / 2 <= c[0] <= x1 if dir_ else x0 <= c[0] <= (x0 + x1) / 2))
@@ -1129,7 +1147,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         ax._rotulos.ponto((bx, by), r=9)
         ax._rotulos.linha([(bx, by), (bx - ux * 0.012, by - uy * 0.012 / esc)])   # nenhum outro rótulo sobre a seta
         rotulo_dentro(ax, (bx - ux * 0.012, by - uy * 0.012 / esc), "\n".join(rots), None, lado="left" if ux < 0 else "right",
-                      fontsize=7, weight="bold", color=LARANJA, zorder=6)
+                      fontsize=7, weight="bold", color=LARANJA, zorder=6, tol_linha=0)
     for p in cumes:   # nomes de cume por último e só onde couberem
         rotulo_dentro(ax, (p["lon"], p["lat"]), p["nome"][:22], (x0, x1, y0, y1), fontsize=5, color="#7a5230", opcional=True)
     # Escala gráfica no canto inferior esquerdo
@@ -1179,9 +1197,10 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         ax2.set_ylim(np.nanmin(alt) - 20, np.nanmax(alt) + 60)
         for p in agua:
             if p["dist"] <= 1.0:
-                i = int(np.argmin(np.abs(km - p["ao_longo"])))
-                ax2.plot(p["ao_longo"], alt[i], "o", color=AZUL, markersize=9, markeredgecolor="white", zorder=5)
-                ax2.annotate(p["id"], (p["ao_longo"], alt[i]), fontsize=8, weight="bold", color=AZUL,
+                ok_ = ~np.isnan(alt)            # altitude interpolada no km exato (o vértice mais perto pode estar longe, numa reta)
+                a_ = float(np.interp(p["ao_longo"], np.asarray(km)[ok_], np.asarray(alt)[ok_]))
+                ax2.plot(p["ao_longo"], a_, "o", color=AZUL, markersize=9, markeredgecolor="white", zorder=5)
+                ax2.annotate(p["id"], (p["ao_longo"], a_), fontsize=8, weight="bold", color=AZUL,
                              xytext=(0, 8), textcoords="offset points", ha="center")
     ax2.set_xlim(-km[-1] * 0.02, km[-1] * 1.03)   # folga à esquerda: o rótulo da água no km 0 não corta
     ax2.set_xlabel("km desde a partida (viagem de carro)" if carro else "km desde o início", fontsize=7, labelpad=1); ax2.set_ylabel("m", fontsize=7)
@@ -1297,7 +1316,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     if not carro:
         y = quebra(y, 0.08 + 0.019 * min(10, len(resumo.get("saidas") or [])))
         sai = resumo.get("saidas")
-        y = faixa(fig, y - 0.005, f"ROTAS DE FUGA ({len(sai)} saídas da trilha para estrada no OSM)" if sai
+        y = faixa(fig, y - 0.005, f"ROTAS DE FUGA ({len(sai)} saída{'s' if len(sai) != 1 else ''} da trilha para estrada no OSM)" if sai
                   else "ROTAS DE FUGA: nenhuma conhecida no OSM", "#2e7d32")
         if sai:
             for x, cab in ((0.07, "nº"), (0.12, "sai no km da trilha"), (0.34, "a pé até a estrada"), (0.53, "estrada"),
@@ -1424,7 +1443,7 @@ def main(d, work, hgt_dir, contatos=None):
     ar_arq = work / "areas_oficiais.geojson"   # áreas protegidas oficiais que o traçado toca (areas_oficiais.py)
     ar_fs = json.loads(ar_arq.read_text(encoding="utf-8"))["features"] if ar_arq.exists() else []
     resumo["areas"] = [f["properties"] for f in ar_fs]
-    resumo["areas_geo"] = [f["geometry"] for f in ar_fs if f.get("geometry")]
+    resumo["areas_geo"] = [f.get("geometry") for f in ar_fs]   # alinhada com resumo["areas"]; None sem geometria
     resumo["falhas"] = fontes.resumo_ficha(work / "fontes_falhas.jsonl")   # escrito pelos scripts das fontes
     pq_arq = work / "parques.json"     # parques cadastrados com portaria dentro do roteiro (roteiro.py gpx)
     resumo["parques"] = json.loads(pq_arq.read_text(encoding="utf-8")) if pq_arq.exists() else []

@@ -489,7 +489,9 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
     avisos_longe = []
     if not any(e_forte(x[2]) for x in achados["hospital"]):
         fracos = sorted(achados["hospital"], key=lambda x: x[0])
-        achados["hospital"] = fracos[:1]
+        # o posto mais perto fica, avisando no tipo que não é hospital (a ficha mostra entre parênteses)
+        achados["hospital"] = [(d_, p_, t_ if t_.get("tipo_oficial") else dict(t_, tipo_oficial="posto de saúde, não é hospital"), s_, pr_)
+                               for d_, p_, t_, s_, pr_ in fracos[:2]]
         teste_h = e_forte
         longe = []
         for arq_l in os.environ.get("SAUDE_LONGE", "").split():
@@ -505,6 +507,9 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         # na Argentina, mais perto de Torres del Paine em linha reta que Puerto Natales, mas atrás de uma aduana)
         oficial_ = [x for x in longe if any(x[2].get(k) for k in REFS_OFICIAIS)]
         longe = mesmo_pais(oficial_ or longe)
+        # sem nome ("hospital 52 km") só fica se nenhum com nome estiver até 20 km mais longe
+        com_nome = [x[0] for x in longe if x[2].get("name")]
+        longe = [x for x in longe if x[2].get("name") or not any(d_ <= x[0] + 20 for d_ in com_nome)]
         achados["hospital"] += longe[:8]
         if longe:
             avisos_longe = [f"nenhum hospital na área de busca: o mais próximo fica a {longe[0][0]:.0f} km"
