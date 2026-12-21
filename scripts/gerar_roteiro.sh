@@ -234,6 +234,7 @@ EMERGENCIA="$EMERGENCIA" FICHA_SAUDE="$FICHA_SAUDE" MPLCONFIGDIR="$W/mpl" "$PY" 
   # ida e volta: só distância, tempo e contagens (as coordenadas da partida ficam de fora)
   [ -f "$W/ida_volta.txt" ] && cat "$W/ida_volta.txt"
   [ -s "$W/base.txt" ] && grep "^base_idade_dias" "$W/base.txt"
+  [ -s "$W/relevo.txt" ] && grep -E '^(fontes|credito): ' "$W/relevo.txt" | sed 's/^/relevo_/'   # de onde vieram as curvas
   for f in "$S"/*.txt; do [ -e "$f" ] && { echo "---"; cat "$f"; }; done
   echo "---"; contar_pois "$W/entrada.osm.pbf"
   echo "tempo_s: $(( $(date +%s) - T0 ))"

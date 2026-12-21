@@ -82,6 +82,7 @@ done
 grep -q "tracado_origem: osm" "$R/saida/relatorio.txt" || { echo "FALHA: traçado não veio da trilha do OSM"; exit 1; }
 # O relatório sempre diz quantas fontes falharam (o teste não usa fontes oficiais de saúde nem de áreas)
 grep -q "^fontes_com_falha: [0-9]" "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem a contagem de fontes com falha"; exit 1; }
+grep -q "^relevo_fontes: view3" "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem as fontes do relevo"; exit 1; }
 grep -q "^fontes_com_falha: 0$" "$R/saida/relatorio.txt" || { echo "FALHA: o teste registrou fonte com falha (foi à rede?)"; grep -A6 "^ATENÇÃO" "$R/saida/relatorio.txt"; exit 1; }
 for p in "AGUA Nascente Teste" "PORT Portaria Teste" "ESTAC Estacionamento Teste" "PS Pronto Socorro Teste" "CUME Morro Teste"; do
   grep -q "<name>$p</name>" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: GPX sem '$p'"; exit 1; }
