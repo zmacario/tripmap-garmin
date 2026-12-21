@@ -423,20 +423,24 @@ class Rotulos:
     @staticmethod
     def anel(r):
         out = []
-        for g in range(0, 360, 30):
+        for g in range(0, 360, 15):
             c, s_ = math.cos(math.radians(g)), math.sin(math.radians(g))
             out.append((r * c, r * s_, "left" if c > 0.3 else "right" if c < -0.3 else "center",
                         "bottom" if s_ > 0.3 else "top" if s_ < -0.3 else "center"))
         return out
 
     CEL = 3            # px: lado da célula da grade das linhas (estradas, trilha)
-    P_LINHA = 15       # custo por célula de linha sob o rótulo (uma via cruzando um rótulo curto: ~300)
-    P_LINHA_L = 60     # o mesmo para rótulo com linha de ligação: já saiu de perto, então que saia de cima da via
-    P_LIGA = 60        # custo por célula de linha que a linha de ligação cruza
-    P_ANEL = 400       # custo por anel de afastamento: perto e encostando na via vence longe e livre só se cobrir pouco
+    # Custos para escolher o lugar de um rótulo (só importa a proporção entre eles)
+    P_LINHA = 60       # por célula de via ou trilha sob o rótulo (perto do ponto, as 6 primeiras não contam)
+    P_LIGA = 40        # por célula de via que a linha de ligação cruza
+    P_ANEL = 250       # por anel de afastamento
+    P_FIO = 900        # linha de ligação que cruza outra ou passa sobre um marcador
+    P_MARCA = 1500     # rótulo sobre um marcador
+    P_TEXTO = 3000     # rótulo que toca outro, ou linha de ligação sobre um texto
+    P_FORA = 6000      # deixar de fora um rótulo opcional, em resolver()
 
     def __init__(self, ax):
-        self.ax, self.ocup = ax, []
+        self.ax, self.ocup, self.fios = ax, [], []; self.fila = None      # fios: linhas de ligação já postas, ((x, y), (x, y)) em px
         ax.apply_aspect()
         self.rend = ax.figure.canvas.get_renderer()
         w, h = ax.figure.canvas.get_width_height()
@@ -490,69 +494,142 @@ class Rotulos:
         bb.leve = leve
         self.ocup.append(bb)
 
-    def _sobra(self, bb, xy):
-        """Custo do rótulo sobre o que já está ocupado: área (px²) sobre outro rótulo pesa 10, sobre marcador 3."""
-        tot = 0.0
+    def _fixo(self, xy, p, bb, fio_, anel_):
+        """Custo de um lugar em relação ao que já está no mapa: marcadores, rótulos, linhas de ligação e traçado."""
+        linha_ = self._na_linha(bb)
+        if fio_ is None:                          # perto do ponto: encostar na via é normal
+            custo = self.P_LINHA * max(0, linha_ - 6)
+        else:
+            custo = self.P_LINHA * linha_ + self.P_LIGA * self._cruza_linha(*fio_) + self.P_ANEL * anel_
         for o in self.ocup:
             dono = getattr(o, "dono", None)
             if dono == tuple(xy):
                 continue
-            w = min(bb.x1, o.x1) - max(bb.x0, o.x0); h = min(bb.y1, o.y1) - max(bb.y0, o.y0)
-            if w > 0 and h > 0:
-                tot += w * h * (3 if dono is not None else 10)
-        return tot
+            comum = area_comum(bb, o)
+            if comum:
+                custo += 3 * comum + self.P_MARCA if dono is not None else 10 * comum + self.P_TEXTO
+            # a linha até o ponto não cruza marcador nem rótulo alheio, salvo o que já está em cima do próprio ponto
+            if fio_ and not o.contains(*p) and cruza_caixa(fio_, o):
+                custo += self.P_FIO if getattr(o, "leve", False) else 0.3 * bb.width * bb.height + self.P_FIO
+        return custo + sum(self._par(bb, fio_, None, f) for f in self.fios)
 
-    def __call__(self, xy, texto_, lado=None, opcional=False, ligar=False, **kw):
-        """opcional: sem lugar livre, o rótulo não entra (nomes de cidade e cume), em vez de cobrir outro.
-        ligar: o opcional também pode se afastar, com linha de ligação, se perto do ponto não couber (cidades)."""
+    def _par(self, bb, fio_, bb2, fio2):
+        """Custo entre dois rótulos (caixa e linha de ligação de cada um)."""
+        custo = 0.0
+        if bb2 is not None:
+            comum = area_comum(bb, bb2)
+            custo += 10 * comum + self.P_TEXTO * (comum > 0)
+            if fio_ and cruza_caixa(fio_, bb2):
+                custo += self.P_TEXTO
+        if fio2:
+            custo += self.P_TEXTO * cruza_caixa(fio2, bb)
+            custo += self.P_FIO * bool(fio_ and cruza_segmento(fio_, fio2))
+        return custo
+
+    def _lugares(self, xy, texto_, lado, opcional, ligar, kw):
+        """Lugares possíveis do rótulo dentro do quadro, do mais barato ao mais caro:
+        (custo fixo, caixa em px, linha de ligação em px ou None, (dx, dy, ha, va))."""
         import matplotlib.text as mtext
-        kw.setdefault("bbox", dict(facecolor="white", alpha=0.75, edgecolor="none", pad=0.6))   # legível sobre a linha
+        from matplotlib.transforms import Bbox
         quadro = self.ax.get_window_extent(self.rend).padded(-2)
         filtro = lambda lst: [o for o in lst if lado is None or o[2] == lado or o[2] == "center"]
         # opcional sem ligar (cume): só perto do ponto, sem linha de ligação (parece rótulo de outro ponto)
         opcoes = [(o, 0) for o in filtro(self.POS)] + \
                  ([] if opcional and not ligar else [(o, n) for n, r in enumerate(self.ANEIS, 1) for o in filtro(self.anel(r))])
-        from matplotlib.path import Path as MPath
         px, py = self.ax.transData.transform(xy); k = self.ax.figure.dpi / 72
-        melhor = None     # (custo, opção, ligada): o menos ruim dentro do quadro, se nenhum lugar estiver livre
+        a = self.ax.annotate(texto_, xy, xytext=(0, 0), textcoords="offset points", ha="left", va="bottom", **kw)
+        a.update_positions(self.rend)              # mede só o texto, uma vez; as posições saem por conta
+        t0 = mtext.Text.get_window_extent(a, self.rend)
+        a.remove()
+        larg, alt_ = t0.width, t0.height
+        out = []
         for (dx, dy, ha, va), anel_ in opcoes:
-            ligada = anel_ > 0
-            a = self.ax.annotate(texto_, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, **kw)
-            a.update_positions(self.rend)          # só o texto, sem a linha de ligação
-            bb = mtext.Text.get_window_extent(a, self.rend)
-            a.remove()
-            if not (quadro.x0 <= bb.x0 and bb.x1 <= quadro.x1 and quadro.y0 <= bb.y0 and bb.y1 <= quadro.y1):
-                continue
-            sobra = self._sobra(bb, xy)
-            linha_ = self._na_linha(bb)          # rótulo sobre a via ou a trilha: legível, mas esconde o traçado
-            livre = sobra == 0 and (linha_ == 0 if ligada else linha_ <= 8)   # opcional perto do ponto: pode encostar na via
-            if opcional and not livre:
-                continue
-            if not opcional:
-                sobra += (self.P_LINHA_L if ligada else self.P_LINHA) * linha_
-            if ligada:   # a linha até o ponto não pode cruzar marcador nem rótulo alheio
-                seg = MPath([(px, py), (px + dx * k, py + dy * k)])
-                cruza = sum(1 for o in self.ocup if getattr(o, "dono", None) != tuple(xy) and not getattr(o, "leve", False)
-                            and not o.contains(px, py)           # marcador em cima do próprio ponto: não há como evitar
-                            and seg.intersects_bbox(o, filled=True))
-                if opcional and cruza:
-                    continue
-                sobra += 0.3 * bb.width * bb.height * cruza      # cruzar é ruim, cobrir texto é pior
-                sobra += self.P_LIGA * self._cruza_linha((px, py), (px + dx * k, py + dy * k))
-                sobra += self.P_ANEL * anel_
-            if sobra == 0:
-                melhor = (0, (dx, dy, ha, va), ligada); break
-            if melhor is None or sobra < melhor[0]:
-                melhor = (sobra, (dx, dy, ha, va), ligada)
-        if melhor is None:
-            return None
-        (dx, dy, ha, va), ligada = melhor[1], melhor[2]
-        if ligada:
-            kw = dict(kw, arrowprops=dict(arrowstyle="-", color=kw.get("color", "black"), lw=0.7, shrinkA=0, shrinkB=4))
+            x, y = px + dx * k, py + dy * k
+            bx = x - {"left": 0, "center": larg / 2, "right": larg}[ha]
+            by = y - {"bottom": 0, "center": alt_ / 2, "top": alt_}[va]
+            bb = Bbox([[bx, by], [bx + larg, by + alt_]])
+            if quadro.x0 <= bb.x0 and bb.x1 <= quadro.x1 and quadro.y0 <= bb.y0 and bb.y1 <= quadro.y1:
+                fio_ = ((px, py), (x, y)) if anel_ else None
+                out.append((self._fixo(xy, (px, py), bb, fio_, anel_), bb, fio_, (dx, dy, ha, va)))
+        return sorted(out, key=lambda l: l[0])     # estável: no empate vale a ordem de POS
+
+    def _desenhar(self, xy, texto_, lugar, kw):
+        _, bb, fio_, (dx, dy, ha, va) = lugar
+        if fio_:                                   # a linha chega ao lado do texto que olha para o ponto
+            rel = ({"left": 0, "center": 0.5, "right": 1}[ha], {"bottom": 0, "center": 0.5, "top": 1}[va])
+            kw = dict(kw, arrowprops=dict(arrowstyle="-", color=kw.get("color", "black"), lw=0.7, shrinkA=0, shrinkB=4,
+                                          relpos=rel))
+            self.fios.append(fio_)
         a = self.ax.annotate(texto_, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, **kw)
-        a.update_positions(self.rend)
-        self.ocup.append(mtext.Text.get_window_extent(a, self.rend).padded(2))
+        self.ocup.append(bb.padded(2))
         return a
+
+    def __call__(self, xy, texto_, lado=None, opcional=False, ligar=False, **kw):
+        """opcional: sem lugar livre, o rótulo não entra (nomes de cidade e cume), em vez de cobrir outro.
+        ligar: o opcional também pode se afastar, com linha de ligação, se perto do ponto não couber (cidades).
+        Depois de juntar(), só guarda o pedido: resolver() escolhe os lugares de todos ao mesmo tempo."""
+        kw.setdefault("bbox", dict(facecolor="white", alpha=0.75, edgecolor="none", pad=0.6))   # legível sobre a linha
+        if self.fila is not None:
+            self.fila.append((xy, texto_, lado, opcional, ligar, kw))
+            return None
+        lug = self._lugares(xy, texto_, lado, opcional, ligar, kw)
+        if not lug or (opcional and lug[0][0] > 0):
+            return None
+        return self._desenhar(xy, texto_, lug[0], kw)
+
+    def juntar(self):
+        self.fila = []
+
+    def resolver(self, voltas=8):
+        """Escolhe os lugares dos rótulos guardados: cada um, na sua vez, vai para o mais barato dados os outros,
+        até ninguém mudar. Um rótulo opcional pode ficar de fora, se todo lugar custar mais que P_FORA."""
+        fila, self.fila = self.fila, None
+        lugs = [self._lugares(*f) for f in fila]
+        atual = [None] * len(fila)
+        for _ in range(voltas):
+            mudou = False
+            for i, f in enumerate(fila):
+                outros = [(o[1].padded(2), o[2]) for j, o in enumerate(atual) if o and j != i]
+                melhor, custo = None, self.P_FORA if f[3] else math.inf
+                for l in lugs[i]:
+                    if l[0] >= custo:              # em ordem de custo fixo: daqui em diante só piora
+                        break
+                    c = l[0] + sum(self._par(l[1], l[2], *o) for o in outros)
+                    if c < custo:
+                        melhor, custo = l, c
+                mudou |= melhor is not atual[i]
+                atual[i] = melhor
+            if not mudou:
+                break
+        for f, l in zip(fila, atual):
+            if l:
+                self._desenhar(f[0], f[1], l, f[5])
+
+
+def area_comum(a, b):
+    """Área (px²) em que duas caixas se sobrepõem."""
+    w = min(a.x1, b.x1) - max(a.x0, b.x0); h = min(a.y1, b.y1) - max(a.y0, b.y0)
+    return w * h if w > 0 and h > 0 else 0.0
+
+
+def cruza_segmento(s, t):
+    """Os segmentos s e t ((x, y), (x, y)) se cruzam?"""
+    lado = lambda p, q, r: (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return lado(*s, t[0]) * lado(*s, t[1]) < 0 and lado(*t, s[0]) * lado(*t, s[1]) < 0
+
+
+def cruza_caixa(s, b):
+    """O segmento s passa por dentro da caixa b?"""
+    (x0, y0), (x1, y1) = s
+    t0, t1 = 0.0, 1.0
+    for p, d, lo, hi in ((x0, x1 - x0, b.x0, b.x1), (y0, y1 - y0, b.y0, b.y1)):
+        if abs(d) < 1e-9:
+            if not lo < p < hi:
+                return False
+            continue
+        a, c = sorted(((lo - p) / d, (hi - p) / d))
+        t0, t1 = max(t0, a), min(t1, c)
+    return t0 < t1
 
 
 def espalhar(ax, itens, folga=1.5):
@@ -717,6 +794,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     ax._rotulos = Rotulos(ax)                    # reserva os marcadores antes de pôr os rótulos
     for linha_ in (t_ida, t_vol, trilha or []):
         ax._rotulos.linha(linha_)
+    ax._rotulos.juntar()                         # os lugares saem todos juntos, em resolver()
     dest = tuple(resumo["ref"])
     fim_t = tuple(trilha[-1]) if (t_vol and trilha) else None
     # Marcadores vizinhos demais se afastam (por ordem de importância)
@@ -775,6 +853,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     for c in cidades:
         rotulo_dentro(ax, (c["lon"], c["lat"]), c["nome"][:22], lim, fontsize=7, color="#333333", zorder=6,
                       opcional=True, ligar=True)
+    ax._rotulos.resolver()
     # Escala e norte
     larg_km = (x1 - x0) * 111.32 / esc
     passo = next((v for v in (1, 2, 5, 10, 20, 50, 100) if v >= larg_km / 6), 100)
