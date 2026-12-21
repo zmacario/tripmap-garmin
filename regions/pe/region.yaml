@@ -1,0 +1,19 @@
+# Pacote regional do Peru. Diretriz: fontes oficiais peruanas primeiro; OSM e fontes globais como reserva.
+# Mantenedor: zmacario. Números conferidos em elperuano.pe (2026-09-18) e infobae.com/peru (2026-06-26), 2026-12-21.
+nome: Perú
+iso: PE
+mapa:
+  pais_nome: Peru
+  pais_abrev: PER
+  mao: right
+  tags_nome: name,name:es,int_name
+emergencia:                                # nome como aparece na ficha: número
+  Policía: "105"
+  Bomberos: "116"
+  SAMU: "106"                              # MINSA, urgências médicas
+  Policía de Carreteras: "110"
+fontes:
+  saude: [osm]
+  areas_protegidas: [osm]
+  relevo: [anadem, copernicus, view1, view3]   # ANADEM cobre a América do Sul inteira
+# O 911 está em teste só em Lima e Callao (fim de 2026): não entra na ficha até cobrir o país.

@@ -1,0 +1,17 @@
+# Pacote regional do Paraguai. Diretriz: fontes oficiais paraguaias primeiro; OSM e fontes globais como reserva.
+# Mantenedor: zmacario. Números conferidos na lista da Embaixada da Alemanha em Assunção (2023), 2026-12-21.
+nome: Paraguay
+iso: PY
+mapa:
+  pais_nome: Paraguay
+  pais_abrev: PRY
+  mao: right
+  tags_nome: name,name:es,int_name
+emergencia:                                # nome como aparece na ficha: número
+  Policía: "911"
+  Bomberos: "132"                          # Cuerpo de Bomberos Voluntarios
+  SEME: "141"                              # emergências médicas (Ministerio de Salud)
+fontes:
+  saude: [osm]
+  areas_protegidas: [osm]
+  relevo: [anadem, copernicus, view1, view3]

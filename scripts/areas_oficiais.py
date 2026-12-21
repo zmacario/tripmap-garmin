@@ -28,7 +28,14 @@ UA = {"User-Agent": "tripmap-garmin/0.2"}
 SMA = fontes.url("snaspe_cl")   # endereços em scripts/fontes.py
 IGN = fontes.url("ign_ar")
 FONTES = {"snaspe_cl": "SNASPE/CONAF (IDE SMA, Chile)", "ign_ar": "IGN Argentina (áreas protegidas)",
-          "osm": "OpenStreetMap (fonte oficial indisponível)"}
+          "osm": "OpenStreetMap"}
+
+
+def rotulo_fonte(fonte):
+    """OSM como reserva de uma fonte oficial que falhou (AREAS_RESERVA=1) leva o aviso na ficha."""
+    if fonte == "osm" and os.environ.get("AREAS_RESERVA", "1") == "1":
+        return "OpenStreetMap (fonte oficial indisponível)"
+    return FONTES[fonte]
 
 
 def pegar(url, timeout=45):
@@ -168,7 +175,7 @@ def main(fonte, arq_tracado, saida, arq_feicoes=None):
         if isinstance(g, (Polygon, MultiPolygon)):
             g = g.simplify(0.0005)
         feats.append({"type": "Feature", "geometry": mapping(g),
-                      "properties": {"nome": nome_proprio(nome), "categoria": cat, "fonte": FONTES[fonte]}})
+                      "properties": {"nome": nome_proprio(nome), "categoria": cat, "fonte": rotulo_fonte(fonte)}})
     Path(saida).write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False), encoding="utf-8")
     print(f"{fonte} ({origem}): {len(areas)} área(s) no retângulo, {len(feats)} tocando o traçado: "
           + "; ".join(f["properties"]["nome"] for f in feats), file=sys.stderr)

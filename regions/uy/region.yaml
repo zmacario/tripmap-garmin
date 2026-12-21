@@ -1,0 +1,16 @@
+# Pacote regional do Uruguai. Diretriz: fontes oficiais uruguaias primeiro; OSM e fontes globais como reserva.
+# Mantenedor: zmacario. Números conferidos em gub.uy (SINAE, Ministerio del Interior e MSP), 2026-12-21.
+nome: Uruguay
+iso: UY
+mapa:
+  pais_nome: Uruguay
+  pais_abrev: URY
+  mao: right
+  tags_nome: name,name:es,int_name
+emergencia:                                # nome como aparece na ficha: número
+  Emergencias: "911"                       # polícia, bombeiros e ambulância (Centro de Comando Unificado)
+  SAME (ASSE): "105"                       # emergência médica pública
+fontes:
+  saude: [osm]
+  areas_protegidas: [osm]
+  relevo: [anadem, copernicus, view1, view3]
