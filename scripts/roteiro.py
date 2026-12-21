@@ -378,9 +378,13 @@ CATEGORIAS = [
 ]
 
 
+# código do estabelecimento em cada base oficial de saúde (fetch_cnes.py e saude_oficial.py)
+REFS_OFICIAIS = ("ref:CNES", "ref:DEIS", "ref:REFES", "ref:IPRESS", "ref:ASSE")
+
+
 def codigos_diferentes(a, b):
     """Dois pontos com código oficial (CNES, DEIS, REFES) diferente nunca são o mesmo estabelecimento."""
-    return any(a.get(k) and b.get(k) and a[k] != b[k] for k in ("ref:CNES", "ref:DEIS", "ref:REFES"))
+    return any(a.get(k) and b.get(k) and a[k] != b[k] for k in REFS_OFICIAIS)
 
 
 def centro(geom):
@@ -475,7 +479,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         longe = sorted([x for x in longe if x[0] <= float(os.environ.get("SAUDE_MAX_KM", "250"))], key=lambda x: x[0])
         # Com base oficial do país, só ela: o extrato da Geofabrik passa da fronteira (ex.: o do Chile tem Río Turbio,
         # na Argentina, mais perto de Torres del Paine em linha reta que Puerto Natales, mas atrás de uma aduana)
-        oficial_ = [x for x in longe if any(x[2].get(k) for k in ("ref:CNES", "ref:DEIS", "ref:REFES"))]
+        oficial_ = [x for x in longe if any(x[2].get(k) for k in REFS_OFICIAIS)]
         longe = mesmo_pais(oficial_ or longe)
         achados["hospital"] += longe[:8]
         if longe:
@@ -512,7 +516,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
             if igual is None:
                 filtrados.append((it[0], it[1], dict(it[2]), it[3], it[4]))
             elif fundir:
-                for k in ("phone", "ref:CNES", "ref:DEIS", "ref:REFES", "tipo_oficial", "opening_hours"):
+                for k in ("phone", *REFS_OFICIAIS, "tipo_oficial", "opening_hours"):
                     if not igual[2].get(k) and it[2].get(k):
                         igual[2][k] = it[2][k]
         filtrados = filtrados[:maximo]
@@ -526,7 +530,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
                     t["opening_hours"] = "24/7"
             contagem_tel = (sum(1 for f in filtrados if f[2].get("phone")), tel_detalhe)
         contagem[cat] = len(filtrados)
-        oficiais += sum(1 for f in filtrados if any(f[2].get(k) for k in ("ref:CNES", "ref:DEIS", "ref:REFES")))
+        oficiais += sum(1 for f in filtrados if any(f[2].get(k) for k in REFS_OFICIAIS))
         for dist, pt, t, sym, pre in filtrados:
             rotulo = t.get("name") or t.get("brand") or f"{descricao_tipo(t)} {dist:.1f}km".strip()
             nome = curto(f"{pre} {rotulo}".strip(), 40)

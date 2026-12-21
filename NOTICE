@@ -19,6 +19,11 @@ Fontes de dados usadas na hora de gerar os mapas (baixadas pelo usuário, nunca 
   REFES / SISA (Argentina)        dados abertos do Ministerio de Salud, sisa.msal.gov.ar
   SNASPE / SMA (Chile)            IDE do Ministerio del Medio Ambiente, ideserver.sma.gob.cl (áreas protegidas)
   IGN Argentina                   dados abertos com atribuição, wms.ign.gob.ar (áreas protegidas)
+  IPRESS / SUSALUD (Perú)         datos abiertos, datosabiertos.gob.pe (estabelecimentos de saúde)
+  SERNANP (Perú)                  áreas naturais protegidas; cópia de 2023 publicada no ArcGIS Online do Banco Mundial
+  ASSE (Uruguay)                  datos abiertos, catalogodatos.gub.uy (unidades asistenciales)
+  SNAP / Ministerio de Ambiente   ambiente.gub.uy/geoservicios (áreas protegidas do Uruguai)
+  SIAM / MADES (Paraguay)         apps.mades.gov.py/siam (áreas silvestres protegidas; licença não declarada)
   Viewfinder Panoramas            uso livre com atribuição, http://viewfinderpanoramas.org/
   ANADEM v1 (ANA/UFRGS)           dados abertos, https://hge-iph.github.io/anadem/ (Laipelt et al. 2024, doi:10.3390/rs16132321)
   Copernicus DEM GLO-30           licença Copernicus DEM (uso livre com atribuição), https://registry.opendata.aws/copernicus-dem/

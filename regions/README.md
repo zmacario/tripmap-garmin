@@ -39,9 +39,14 @@ Regras que o validador confere (`scripts/validar_pacote.py`):
 | `cnes` | CNES/DataSUS, estabelecimentos de saúde | BR |
 | `deis_cl` | DEIS/MINSAL, Base de Establecimientos de Salud | CL |
 | `refes_ar` | REFES/SISA, estabelecimentos georreferenciados | AR |
+| `ipress_pe` | IPRESS/SUSALUD (datosabiertos.gob.pe), categoria, horário e telefone; ~40% com coordenada | PE |
+| `asse_uy` | ASSE, unidades asistenciales (catalogodatos.gub.uy), só a rede pública | UY |
 | `curados` | `dados/parques.yaml` do próprio pacote | todos |
 | `snaspe_cl` | SNASPE/CONAF na IDE da SMA | CL |
 | `ign_ar` | IGN, área protegida (WFS) | AR |
+| `anp_pe` | ANP do SERNANP, cópia de 2023 no ArcGIS Online do Banco Mundial (o WFS do SERNANP estava fora do ar) | PE |
+| `snap_uy` | SNAP, Ministerio de Ambiente (shapefile nacional c531) | UY |
+| `siam_py` | SIAM/MADES, áreas silvestres protegidas (página de cada área; país inteiro em cache por 180 dias) | PY |
 | `anadem` | ANADEM v1, terreno sem vegetação, 30 m | América do Sul |
 | `copernicus` | Copernicus DEM GLO-30 | mundo |
 | `view1`, `view3` | Viewfinder Panoramas (pyhgtmap) | mundo |

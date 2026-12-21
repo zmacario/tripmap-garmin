@@ -6,6 +6,10 @@ Fontes (escolhidas no pacote regional, fontes.saude):
             serviço de urgência (UEH, SAPU, SAR, SUR) e situação (vigente ou fechado).
   refes_ar: Argentina, REFES georreferenciado do SISA/Ministerio de Salud (zip de URL fixa, refeito todo dia).
             Tem tipologia (com/sem internação, guarda permanente); não tem telefone nem situação.
+  ipress_pe: Peru, IPRESS da SUSALUD em datosabiertos.gob.pe (DKAN). Categoria (I-1 a III-E), horário e telefone;
+            só ~40% têm coordenada, e as colunas vêm trocadas (NORTE = longitude, ESTE = latitude).
+  asse_uy:  Uruguai, "Unidades Asistenciales de ASSE" em catalogodatos.gub.uy (CKAN): só a rede pública, com
+            porta de emergência e de urgência (SI/NO).
 
 Uso: saude_oficial.py FONTE SAIDA.osm --bbox MINLON MINLAT MAXLON MAXLAT [--saida-todos EMERG.osm]
   --saida-todos grava os hospitais e urgências do país inteiro, sem recorte (para a ida e volta).
@@ -29,6 +33,10 @@ FONTES = {
     # endereços em scripts/fontes.py
     "deis_cl": {"rotulo": "DEIS/MINSAL (Chile)", "pais": (-56.5, -110.0, -17.0, -66.0), "ckan": fontes.url("deis_cl")},
     "refes_ar": {"rotulo": "REFES/SISA (Argentina)", "pais": (-55.5, -74.0, -21.0, -53.0), "url": fontes.url("refes_ar")},
+    "ipress_pe": {"rotulo": "IPRESS/SUSALUD (Perú)", "pais": (-18.5, -81.5, 0.1, -68.5), "ckan": fontes.url("ipress_pe"),
+                  "coord": ("ESTE", "NORTE")},           # sic: ESTE traz a latitude e NORTE a longitude
+    "asse_uy": {"rotulo": "ASSE (Uruguay)", "pais": (-35.1, -58.6, -30.0, -53.0), "ckan": fontes.url("asse_uy"),
+                "recurso": "Unidades asistenciales"},    # o outro CSV do pacote é o dicionário de dados
 }
 
 
@@ -58,7 +66,11 @@ def arquivo_do_mes(fonte):
         if "ckan" in cfg:
             with urllib.request.urlopen(urllib.request.Request(cfg["ckan"], headers=UA), timeout=60) as r:
                 pkg = json.load(r)["result"]
+            if isinstance(pkg, list):          # DKAN (Peru) devolve uma lista com o pacote
+                pkg = pkg[0]
             csvs = [x for x in pkg["resources"] if (x.get("format") or "").lower() == "csv" or x["url"].lower().endswith(".csv")]
+            if cfg.get("recurso"):
+                csvs = [x for x in csvs if (x.get("name") or "").strip().lower() == cfg["recurso"].lower()] or csvs
             if not csvs:
                 raise RuntimeError("o pacote do CKAN não tem recurso CSV")
             rec = max(csvs, key=lambda x: x.get("last_modified") or x.get("created") or "")
@@ -171,8 +183,84 @@ def refes_ar(r):
     return t, rot, t["amenity"] == "hospital" or guarda, campo(r, "ESTABLECIMIENTO_NOMBRE", "NOMBRE")
 
 
-def coordenadas(r, pais):
-    lat = num(campo(r, "Latitud", "LATITUD", "lat")); lon = num(campo(r, "Longitud", "LONGITUD", "lon"))
+def tel_pe(txt):
+    """Primeiro número do texto livre do IPRESS: +51 1 224 1907 (Lima), +51 43 424146 (regiões), +51 984 652 044."""
+    for g in re.findall(r"[\d][\d\s-]{5,}\d", txt or ""):
+        n = re.sub(r"\D", "", g).lstrip("0")
+        if len(n) == 9 and n[0] == "9":
+            return f"+51 {n[:3]} {n[3:6]} {n[6:]}"
+        if len(n) == 7:                      # Lima sem o código 1
+            return f"+51 1 {n[:3]} {n[3:]}"
+        if len(n) == 8 and n[0] == "1":
+            return f"+51 1 {n[1:4]} {n[4:]}"
+        if len(n) == 8:                      # código de área de 2 dígitos + 6
+            return f"+51 {n[:2]} {n[2:]}"
+    return ""
+
+
+IPRESS_OK = ("PUESTOS DE SALUD", "CENTROS DE SALUD", "POLICLINICOS", "HOSPITALES", "INSTITUTOS DE SALUD")
+
+
+def ipress_pe(r):
+    sit = campo(r, "Situación", "Situacion").upper()
+    if sit and "FUNCIONAMIENTO" not in sit:
+        return None
+    clas = campo(r, "Clasificación", "Clasificacion").upper()
+    if not any(x in clas for x in IPRESS_OK):
+        return None                            # consultórios particulares, laboratórios, óticas, odontologia...
+    cat = campo(r, "Categoria", "Categoría").upper().replace(" ", "")
+    h24 = "24 HORAS" in campo(r, "Horario").upper()
+    t = {"source": "IPRESS/SUSALUD"}
+    if cat.startswith("II") or "HOSPITALES" in clas or "INSTITUTOS" in clas:   # II-1 em diante: hospital com emergência
+        t["amenity"] = "hospital"
+        if cat.startswith("II") or h24:
+            t["emergency"] = "yes"
+        rot = f"hospital {cat}" if cat.startswith(("II", "I-")) else "hospital"
+    else:
+        t.update(amenity="clinic")
+        if h24:
+            t["emergency"] = "yes"
+        rot = ("puesto de salud" if "PUESTOS" in clas else "centro de salud") + (f" {cat}" if cat.startswith("I-") else "")
+    if h24:
+        t["opening_hours"] = "24/7"; rot += ", 24 h"
+    tel = tel_pe(campo(r, "Teléfono", "Telefono"))
+    if tel:
+        t["phone"] = tel
+    cod = campo(r, "Código Único", "Codigo Unico")
+    if cod:
+        t["ref:IPRESS"] = cod
+    emerg = t["amenity"] == "hospital" or t.get("emergency") == "yes"
+    return t, rot, emerg, campo(r, "Nombre del establecimiento")
+
+
+def asse_uy(r):
+    cat = campo(r, "Categoria").upper()
+    emerg_p = campo(r, "Puerta Emergencia").upper() == "SI"
+    urg_p = campo(r, "Puerta Urgencia").upper() == "SI"
+    t = {"source": "ASSE"}
+    if cat == "HOSPITAL":
+        t.update(amenity="hospital"); rot = "hospital"
+    elif cat in ("CENTRO DE SALUD", "POLICLINICA", "CONSULTORIO"):
+        t.update(amenity="clinic"); rot = {"CENTRO DE SALUD": "centro de salud", "POLICLINICA": "policlínica",
+                                           "CONSULTORIO": "consultorio"}[cat]
+    else:
+        return None                            # salud mental, colonias, "SIN DATO"
+    if emerg_p or urg_p:
+        t["emergency"] = "yes"; rot += ", puerta de emergencia" if emerg_p else ", puerta de urgencia"
+    tel = re.sub(r"\D", "", campo(r, "Telefono"))
+    if len(tel) == 8:
+        t["phone"] = f"+598 {tel[:4]} {tel[4:]}"
+    cod = campo(r, "GID")
+    if cod:
+        t["ref:ASSE"] = cod
+    return t, rot, t["amenity"] == "hospital" or t.get("emergency") == "yes", campo(r, "Nombre")
+
+
+def coordenadas(r, pais, cols=None):
+    if cols:
+        lat, lon = num(campo(r, cols[0])), num(campo(r, cols[1]))
+    else:
+        lat = num(campo(r, "Latitud", "LATITUD", "lat")); lon = num(campo(r, "Longitud", "LONGITUD", "lon"))
     if lat is None or lon is None:
         return None
     s, w, n, e = pais
@@ -194,7 +282,7 @@ def main():
     a = ap.parse_args()
     arq, do_cache = arquivo_do_mes(a.fonte)
     linhas = ler_tabela(arq)
-    conv = {"deis_cl": deis_cl, "refes_ar": refes_ar}[a.fonte]
+    conv = {"deis_cl": deis_cl, "refes_ar": refes_ar, "ipress_pe": ipress_pe, "asse_uy": asse_uy}[a.fonte]
     cab = f"<?xml version='1.0' encoding='UTF-8'?>\n<osm version='0.6' generator='tripmap-garmin saude_oficial {a.fonte}'>\n"
     f = open(a.saida, "w", encoding="utf-8"); f.write(cab)
     ft = open(a.saida_todos, "w", encoding="utf-8") if a.saida_todos else None
@@ -206,7 +294,7 @@ def main():
         if not res:
             continue
         tags, rot, emerg, nome = res
-        c = coordenadas(r, FONTES[a.fonte]["pais"])
+        c = coordenadas(r, FONTES[a.fonte]["pais"], FONTES[a.fonte].get("coord"))
         reconhecidas += bool(c and nome)
         if not c or not nome:
             sem_coord += 1; sem_coord_emerg += bool(emerg); continue

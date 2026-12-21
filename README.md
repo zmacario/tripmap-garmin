@@ -72,9 +72,9 @@ e avisa. O texto de crédito do relevo usado vai para o mapa de curvas e para a 
 - `regions/br/dados/parques.yaml` (versionado, só dados públicos, curadoria manual): contatos, regras e portarias de
   parques. Portaria dentro do polígono do roteiro entra no GPX como `PORT` e a ficha ganha a seção do parque,
   com a fonte, a data da verificação e a confiabilidade.
-- Chile e Argentina: estabelecimentos de saúde oficiais (`scripts/saude_oficial.py`: DEIS/MINSAL em datos.gob.cl e
-  REFES/SISA), em cache mensal em `data/saude/<fonte>/AAAAMM/`, somados aos do OSM. Áreas protegidas oficiais
-  (`scripts/areas_oficiais.py`: SNASPE na IDE do Ministerio del Medio Ambiente e IGN Argentina) aparecem no
+- Chile, Argentina, Peru e Uruguai: estabelecimentos de saúde oficiais (`scripts/saude_oficial.py`: DEIS/MINSAL em datos.gob.cl,
+  REFES/SISA, IPRESS/SUSALUD e ASSE), em cache mensal em `data/saude/<fonte>/AAAAMM/`, somados aos do OSM. Áreas protegidas oficiais
+  (`scripts/areas_oficiais.py`: SNASPE, IGN Argentina, SERNANP, SNAP do Uruguai e SIAM do Paraguai) aparecem no
   resumo da ficha quando o traçado passa por elas. Fonte fora do ar não para a geração: o roteiro segue só com o OSM e avisa.
 - Sem hospital ou posto na área de busca, entram os mais próximos do extrato (até 250 km), de preferência da base
   oficial e do mesmo país do roteiro (contorno do Natural Earth, `scripts/fronteira.py`, cache em `data/fronteiras/`):

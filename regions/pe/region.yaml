@@ -1,5 +1,5 @@
 # Pacote regional do Peru. Diretriz: fontes oficiais peruanas primeiro; OSM e fontes globais como reserva.
-# Mantenedor: zmacario. Números conferidos em elperuano.pe (2026-09-18) e infobae.com/peru (2026-06-26), 2026-12-21.
+# Mantenedor: zmacario. Números conferidos em gob.pe/547 (PCM, "Teléfonos de emergencia"), 2026-12-21.
 nome: Perú
 iso: PE
 mapa:
@@ -10,10 +10,12 @@ mapa:
 emergencia:                                # nome como aparece na ficha: número
   Policía: "105"
   Bomberos: "116"
-  SAMU: "106"                              # MINSA, urgências médicas
+  SAMU (donde exista): "106"               # MINSA; Lima e 16 regiões (não em Cusco, Arequipa, Puno, Apurímac)
+  Defensa Civil: "115"
   Policía de Carreteras: "110"
 fontes:
-  saude: [osm]
-  areas_protegidas: [osm]
+  saude: [ipress_pe, osm]                  # IPRESS/SUSALUD (datosabiertos.gob.pe): categoria, horário, telefone; ~40% com coordenada
+  areas_protegidas: [anp_pe, osm]          # ANP do SERNANP, cópia de 2023 (o WFS do SERNANP estava fora do ar em dez/2026)
   relevo: [anadem, copernicus, view1, view3]   # ANADEM cobre a América do Sul inteira
 # O 911 está em teste só em Lima e Callao (fim de 2026): não entra na ficha até cobrir o país.
+# Resgate em montanha (USAM/DEPSAM da PNP, Huaraz) sem número oficial publicado: entra nos parques curados, quando houver.

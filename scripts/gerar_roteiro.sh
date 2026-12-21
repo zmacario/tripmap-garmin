@@ -80,7 +80,7 @@ rm -f "$W/areas_oficiais.geojson"
 ALVO="$W/tracado.geojson"; [ -s "$ALVO" ] || ALVO="$W/poligono.geojson"
 TENTOU_AREAS=0
 for FA in $FONTES_AREAS; do
-  case "$FA" in snaspe_cl|ign_ar) ;; *) continue;; esac
+  case "$FA" in snaspe_cl|ign_ar|anp_pe|snap_uy|siam_py) ;; *) continue;; esac
   TENTOU_AREAS=1
   if "$PY" -I "$ROOT/scripts/areas_oficiais.py" "$FA" "$ALVO" "$W/areas_oficiais.geojson"; then break; fi
   log "AVISO: limites oficiais ($FA) indisponíveis"; rm -f "$W/areas_oficiais.geojson"
@@ -119,7 +119,7 @@ fi
 [ -n "$CNES_OSM" ] && SAUDE_ROTULO="CNES/DataSUS" || SAUDE_ROTULO=""
 # Bases oficiais de saúde de outros países (pacote regional): mesmo formato do CNES, fundidas com o OSM
 for FS in $FONTES_SAUDE; do
-  case "$FS" in deis_cl|refes_ar) ;; *) continue;; esac
+  case "$FS" in deis_cl|refes_ar|ipress_pe|asse_uy) ;; *) continue;; esac
   [ "$SEM_CNES" = 0 ] || continue
   if saida_fs=$("$PY" -I "$ROOT/scripts/saude_oficial.py" "$FS" "$W/saude.osm" --bbox "$X1" "$Y1" "$X2" "$Y2" \
                  --saida-todos "$W/saude_todos.osm"); then

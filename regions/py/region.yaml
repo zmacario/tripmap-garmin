@@ -1,5 +1,5 @@
 # Pacote regional do Paraguai. Diretriz: fontes oficiais paraguaias primeiro; OSM e fontes globais como reserva.
-# Mantenedor: zmacario. Números conferidos na lista da Embaixada da Alemanha em Assunção (2023), 2026-12-21.
+# Mantenedor: zmacario. Números: 141 no site do MSPBS; 911 e 132 na lista da Embaixada da Alemanha em Assunção (2023), 2026-12-21.
 nome: Paraguay
 iso: PY
 mapa:
@@ -12,6 +12,6 @@ emergencia:                                # nome como aparece na ficha: número
   Bomberos: "132"                          # Cuerpo de Bomberos Voluntarios
   SEME: "141"                              # emergências médicas (Ministerio de Salud)
 fontes:
-  saude: [osm]
-  areas_protegidas: [osm]
+  saude: [osm]                             # DIGIES/MSPBS e datos.gov.py fora do ar em dez/2026: só OSM por ora
+  areas_protegidas: [siam_py, osm]         # SIAM/MADES: lista e página de cada área (país inteiro em cache por 180 dias)
   relevo: [anadem, copernicus, view1, view3]
