@@ -418,7 +418,7 @@ class Rotulos:
     ponto, cada vez mais longe, e fica com a primeira livre. Rótulo afastado do ponto ganha uma linha até ele."""
     POS = [(7, 3, "left", "bottom"), (-7, 3, "right", "bottom"), (7, -3, "left", "top"), (-7, -3, "right", "top"),
            (0, 9, "center", "bottom"), (0, -9, "center", "top"), (9, 0, "left", "center"), (-9, 0, "right", "center")]
-    ANEIS = (20, 34, 52, 75)   # pontos tipográficos; além do primeiro anel o rótulo leva linha de ligação
+    ANEIS = (20, 34, 52, 75, 100)   # pontos tipográficos; além do primeiro anel o rótulo leva linha de ligação
 
     @staticmethod
     def anel(r):
@@ -431,6 +431,7 @@ class Rotulos:
 
     CEL = 3            # px: lado da célula da grade das linhas (estradas, trilha)
     P_LINHA = 15       # custo por célula de linha sob o rótulo (uma via cruzando um rótulo curto: ~300)
+    P_LINHA_L = 60     # o mesmo para rótulo com linha de ligação: já saiu de perto, então que saia de cima da via
     P_LIGA = 60        # custo por célula de linha que a linha de ligação cruza
     P_ANEL = 400       # custo por anel de afastamento: perto e encostando na via vence longe e livre só se cobrir pouco
 
@@ -479,12 +480,14 @@ class Rotulos:
         q = q[(q[:, 0] >= 0) & (q[:, 1] >= 0) & (q[:, 0] < W) & (q[:, 1] < H)].astype(int)
         return int(self.grade[q[:, 1], q[:, 0]].sum())
 
-    def ponto(self, xy, r=7):
-        """Reserva a área de um marcador (raio r em pontos) para nenhum rótulo cobri-lo."""
+    def ponto(self, xy, r=7, leve=False):
+        """Reserva a área de um marcador (raio r em pontos) para nenhum rótulo cobri-lo.
+        leve: um pontinho (cidade), que a linha de ligação de outro rótulo pode cruzar."""
         from matplotlib.transforms import Bbox
         x, y = self.ax.transData.transform(xy)
         r = r * self.ax.figure.dpi / 72
         bb = Bbox([[x - r, y - r], [x + r, y + r]]); bb.dono = tuple(xy)   # o rótulo do próprio ponto pode encostar nele
+        bb.leve = leve
         self.ocup.append(bb)
 
     def _sobra(self, bb, xy):
@@ -499,15 +502,16 @@ class Rotulos:
                 tot += w * h * (3 if dono is not None else 10)
         return tot
 
-    def __call__(self, xy, texto_, lado=None, opcional=False, **kw):
-        """opcional: sem lugar livre, o rótulo não entra (nomes de cidade e cume), em vez de cobrir outro."""
+    def __call__(self, xy, texto_, lado=None, opcional=False, ligar=False, **kw):
+        """opcional: sem lugar livre, o rótulo não entra (nomes de cidade e cume), em vez de cobrir outro.
+        ligar: o opcional também pode se afastar, com linha de ligação, se perto do ponto não couber (cidades)."""
         import matplotlib.text as mtext
         kw.setdefault("bbox", dict(facecolor="white", alpha=0.75, edgecolor="none", pad=0.6))   # legível sobre a linha
         quadro = self.ax.get_window_extent(self.rend).padded(-2)
         filtro = lambda lst: [o for o in lst if lado is None or o[2] == lado or o[2] == "center"]
-        # opcional (cidade, cume): só perto do ponto, sem linha de ligação (uma linha longa parece rótulo de outro ponto)
+        # opcional sem ligar (cume): só perto do ponto, sem linha de ligação (parece rótulo de outro ponto)
         opcoes = [(o, 0) for o in filtro(self.POS)] + \
-                 ([] if opcional else [(o, n) for n, r in enumerate(self.ANEIS, 1) for o in filtro(self.anel(r))])
+                 ([] if opcional and not ligar else [(o, n) for n, r in enumerate(self.ANEIS, 1) for o in filtro(self.anel(r))])
         from matplotlib.path import Path as MPath
         px, py = self.ax.transData.transform(xy); k = self.ax.figure.dpi / 72
         melhor = None     # (custo, opção, ligada): o menos ruim dentro do quadro, se nenhum lugar estiver livre
@@ -521,18 +525,26 @@ class Rotulos:
                 continue
             sobra = self._sobra(bb, xy)
             linha_ = self._na_linha(bb)          # rótulo sobre a via ou a trilha: legível, mas esconde o traçado
-            sobra += self.P_LINHA * (max(0, linha_ - 8) if opcional else linha_)   # cidade e cume: só encostar
+            livre = sobra == 0 and (linha_ == 0 if ligada else linha_ <= 8)   # opcional perto do ponto: pode encostar na via
+            if opcional and not livre:
+                continue
+            if not opcional:
+                sobra += (self.P_LINHA_L if ligada else self.P_LINHA) * linha_
             if ligada:   # a linha até o ponto não pode cruzar marcador nem rótulo alheio
                 seg = MPath([(px, py), (px + dx * k, py + dy * k)])
-                sobra += sum(0.3 * bb.width * bb.height for o in self.ocup   # cruzar é ruim, cobrir texto é pior
-                             if getattr(o, "dono", None) != tuple(xy) and seg.intersects_bbox(o, filled=True))
+                cruza = sum(1 for o in self.ocup if getattr(o, "dono", None) != tuple(xy) and not getattr(o, "leve", False)
+                            and not o.contains(px, py)           # marcador em cima do próprio ponto: não há como evitar
+                            and seg.intersects_bbox(o, filled=True))
+                if opcional and cruza:
+                    continue
+                sobra += 0.3 * bb.width * bb.height * cruza      # cruzar é ruim, cobrir texto é pior
                 sobra += self.P_LIGA * self._cruza_linha((px, py), (px + dx * k, py + dy * k))
                 sobra += self.P_ANEL * anel_
             if sobra == 0:
                 melhor = (0, (dx, dy, ha, va), ligada); break
             if melhor is None or sobra < melhor[0]:
                 melhor = (sobra, (dx, dy, ha, va), ligada)
-        if melhor is None or (melhor[0] > 0 and opcional):
+        if melhor is None:
             return None
         (dx, dy, ha, va), ligada = melhor[1], melhor[2]
         if ligada:
@@ -716,7 +728,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     for c_, xy, _, _ in itens:
         ax._rotulos.ponto(pos[c_])
     for c in cidades:                            # o ponto da cidade pode ficar sob um marcador, nunca sob um rótulo
-        ax._rotulos.ponto((c["lon"], c["lat"]), r=3)
+        ax._rotulos.ponto((c["lon"], c["lat"]), r=3, leve=True)
     # Volta: só onde ela sai da estrada da ida (onde coincidem, uma linha só, para o roxo não parecer outra coisa)
     trechos_v, junto = trechos_proprios(t_vol, t_ida)
     if not t_vol:
@@ -761,8 +773,8 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     rotulo_dentro(ax, pos["saida"], "saída (região de origem)", lim, fontsize=8, weight="bold", color="green", zorder=6)
     # Cidades por último: só onde não cobrem o que importa (postos, hospitais, início e fim)
     for c in cidades:
-        rotulo_dentro(ax, (c["lon"], c["lat"]), c["nome"][:22], lim, lado="left", fontsize=7, color="#333333", zorder=6,
-                      opcional=True)
+        rotulo_dentro(ax, (c["lon"], c["lat"]), c["nome"][:22], lim, fontsize=7, color="#333333", zorder=6,
+                      opcional=True, ligar=True)
     # Escala e norte
     larg_km = (x1 - x0) * 111.32 / esc
     passo = next((v for v in (1, 2, 5, 10, 20, 50, 100) if v >= larg_km / 6), 100)

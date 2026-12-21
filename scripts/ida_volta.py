@@ -246,6 +246,8 @@ def main(d, work, entrada, casa_env, cnes=None):
         for t, lon, lat in feic:
             a = t.get("amenity")
             if t.get("place") in ("city", "town") and t.get("name"):
+                if re.match(r"Regi(ão|ón) ", t["name"]):   # divisão administrativa de uma cidade (ex. Niterói), não cidade
+                    continue
                 km, dd = ao_longo(lon, lat)
                 if dd <= 3:
                     cidades.append({"nome": t["name"], "lat": lat, "lon": lon, "km": round(km, 1), "cidade": t["place"] == "city"})
