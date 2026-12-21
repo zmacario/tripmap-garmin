@@ -429,10 +429,55 @@ class Rotulos:
                         "bottom" if s_ > 0.3 else "top" if s_ < -0.3 else "center"))
         return out
 
+    CEL = 3            # px: lado da célula da grade das linhas (estradas, trilha)
+    P_LINHA = 15       # custo por célula de linha sob o rótulo (uma via cruzando um rótulo curto: ~300)
+    P_LIGA = 60        # custo por célula de linha que a linha de ligação cruza
+    P_ANEL = 400       # custo por anel de afastamento: perto e encostando na via vence longe e livre só se cobrir pouco
+
     def __init__(self, ax):
         self.ax, self.ocup = ax, []
         ax.apply_aspect()
         self.rend = ax.figure.canvas.get_renderer()
+        w, h = ax.figure.canvas.get_width_height()
+        self.grade = np.zeros((h // self.CEL + 2, w // self.CEL + 2), dtype=bool)
+        self._soma = None
+
+    def linha(self, coords):
+        """Registra uma linha desenhada (lista de (lon, lat)) para os rótulos evitarem ficar sobre ela."""
+        if len(coords) < 2:
+            return
+        p = self.ax.transData.transform(np.asarray(coords, dtype=float))
+        seg = np.diff(p, axis=0)
+        n = np.maximum(1, (np.hypot(seg[:, 0], seg[:, 1]) / self.CEL).astype(int) + 1)
+        t = np.concatenate([np.arange(k) / k for k in n])
+        i = np.repeat(np.arange(len(seg)), n)
+        q = np.vstack([p[:-1][i] + seg[i] * t[:, None], p[-1:]]) / self.CEL
+        ok = (q[:, 0] >= 0) & (q[:, 1] >= 0) & (q[:, 0] < self.grade.shape[1]) & (q[:, 1] < self.grade.shape[0])
+        q = q[ok].astype(int)
+        self.grade[q[:, 1], q[:, 0]] = True
+        self._soma = None
+
+    def _na_linha(self, bb):
+        """Células de linha dentro do retângulo bb (px)."""
+        if self._soma is None:
+            self._soma = np.pad(self.grade.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        H, W = self.grade.shape
+        x0, x1 = (min(max(int(v / self.CEL), 0), W) for v in (bb.x0, bb.x1 + self.CEL))
+        y0, y1 = (min(max(int(v / self.CEL), 0), H) for v in (bb.y0, bb.y1 + self.CEL))
+        s = self._soma
+        return int(s[y1, x1] - s[y0, x1] - s[y1, x0] + s[y0, x0])
+
+    def _cruza_linha(self, a, b, pula=6):
+        """Células de linha que o segmento a-b (px) atravessa, sem contar os primeiros `pula` px junto ao ponto
+        (o ponto marcado costuma estar sobre a própria via)."""
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L <= pula:
+            return 0
+        t = np.arange(pula, L, self.CEL) / L
+        q = (np.asarray(a) + (np.asarray(b) - np.asarray(a)) * t[:, None]) / self.CEL
+        H, W = self.grade.shape
+        q = q[(q[:, 0] >= 0) & (q[:, 1] >= 0) & (q[:, 0] < W) & (q[:, 1] < H)].astype(int)
+        return int(self.grade[q[:, 1], q[:, 0]].sum())
 
     def ponto(self, xy, r=7):
         """Reserva a área de um marcador (raio r em pontos) para nenhum rótulo cobri-lo."""
@@ -461,12 +506,13 @@ class Rotulos:
         quadro = self.ax.get_window_extent(self.rend).padded(-2)
         filtro = lambda lst: [o for o in lst if lado is None or o[2] == lado or o[2] == "center"]
         # opcional (cidade, cume): só perto do ponto, sem linha de ligação (uma linha longa parece rótulo de outro ponto)
-        opcoes = [(o, False) for o in filtro(self.POS)] + \
-                 ([] if opcional else [(o, True) for r in self.ANEIS for o in filtro(self.anel(r))])
+        opcoes = [(o, 0) for o in filtro(self.POS)] + \
+                 ([] if opcional else [(o, n) for n, r in enumerate(self.ANEIS, 1) for o in filtro(self.anel(r))])
         from matplotlib.path import Path as MPath
         px, py = self.ax.transData.transform(xy); k = self.ax.figure.dpi / 72
-        melhor = None     # (sobra, opção, ligada): o menos ruim dentro do quadro, se nenhum lugar estiver livre
-        for (dx, dy, ha, va), ligada in opcoes:
+        melhor = None     # (custo, opção, ligada): o menos ruim dentro do quadro, se nenhum lugar estiver livre
+        for (dx, dy, ha, va), anel_ in opcoes:
+            ligada = anel_ > 0
             a = self.ax.annotate(texto_, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, **kw)
             a.update_positions(self.rend)          # só o texto, sem a linha de ligação
             bb = mtext.Text.get_window_extent(a, self.rend)
@@ -474,10 +520,14 @@ class Rotulos:
             if not (quadro.x0 <= bb.x0 and bb.x1 <= quadro.x1 and quadro.y0 <= bb.y0 and bb.y1 <= quadro.y1):
                 continue
             sobra = self._sobra(bb, xy)
+            linha_ = self._na_linha(bb)          # rótulo sobre a via ou a trilha: legível, mas esconde o traçado
+            sobra += self.P_LINHA * (max(0, linha_ - 8) if opcional else linha_)   # cidade e cume: só encostar
             if ligada:   # a linha até o ponto não pode cruzar marcador nem rótulo alheio
                 seg = MPath([(px, py), (px + dx * k, py + dy * k)])
                 sobra += sum(0.3 * bb.width * bb.height for o in self.ocup   # cruzar é ruim, cobrir texto é pior
                              if getattr(o, "dono", None) != tuple(xy) and seg.intersects_bbox(o, filled=True))
+                sobra += self.P_LIGA * self._cruza_linha((px, py), (px + dx * k, py + dy * k))
+                sobra += self.P_ANEL * anel_
             if sobra == 0:
                 melhor = (0, (dx, dy, ha, va), ligada); break
             if melhor is None or sobra < melhor[0]:
@@ -491,6 +541,44 @@ class Rotulos:
         a.update_positions(self.rend)
         self.ocup.append(mtext.Text.get_window_extent(a, self.rend).padded(2))
         return a
+
+
+def espalhar(ax, itens, folga=1.5):
+    """Marcadores que cairiam um sobre o outro (ex. dois hospitais vizinhos e a saída) são afastados só o
+    bastante para os dois aparecerem; o lugar real fica marcado por um pontinho com um fio até o marcador.
+    itens: lista de (chave, (lon, lat), raio_pt, móvel), por ordem de importância: o primeiro fica onde está.
+    Devolve {chave: (lon, lat) onde desenhar}. Itens fixos (móvel=False) nunca saem do lugar."""
+    k = ax.figure.dpi / 72
+    quadro = ax.get_window_extent()
+    px = {c: ax.transData.transform(xy) for c, xy, _, _ in itens}
+    postos, out = [], {}            # (x, y, r em px) já colocados
+    livre = lambda x, y, r: all(math.hypot(x - a, y - b) >= r + rb + folga * k for a, b, rb in postos)
+    for c, xy, r, movel in sorted(itens, key=lambda it: it[3]):        # fixos primeiro, depois na ordem dada
+        x, y = px[c]; r *= k
+        if not movel or livre(x, y, r):
+            postos.append((x, y, r)); out[c] = tuple(xy); continue
+        melhor = None
+        for passo in range(1, 7):                                       # anéis de meio diâmetro
+            d = passo * r
+            for g in range(0, 360, 20):
+                nx, ny = x + d * math.cos(math.radians(g)), y + d * math.sin(math.radians(g))
+                if quadro.x0 + r <= nx <= quadro.x1 - r and quadro.y0 + r <= ny <= quadro.y1 - r and livre(nx, ny, r):
+                    melhor = (nx, ny); break
+            if melhor:
+                break
+        if melhor is None:                                              # sem lugar: fica onde está
+            postos.append((x, y, r)); out[c] = tuple(xy); continue
+        postos.append((*melhor, r))
+        out[c] = tuple(ax.transData.inverted().transform(melhor))
+    return out
+
+
+def fio(ax, real, desenho, cor):
+    """Pontinho no lugar real e um fio até o marcador afastado por espalhar()."""
+    if tuple(real) == tuple(desenho):
+        return
+    ax.plot([real[0], desenho[0]], [real[1], desenho[1]], color=cor, linewidth=0.7, zorder=4.5)
+    ax.plot(*real, "o", color=cor, markersize=2.5, markeredgecolor="white", markeredgewidth=0.4, zorder=4.6)
 
 
 def legenda_livre(ax, coords, reservas=()):
@@ -583,11 +671,20 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect(esc, adjustable="box")
     ax.set_xticks([]); ax.set_yticks([])
     ax._rotulos = Rotulos(ax)                    # reserva os marcadores antes de pôr os rótulos
+    for linha_ in (t_ida, t_vol, trilha or []):
+        ax._rotulos.linha(linha_)
     dest = tuple(resumo["ref"])
-    for q in [t_ida[0], dest] + ([t_vol[-1]] if t_vol else []) + ([trilha[-1]] if trilha else []) \
-            + [(q["lon"], q["lat"]) for q in cidades + hosp] \
-            + [(d_[0]["lon"], d_[0]["lat"]) for d_ in destaques]:
-        ax._rotulos.ponto(q)
+    fim_t = tuple(trilha[-1]) if (t_vol and trilha) else None
+    # Marcadores vizinhos demais se afastam (por ordem de importância)
+    itens = [("dest", dest, 5, True)] + ([("fim", fim_t, 5, True)] if fim_t else []) \
+        + [("saida", tuple(t_ida[0]), 5, True)] \
+        + [(("d", n), (d_[0]["lon"], d_[0]["lat"]), 6, True) for n, d_ in enumerate(destaques)] \
+        + [(("h", n), (h["lon"], h["lat"]), 5, True) for n, h in enumerate(hosp)]
+    pos = espalhar(ax, itens)
+    for c_, xy, _, _ in itens:
+        ax._rotulos.ponto(pos[c_])
+    for c in cidades:                            # o ponto da cidade pode ficar sob um marcador, nunca sob um rótulo
+        ax._rotulos.ponto((c["lon"], c["lat"]), r=3)
     ax.plot([c[0] for c in t_ida], [c[1] for c in t_ida], color=VERMELHO, linewidth=2.2, zorder=3,
             label="ida de carro" if t_vol else "trajeto de carro")
     if t_vol:
@@ -595,25 +692,32 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
                 label="volta de carro")
     if trilha:
         ax.plot([c[0] for c in trilha], [c[1] for c in trilha], color="green", linewidth=2.6, zorder=4, label="trilha")
-    ax.plot(*t_ida[0], "o", color="green", markersize=9, markeredgecolor="white", zorder=5, label="saída")
+    fio(ax, t_ida[0], pos["saida"], "green")
+    ax.plot(*pos["saida"], "o", color="green", markersize=9, markeredgecolor="white", zorder=5, label="saída")
     # Rótulos por ordem de importância: início e fim da trilha, postos e terra, hospitais, saída e, por último, cidades
-    ax.plot(*dest, "s", color="black", markersize=9, zorder=5, label="início da trilha" if trilha else "destino")
-    rotulo_dentro(ax, dest, resumo["ini_nome" if trilha else "fim_nome"][:32], lim, fontsize=8.5, weight="bold", zorder=6)
-    if t_vol and trilha:
-        ax.plot(*trilha[-1], "s", color="#8e44ad", markersize=9, zorder=5, label="fim da trilha")
-        rotulo_dentro(ax, trilha[-1], resumo["fim_nome"][:32], lim, fontsize=8.5, weight="bold", color="#8e44ad", zorder=6)
+    fio(ax, dest, pos["dest"], "black")
+    ax.plot(*pos["dest"], "s", color="black", markersize=9, zorder=5, label="início da trilha" if trilha else "destino")
+    rotulo_dentro(ax, pos["dest"], resumo["ini_nome" if trilha else "fim_nome"][:32], lim, fontsize=8.5, weight="bold", zorder=6)
+    if fim_t:
+        fio(ax, fim_t, pos["fim"], "#8e44ad")
+        ax.plot(*pos["fim"], "s", color="#8e44ad", markersize=9, zorder=5, label="fim da trilha")
+        rotulo_dentro(ax, pos["fim"], resumo["fim_nome"][:32], lim, fontsize=8.5, weight="bold", color="#8e44ad", zorder=6)
     for c in cidades:
         ax.plot(c["lon"], c["lat"], "o", color="#555555", markersize=4 if not c["cidade"] else 6, zorder=4)
-    for q, rot, mk, cor, leg in destaques:
-        ax.plot(q["lon"], q["lat"], mk, color=cor, markersize=10, markeredgecolor="black" if mk == "D" else "white",
+    for n, (q, rot, mk, cor, leg) in enumerate(destaques):
+        xy = pos[("d", n)]
+        fio(ax, (q["lon"], q["lat"]), xy, cor)
+        ax.plot(*xy, mk, color=cor, markersize=10, markeredgecolor="black" if mk == "D" else "white",
                 zorder=5, label=leg)
-        rotulo_dentro(ax, (q["lon"], q["lat"]), rot.format(km=q["km"]), lim, fontsize=8, weight="bold", color=cor, zorder=6)
+        rotulo_dentro(ax, xy, rot.format(km=q["km"]), lim, fontsize=8, weight="bold", color=cor, zorder=6)
     for i, h in enumerate(hosp, 1):
         h["id"] = f"H{i}"
-        ax.plot(h["lon"], h["lat"], "P", color="#c0392b", markersize=10, markeredgecolor="white", zorder=5,
+        xy = pos[("h", i - 1)]
+        fio(ax, (h["lon"], h["lat"]), xy, "#c0392b")
+        ax.plot(*xy, "P", color="#c0392b", markersize=10, markeredgecolor="white", zorder=5,
                 label="hospital" if i == 1 else None)
-        rotulo_dentro(ax, (h["lon"], h["lat"]), h["id"], lim, fontsize=8, weight="bold", color="#c0392b", zorder=6)
-    rotulo_dentro(ax, t_ida[0], "saída (região de origem)", lim, fontsize=8, weight="bold", color="green", zorder=6)
+        rotulo_dentro(ax, xy, h["id"], lim, fontsize=8, weight="bold", color="#c0392b", zorder=6)
+    rotulo_dentro(ax, pos["saida"], "saída (região de origem)", lim, fontsize=8, weight="bold", color="green", zorder=6)
     # Cidades por último: só onde não cobrem o que importa (postos, hospitais, início e fim)
     for c in cidades:
         rotulo_dentro(ax, (c["lon"], c["lat"]), c["nome"][:22], lim, lado="left", fontsize=7, color="#333333", zorder=6,
@@ -758,28 +862,43 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         ax._rotulos.ocup.append(Bbox(ax.transAxes.transform([(0.50, 0.66), (1.0, 1.0)] if rosa_dir else [(0.0, 0.66), (0.5, 1.0)])))
     dentro_ = lambda p: x0 <= p["lon"] <= x1 and y0 <= p["lat"] <= y1
     cumes = [p for p in pts if p["pref"] == "CUME" and dentro_(p)]
+    ax._rotulos.linha(coords)                     # rótulos evitam ficar sobre a trilha (ou a estrada)
+    # Marcadores vizinhos demais se afastam: início, destino, postos da estrada e cumes ficam no lugar;
+    # água, abrigo, combustível e saídas se afastam um do outro (e de um cume embaixo) só o necessário
+    saidas = [(i, sa) for i, sa in enumerate(resumo.get("saidas") or [], 1) if dentro_(sa)]
+    grupos = ((agua, AZUL, "o", "água"), (abrigos, MARROM, "p", "abrigo"), (perto, LARANJA, "D", "combustível"))
+    itens = [("ref", tuple(ref), 5, False), ("ini", tuple(coords[0]), 5, False)] \
+        + ([] if carro else [("fim", tuple(coords[-1]), 5, False)]) \
+        + [(("a", n), xy, 6, False) for n, (xy, _, _) in enumerate(adiados)] \
+        + [(("g", g, n), (p["lon"], p["lat"]), 6, True) for g, (grupo, _, _, _) in enumerate(grupos)
+           for n, p in enumerate(grupo) if dentro_(p)] \
+        + [(("s", i), (sa["lon"], sa["lat"]), 5.5, True) for i, sa in saidas] \
+        + [(("c", n), (p["lon"], p["lat"]), 2.5, False) for n, p in enumerate(cumes)]
+    pos = espalhar(ax, itens)
     # Reserva todos os marcadores antes de qualquer rótulo, para nenhum texto cobrir um ponto
-    for q in [tuple(ref), tuple(coords[0])] + [(p["lon"], p["lat"]) for p in postos] + [xy for xy, _, _ in adiados] \
-            + [(p["lon"], p["lat"]) for p in agua + abrigos + cumes if dentro_(p)] \
-            + [(sa["lon"], sa["lat"]) for sa in resumo.get("saidas") or [] if dentro_(sa)]:
-        ax._rotulos.ponto(q)
+    for c_, _, _, _ in itens:
+        ax._rotulos.ponto(pos[c_])
     for xy, t_, kw in adiados:
         rotulo_dentro(ax, xy, t_, None, zorder=6, **kw)
     if cumes:
         ax.plot([p["lon"] for p in cumes], [p["lat"] for p in cumes], "^", color="#7a5230", markersize=4, zorder=2, label="cume")
-    for grupo, cor, mk, rot in ((agua, AZUL, "o", "água"), (abrigos, MARROM, "p", "abrigo"), (perto, LARANJA, "D", "combustível")):
-        vis = [p for p in grupo if dentro_(p)]
+    for g, (grupo, cor, mk, rot) in enumerate(grupos):
+        vis = [(n, p) for n, p in enumerate(grupo) if dentro_(p)]
         if vis:
-            ax.plot([p["lon"] for p in vis], [p["lat"] for p in vis], mk, color=cor, markersize=11, zorder=5,
+            xy = [pos[("g", g, n)] for n, _ in vis]
+            for (_, p), q in zip(vis, xy):
+                fio(ax, (p["lon"], p["lat"]), q, cor)
+            ax.plot([q[0] for q in xy], [q[1] for q in xy], mk, color=cor, markersize=11, zorder=5,
                     markeredgecolor="white", label=rot)
-            for p in vis:
-                rotulo_dentro(ax, (p["lon"], p["lat"]), p["id"], None, fontsize=8, weight="bold", color=cor, zorder=6,
+            for (_, p), q in zip(vis, xy):
+                rotulo_dentro(ax, q, p["id"], None, fontsize=8, weight="bold", color=cor, zorder=6,
                               bbox=dict(facecolor="white", alpha=0.6, edgecolor="none", pad=0.3))
-    for i, sa in enumerate(resumo.get("saidas") or [], 1):
-        if x0 <= sa["lon"] <= x1 and y0 <= sa["lat"] <= y1:
-            ax.plot(sa["lon"], sa["lat"], "X", color="#2e7d32", markersize=10, markeredgecolor="white", zorder=5,
-                    label="rota de fuga" if i == 1 else None)
-            rotulo_dentro(ax, (sa["lon"], sa["lat"]), f"S{i}", None, fontsize=8, weight="bold", color="#2e7d32", zorder=6)
+    for n, (i, sa) in enumerate(saidas):
+        q = pos[("s", i)]
+        fio(ax, (sa["lon"], sa["lat"]), q, "#2e7d32")
+        ax.plot(*q, "X", color="#2e7d32", markersize=10, markeredgecolor="white", zorder=5,
+                label="rota de fuga" if n == 0 else None)
+        rotulo_dentro(ax, q, f"S{i}", None, fontsize=8, weight="bold", color="#2e7d32", zorder=6)
     # Postos fora do mapa: seta na borda apontando para eles, com a distância até o início
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     setas = []   # postos na mesma direção dividem uma seta só, com um rótulo de várias linhas
