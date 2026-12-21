@@ -610,6 +610,37 @@ def rotulo_dentro(ax, xy, texto_, lim, **kw):
     return ax._rotulos(xy, texto_, **kw)
 
 
+def trechos_proprios(volta, ida, tol_km=0.3):
+    """Pedaços da volta que não andam sobre a ida (a mais de tol_km dela) e a fração da volta que coincide.
+    volta/ida: listas de (lon, lat)."""
+    if not volta or not ida:
+        return ([list(volta)] if len(volta) > 1 else []), 0.0
+    v, a = np.asarray(volta, dtype=float), np.asarray(ida, dtype=float)
+    kx = 111.32 * math.cos(math.radians(float(v[:, 1].mean())))
+    v_, a_ = v * [kx, 110.57], a * [kx, 110.57]
+    seg = np.diff(a_, axis=0)                      # a ida com um ponto a cada ~100 m (vértices podem estar longe)
+    n = np.maximum(1, (np.hypot(seg[:, 0], seg[:, 1]) / 0.1).astype(int) + 1)
+    k = np.repeat(np.arange(len(seg)), n)
+    t = np.concatenate([np.arange(m) / m for m in n])
+    a_ = np.vstack([a_[:-1][k] + seg[k] * t[:, None], a_[-1:]])
+    perto = np.zeros(len(v), dtype=bool)
+    for i in range(0, len(v), 500):                # em blocos, para não montar uma matriz grande demais
+        d2 = ((v_[i:i + 500, None, :] - a_[None, :, :]) ** 2).sum(-1).min(1)
+        perto[i:i + 500] = d2 <= tol_km ** 2
+    trechos, i = [], 0
+    while i < len(v):
+        if perto[i]:
+            i += 1; continue
+        j = i
+        while j < len(v) and not perto[j]:
+            j += 1
+        tr = [tuple(c) for c in v[max(i - 1, 0):min(j + 1, len(v))]]   # emenda na ida, sem buraco
+        if len(tr) > 1 and sum(dist_km(p, q) for p, q in zip(tr, tr[1:])) >= 1.0:   # trevo, retorno: ignora
+            trechos.append(tr)
+        i = j
+    return trechos, float(perto.mean())
+
+
 def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     """Mapa geral da viagem: trajeto de carro da ida (e da volta, numa travessia) e a trilha, sem nada a menos
     de SAIDA_OCULTA_KM da partida (a casa). ida/volta/trilha: listas de (lon, lat)."""
@@ -648,7 +679,8 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
                 if longe(q["lon"], q["lat"]) and all(dist_km((q["lon"], q["lat"]), (o["lon"], o["lat"])) > 0.3 for o in out):
                     out.append(q)
         return out
-    cidades = juntar(iv.get("cidades"), ivv.get("cidades"))
+    # No mapa: as maiores primeiro (rótulo garantido antes), depois todas as outras cidades percorridas
+    cidades = juntar(iv.get("cidades"), ivv.get("cidades"), iv.get("cidades_percorridas"), ivv.get("cidades_percorridas"))
     hosp = juntar([dict(h, perna="ida") for h in iv.get("hospitais", [])],
                   [dict(h, perna="volta") for h in ivv.get("hospitais", [])])
     destaques = [(iv.get("ultimo_posto"), "ÚLTIMO POSTO (ida, km {km:.0f})", "D", LARANJA, "último posto (ida)"),
@@ -685,11 +717,20 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
         ax._rotulos.ponto(pos[c_])
     for c in cidades:                            # o ponto da cidade pode ficar sob um marcador, nunca sob um rótulo
         ax._rotulos.ponto((c["lon"], c["lat"]), r=3)
-    ax.plot([c[0] for c in t_ida], [c[1] for c in t_ida], color=VERMELHO, linewidth=2.2, zorder=3,
-            label="ida de carro" if t_vol else "trajeto de carro")
-    if t_vol:
-        ax.plot([c[0] for c in t_vol], [c[1] for c in t_vol], color="#8e44ad", linewidth=2.2, linestyle="--", zorder=3,
-                label="volta de carro")
+    # Volta: só onde ela sai da estrada da ida (onde coincidem, uma linha só, para o roxo não parecer outra coisa)
+    trechos_v, junto = trechos_proprios(t_vol, t_ida)
+    if not t_vol:
+        rot_ida = "trajeto de carro"
+    elif not trechos_v:
+        rot_ida = "ida e volta de carro (mesma estrada)"
+    elif junto >= 0.2:
+        rot_ida = "ida de carro (e volta, onde não há roxo)"
+    else:
+        rot_ida = "ida de carro"
+    ax.plot([c[0] for c in t_ida], [c[1] for c in t_ida], color=VERMELHO, linewidth=2.2, zorder=3, label=rot_ida)
+    for n, tr in enumerate(trechos_v):
+        ax.plot([c[0] for c in tr], [c[1] for c in tr], color="#8e44ad", linewidth=2.2, linestyle="--", zorder=3,
+                label=None if n else ("volta de carro (outro caminho)" if junto >= 0.2 else "volta de carro"))
     if trilha:
         ax.plot([c[0] for c in trilha], [c[1] for c in trilha], color="green", linewidth=2.6, zorder=4, label="trilha")
     fio(ax, t_ida[0], pos["saida"], "green")
@@ -734,14 +775,37 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     ax.annotate("N", xy=(0.04, 0.97), xytext=(0.04, 0.88), xycoords="axes fraction", ha="center", va="top",
                 fontsize=11, weight="bold", arrowprops=dict(arrowstyle="-|>", color="black", lw=2))
     legenda_livre(ax, t_ida + t_vol + (trilha or []), reservas=[(0.0, 0.0, 0.25, 0.1), (0.0, 0.84, 0.09, 1.0)])
+    # Cidades percorridas, em ordem de passagem (sem as perto da casa)
+    y = 0.338
+    nomes = lambda lst: [c["nome"] for c in sorted(lst or [], key=lambda c: c["km"]) if longe(c["lon"], c["lat"])]
+    c_ida = nomes(iv.get("cidades_percorridas") or iv.get("cidades"))
+    c_vol = nomes(ivv.get("cidades_percorridas") or ivv.get("cidades")) if ivv else []
+    linhas_c = []
+    if c_ida or c_vol:
+        if not ivv:
+            linhas_c.append(("Cidades pelo caminho: ", c_ida))
+        else:
+            linhas_c.append(("Cidades pelo caminho, ida: ", c_ida))
+            linhas_c.append(("volta: ", ["as mesmas, na ordem inversa"] if c_vol == c_ida[::-1] else c_vol))
+    for cab, lst in linhas_c:
+        txt = cab + (" · ".join(lst) if lst else "nenhuma cidade no caminho")
+        palavras, atual = txt.split(" "), ""
+        for w_ in palavras:            # quebra em linhas que caibam na página
+            if atual and largura_texto(fig, atual + " " + w_, 7.5) > 0.86:
+                texto(fig, 0.06, y, atual, fontsize=7.5); y -= 0.014; atual = w_
+            else:
+                atual = (atual + " " + w_).strip()
+        texto(fig, 0.06, y, atual, fontsize=7.5); y -= 0.014
+    if linhas_c:
+        y -= 0.006
     # Lista de hospitais
-    y = 0.335
     texto(fig, 0.06, y, "Hospitais e pronto-socorros pelo caminho (o mais perto da via em cada trecho de 30 km)",
           fontsize=10, weight="bold", color="#c0392b"); y -= 0.022
     for x, cab in ((0.07, "nº"), (0.12, "nome"), (0.50, "km / da via"), (0.65, "telefone"), (0.82, "coordenadas")):
         texto(fig, x, y, cab, fontsize=7.5, color=CINZA)
     y -= 0.017
-    for h in hosp[:14]:
+    cabem = max(1, int((y - 0.045) / 0.017) + 1)
+    for h in hosp[:min(14, cabem)]:
         texto(fig, 0.07, y, h["id"], fontsize=9, weight="bold", color="#c0392b")
         texto(fig, 0.12, y, h["nome"][:42], fontsize=8.5)
         texto(fig, 0.50, y, f"{h['perna']} {h['km']:.0f} · {h['dist_m'] / 1000:.1f}", fontsize=8.5)

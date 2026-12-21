@@ -277,6 +277,11 @@ def main(d, work, entrada, casa_env, cnes=None):
             if all(abs(c["km"] - o["km"]) >= 25 for o in vias_cid):
                 vias_cid.append(c)
         vias_cid.sort(key=lambda c: c["km"])
+        # Todas as cidades percorridas (lista em ordem de passagem na ficha), sem repetir o nome
+        percorridas = []
+        for c in sorted(cidades, key=lambda c: c["km"]):
+            if all(o["nome"] != c["nome"] for o in percorridas):
+                percorridas.append(c)
         terra = None
         km_terra = ult_unp if volta else prim_unp
         if km_terra is not None:
@@ -290,7 +295,7 @@ def main(d, work, entrada, casa_env, cnes=None):
             antes = [p for p in postos if p["km"] <= limite]
             destaque = antes[-1] if antes else None
         return {"km": total_km, "min": total_min, "simp": simp, "postos": postos, "hosp": hosp_sel, "pol": pol,
-                "cidades": vias_cid, "terra": terra, "destaque": destaque, "prim_unp": prim_unp, "ult_unp": ult_unp}
+                "cidades": vias_cid, "percorridas": percorridas, "terra": terra, "destaque": destaque, "prim_unp": prim_unp, "ult_unp": ult_unp}
 
     ida = percorrer(i_ori, i_dst)
     if ida is None:
@@ -375,6 +380,7 @@ def main(d, work, entrada, casa_env, cnes=None):
                 "ultimo_sem_asfalto_km": None if t["ult_unp"] is None else round(t["ult_unp"], 1),
                 ("primeiro_posto" if volta else "ultimo_posto"): u and {k: u[k] for k in ("nome", "km", "tel", "lat", "lon")},
                 "inicio_terra" if not volta else "fim_terra": t["terra"], "cidades": t["cidades"],
+                "cidades_percorridas": t["percorridas"],
                 "postos": [{k: p[k] for k in ("nome", "km", "dist_m", "tel", "lat", "lon")} for p in t["postos"]],
                 "hospitais": [{k: h[k] for k in ("nome", "km", "dist_m", "tel", "lat", "lon")} for h in t["hosp"]],
                 "n_hospitais": len(t["hosp"]), "n_policia": len(t["pol"]),
