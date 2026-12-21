@@ -154,7 +154,10 @@ def relatorio(arq):
         print(f"    erro: {r.get('erro') or '?'}")
         print(f"    no lugar entrou: {r.get('reserva') or '?'}")
         if script:
-            print(f"    onde corrigir: scripts/fontes.py (endereço) e {script}")
+            if "rasterio" in (r.get("erro") or ""):
+                print("    onde corrigir: neste computador, rode scripts/setup.sh (instala o rasterio)")
+            else:
+                print(f"    onde corrigir: scripts/fontes.py (endereço) e {script}")
         print(f"    avisar: {link_issue(r)}")
     print("Se a falha se repetir, confira com: scripts/validar_pacote.py --rede "
           + " ".join(sorted({r.get('pacote') for r in falhas if r.get('pacote')})))

@@ -145,11 +145,14 @@ def preparar(poly, hgt_dir, fontes_lista, saida):
         Path(saida).write_text("", encoding="utf-8")
         print("relevo: nenhuma fonte remota na lista; fica com o pyhgtmap")
         return 3
-    if not tem_rasterio():
-        print("relevo: rasterio não instalado (rode scripts/setup.sh); fica com o pyhgtmap")
-        return 3
     cache = Path(hgt_dir) / ("RELEVO_" + "+".join(remotas))
     cache.mkdir(parents=True, exist_ok=True)
+    # sem rasterio, só os blocos já prontos no cache servem (não dá para ler as fontes remotas)
+    if not tem_rasterio() and not all((cache / f"{nome_bloco(la, lo)}.hgt").exists()
+                                      and (cache / f"{nome_bloco(la, lo)}.fontes").exists()
+                                      for la, lo in blocos(ler_poly(poly))):
+        print("relevo: rasterio não instalado (rode scripts/setup.sh) e faltam blocos no cache; fica com o pyhgtmap")
+        return 3
     usar_view = any(f.startswith("view") for f in fontes_)
     linhas, usadas, falhou = [], [], False
     for la, lo in blocos(ler_poly(poly)):

@@ -201,7 +201,7 @@ def main(args):
         return 1
     if rede:
         print("testando as fontes na rede:")
-        if testar_rede(usadas | {"osm"}):
+        if testar_rede(usadas | {"osm", "natural_earth"}):   # as duas entram em toda geração
             print("alguma fonte não respondeu: tente de novo mais tarde; se persistir, veja CONTRIBUTING.md")
             return 2
     return 0

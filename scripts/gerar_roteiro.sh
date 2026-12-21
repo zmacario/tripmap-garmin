@@ -176,7 +176,11 @@ if [ "$SEM_CURVAS" = 0 ]; then
         -o "$W/curvas/c" "${HGTS[@]}" ) \
         > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap falhou"; }
   else
-    case ",$FONTES_DEM," in *,anadem,*|*,copernicus,*) log "AVISO: relevo de 30 m indisponível; usando $FONTES_PYHGTMAP";; esac
+    case ",$FONTES_DEM," in *,anadem,*|*,copernicus,*)
+      log "AVISO: relevo de 30 m indisponível; usando $FONTES_PYHGTMAP"
+      R30=$(printf '%s' "$FONTES_DEM" | tr ',' '\n' | grep -Em1 '^(anadem|copernicus)$')
+      falha_fonte "$R30" "curvas do $FONTES_PYHGTMAP (90 m)" "$(grep -m1 -E 'rasterio|indisponível|respondeu' "$W/curvas/relevo.log" || echo 'relevo de 30 m indisponível')";;
+    esac
     printf 'fontes: %s\ncredito: %s\n' "$FONTES_PYHGTMAP" "$COPYRIGHT_RELEVO" > "$W/relevo.txt"
     ( cd "$W/curvas" && "$PYHGTMAP" --polygon="$W/poligono.poly" --step="$PASSO" --line-cat="$CURVAS_CATEGORIAS" \
         --sources="$FONTES_PYHGTMAP" --hgtdir="$HGT_DIR" --pbf --max-nodes-per-tile=0 \
