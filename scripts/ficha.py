@@ -6,7 +6,7 @@ Lê roteiro.yaml, saida/<nome>_rota.gpx, WORK/tracado.geojson, o relevo .hgt e o
 (contatos.local.env por padrão). Grava saida/<nome>_ficha.pdf.
 Os dados pessoais do arquivo de contatos só vão para o PDF: nunca são impressos no console.
 """
-import json, math, os, re, sys
+import json, math, os, random, re, sys
 import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
@@ -580,30 +580,52 @@ class Rotulos:
     def juntar(self):
         self.fila = []
 
-    def resolver(self, voltas=8):
+    def resolver(self, voltas=8, partidas=12):
         """Escolhe os lugares dos rótulos guardados: cada um, na sua vez, vai para o mais barato dados os outros,
-        até ninguém mudar. Um rótulo opcional pode ficar de fora, se todo lugar custar mais que P_FORA."""
+        até ninguém mudar. Repete em várias ordens (sempre as mesmas, para a ficha sair igual) e fica com o menor
+        custo total. Um rótulo opcional pode ficar de fora, se todo lugar custar mais que P_FORA."""
         fila, self.fila = self.fila, None
         lugs = [self._lugares(*f) for f in fila]
-        atual = [None] * len(fila)
-        for _ in range(voltas):
-            mudou = False
-            for i, f in enumerate(fila):
-                outros = [(o[1].padded(2), o[2]) for j, o in enumerate(atual) if o and j != i]
-                melhor, custo = None, self.P_FORA if f[3] else math.inf
-                for l in lugs[i]:
-                    if l[0] >= custo:              # em ordem de custo fixo: daqui em diante só piora
-                        break
-                    c = l[0] + sum(self._par(l[1], l[2], *o) for o in outros)
-                    if c < custo:
-                        melhor, custo = l, c
-                mudou |= melhor is not atual[i]
-                atual[i] = melhor
-            if not mudou:
-                break
-        for f, l in zip(fila, atual):
-            if l:
-                self._desenhar(f[0], f[1], l, f[5])
+        pares = {}
+        def par(i, a, j, b):                       # custo entre o lugar a do rótulo i e o lugar b do rótulo j
+            if i > j:
+                i, a, j, b = j, b, i, a
+            c = pares.get((i, a, j, b))
+            if c is None:
+                la, lb = lugs[i][a], lugs[j][b]
+                c = pares[(i, a, j, b)] = self._par(la[1].padded(2), la[2], lb[1], lb[2])
+            return c
+        sorte, ordem, melhor = random.Random(0), list(range(len(fila))), None
+        for _ in range(partidas):
+            atual = [None] * len(fila)             # índice do lugar de cada rótulo, ou None (fora)
+            for _ in range(voltas):
+                mudou = False
+                for i in ordem:
+                    outros = [(j, o) for j, o in enumerate(atual) if o is not None and j != i]
+                    esc, custo = None, self.P_FORA if fila[i][3] else math.inf
+                    for n, l in enumerate(lugs[i]):
+                        c = l[0]
+                        if c >= custo:             # em ordem de custo fixo: daqui em diante só piora
+                            break
+                        for j, o in outros:
+                            c += par(i, n, j, o)
+                            if c >= custo:
+                                break
+                        else:
+                            esc, custo = n, c
+                    mudou |= esc != atual[i]
+                    atual[i] = esc
+                if not mudou:
+                    break
+            total = sum(lugs[i][o][0] if o is not None else self.P_FORA for i, o in enumerate(atual)) \
+                + sum(par(i, atual[i], j, atual[j]) for i in ordem for j in ordem
+                      if i < j and atual[i] is not None and atual[j] is not None)
+            if melhor is None or total < melhor[0]:
+                melhor = (total, atual)
+            sorte.shuffle(ordem)
+        for f, l, o in zip(fila, lugs, melhor[1]):
+            if o is not None:
+                self._desenhar(f[0], f[1], l[o], f[5])
 
 
 def area_comum(a, b):
@@ -806,7 +828,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     for c_, xy, _, _ in itens:
         ax._rotulos.ponto(pos[c_])
     for c in cidades:                            # o ponto da cidade pode ficar sob um marcador, nunca sob um rótulo
-        ax._rotulos.ponto((c["lon"], c["lat"]), r=3, leve=True)
+        ax._rotulos.ponto((c["lon"], c["lat"]), r=6, leve=True)   # folga: nome colado em outra cidade engana
     # Volta: só onde ela sai da estrada da ida (onde coincidem, uma linha só, para o roxo não parecer outra coisa)
     trechos_v, junto = trechos_proprios(t_vol, t_ida)
     if not t_vol:
