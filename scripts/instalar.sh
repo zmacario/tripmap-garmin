@@ -13,31 +13,31 @@ case "$tipo" in
         arqs=("$(base_mais_recente "$PAIS_B")")
         # cada país tem a sua base no aparelho: a do Peru não tira a do Brasil (o manifesto separa por tipo)
         [ "$PAIS_B" = br ] || tipo="base-$PAIS_B" ;;
-  roteiro) dir="${1:-}"; shift || true; [ -d "$dir/saida" ] || falha "roteiro sem saida/: $dir"
+  roteiro) dir="${1:-}"; shift || true; [ -d "$dir/saida" ] || falha "$(msg sh.no_output dir="$dir")"
            arqs=(); for f in "$dir"/saida/*.img "$dir"/saida/*.gpx; do [ -e "$f" ] && arqs+=("$f"); done ;;
-  *) falha "uso: instalar.sh base|roteiro|tsbrasil [DIR_ROTEIRO] [VOLUME]";;
+  *) falha "$(msg sh.usage_install)";;
 esac
-[ -n "${arqs[0]:-}" ] && [ -e "${arqs[0]}" ] || falha "nada para instalar ($tipo)"
+[ -n "${arqs[0]:-}" ] && [ -e "${arqs[0]}" ] || falha "$(msg sh.nothing_to_install kind="$tipo")"
 
 dest="${1:-}"
 if [ -z "$dest" ]; then
   achados=(); for v in /Volumes/*; do [ -d "$v/Garmin" ] && achados+=("$v"); done
-  [ ${#achados[@]} -eq 0 ] && falha "aparelho não encontrado: conecte o 64s por USB (armazenamento em massa)"
-  [ ${#achados[@]} -gt 1 ] && falha "vários volumes com Garmin/ (${achados[*]}); passe um como último argumento"
+  [ ${#achados[@]} -eq 0 ] && falha "$(msg sh.no_device)"
+  [ ${#achados[@]} -gt 1 ] && falha "$(msg sh.many_devices vols="${achados[*]}")"
   dest="${achados[0]}"
 fi
-G="$dest/Garmin"; [ -d "$G" ] || falha "$G não existe"
+G="$dest/Garmin"; [ -d "$G" ] || falha "$(msg sh.missing path="$G")"
 M="$G/roteiro-garmin.manifest"; touch "$M"
 
 precisa=$(du -ck "${arqs[@]}" | tail -1 | cut -f1); livre=$(df -k "$dest" | tail -1 | awk '{print $4}')
-[ "$livre" -gt "$precisa" ] || falha "espaço insuficiente em $dest (precisa ${precisa} KB, livre ${livre} KB)"
+[ "$livre" -gt "$precisa" ] || falha "$(msg sh.no_space dest="$dest" need="$precisa" free="$livre")"
 
 novos=()
 for f in "${arqs[@]}"; do
   b=$(basename "$f")
   case "$b" in *.gpx) mkdir -p "$G/GPX"; alvo="$G/GPX/$b"; rel="GPX/$b";; *) alvo="$G/$b"; rel="$b";; esac
   cp -X "$f" "$alvo.tmp" 2>/dev/null || cp "$f" "$alvo.tmp"
-  [ "$(sha_de "$f")" = "$(sha_de "$alvo.tmp")" ] || { rm -f "$alvo.tmp"; falha "cópia de $b não confere (SHA-256); nada foi trocado"; }
+  [ "$(sha_de "$f")" = "$(sha_de "$alvo.tmp")" ] || { rm -f "$alvo.tmp"; falha "$(msg sh.copy_mismatch file="$b")"; }
   mv "$alvo.tmp" "$alvo"; novos+=("$tipo $rel"); log "OK $rel"
 done
 
@@ -47,7 +47,7 @@ printf '%s\n' "${novos[@]}" > "$M.novos"
 while read -r t rel; do
   [ -n "$rel" ] || continue
   grep -qx "$t $rel" "$M.novos" && continue
-  [ -f "$G/$rel" ] && { rm -f "$G/$rel"; log "removido do aparelho (versão anterior): $rel"; }
+  [ -f "$G/$rel" ] && { rm -f "$G/$rel"; log "$(msg sh.removed file="$rel")"; }
 done <<< "$antigos"
 { grep -v "^$tipo " "$M" || true; cat "$M.novos"; } > "$M.tmp" && mv "$M.tmp" "$M"; rm -f "$M.novos"
 
@@ -62,5 +62,5 @@ fi
 if [ "$tipo" = roteiro ] && [ -f "$dir/saida/relatorio.txt" ]; then
   nomes=$(sed -n "s/^nome_no_aparelho: *//p" "$dir/saida/relatorio.txt" | sed "s/.*/'&'/" | paste -sd, - | sed 's/,/ e /g')
 fi
-log "Instalado em $dest. No aparelho: Configurar > Mapa > Informações do mapa > ative ${nomes:-os mapas do roteiro}."
-log "Ejete o volume no Finder antes de desconectar o cabo. Depois reinicie o aparelho (desligar e ligar) e confira Configurar > Mapa > Informações do mapa."
+log "$(msg sh.installed dest="$dest" maps="${nomes:-$(msg sh.the_trip_maps)}")"
+log "$(msg sh.eject)"

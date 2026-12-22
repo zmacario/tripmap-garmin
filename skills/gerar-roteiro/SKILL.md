@@ -1,77 +1,96 @@
 ---
 name: gerar-roteiro
-description: Gera os mapas Garmin (GPSMAP 64s) de um roteiro novo a partir da descrição do usuário — trilha/trekking ou viagem de carro — com curvas de nível, pontos de suporte à vida, ficha PDF e GPX, e prepara a prévia no BaseCamp. Use quando o usuário descrever um passeio, trilha, travessia ou viagem e quiser mapas para o Garmin. Não instala no aparelho (para isso, instalar-roteiro).
+description: Generates the Garmin maps (GPSMAP 64s) for a new trip from the user's description, a hike/trek/traverse or a road trip, with contour lines, life-support points, an emergency sheet (PDF) and GPX, and prepares the BaseCamp preview. Use it when the user describes an outing, trail, traverse or trip and wants maps for the Garmin, in any language (e.g. "Serra Fina traverse", "travessia da Serra Fina", "trekking a la Laguna 69", "road trip to Pedra Dourada"). It does not install on the device (for that, instalar-roteiro).
 license: MIT
 ---
 
-# Gerar um roteiro
+# Generate a trip
 
-Repositório: o clone local de github.com/zmacario/tripmap-garmin (neste Mac, `~/Projects/garmin-mapas`); rode tudo a partir dele (scripts em `scripts/`, roteiros em `roteiros/`). Python sempre como
-`tools/venv/bin/python3 -I`. mkgmap/Java, `open` e o acesso a `/Volumes` precisam rodar fora do sandbox.
+**Language:** always answer the user in the language they write in. The scripts choose their own language
+(messages, emergency sheet, names in the GPX) from `TRIPMAP_LANG` (in `config.env` or `casa.local.env`: `pt-BR`,
+`es` or `en`) or, if empty, from the system language (on macOS, System Settings > General > Language & Region);
+anything else falls back to English. If the user wants the sheet in another language just this once, run with
+`TRIPMAP_LANG=xx`. The language follows the user, not the country of the trip; the emergency block of the sheet is
+repeated automatically in the language of the country (the `idioma` of `regions/<country>/region.yaml`) for
+whoever comes to help.
 
-## Regras que valem em todos os passos
-- **Dados pessoais:** nunca leia, imprima nem cite `casa.local.env` (CASA_LAT/CASA_LON) nem
-  `contatos.local.env` (contatos e dados médicos). Os scripts leem esses arquivos sozinhos. Para conferir layout,
-  use contatos e casa fictícios (arquivos fora do repositório) ou as saídas de `tests/`; nunca abra as páginas 1–2
-  de uma ficha real. Para saber se uma coordenada da casa vazou, só conte ocorrências (`grep -cF`), sem mostrar.
-- **Nunca publicar** `*.gpx`, `*_ficha.pdf`, `*.local.env`, `roteiros/*/saida/`, `work/`, `backup/` (já estão no
-  `.gitignore`). A ficha e o GPX de ida e volta saem com `chmod 600`; não mude isso.
-- **Abrigos** entram só no GPX e na ficha (curados em `regions/br/dados/parques.yaml`, os do OSM marcados "não verificado");
-  nunca nos `.img`.
-- **Fontes:** só OpenStreetMap, CNES/DATASUS, SRTM e dados curados no repositório. Nada de Google, nada de imagens
-  BirdsEye. Download novo ou aceite de licença de site: pergunte antes.
-- **Git:** autor e committer `zmacario <35939119+zmacario@users.noreply.github.com>`; sem Co-Authored-By, sem
-  "Generated with", sem citar assistente nas mensagens. Confira com `git log -1 --format='%an <%ae>%n%B'`.
-  Push só com ordem do usuário.
+Repository: the local clone of github.com/zmacario/tripmap-garmin (`TRIPMAP_HOME` if set; otherwise ask the user
+where the clone is). Run everything from it (scripts in `scripts/`, trips in `roteiros/`). Python always as
+`tools/venv/bin/python3 -I`. mkgmap/Java, `open` and access to `/Volumes` must run outside the sandbox.
+Field names in `roteiro.yaml`, folder names and script names are still in Portuguese (`roteiros/`, `saida/`,
+`nome`, `pontos`, `trilha`...): use them as written here.
 
-## 1. Da descrição ao roteiro.yaml
-1. Entenda o roteiro: lugar, ponto de partida da trilha, destino/cume, ida e volta ou travessia, dias.
-2. Ache as coordenadas no OSM local, sem internet:
-   `scripts/procurar.sh "texto (regex, sem acento)" LAT LON [RAIO_KM]`.
-3. Escreva `roteiros/AAAA-MM-DD_nome-curto/roteiro.yaml` (modelo: os roteiros existentes). Campos:
-   - `nome`, `nome_curto` (vira nome dos arquivos), opcional `nome_mapa` (≤ 20 caracteres ASCII; padrão: nome
-     legível do `nome_curto`), `tipo: trekking` ou `tipo: carro`, `ufs: [RJ, ...]` (para o CNES),
-     `margem_km` (faixa de detalhe em volta do traçado), `busca_km` (raio de hospitais, polícia, postos).
-   - `pontos:` lista `{nome, lat, lon}` na ordem do percurso; comente a fonte (nó/way do OSM).
-   - `trilha:` uma das formas:
-     - `nomes: [regex, ...]` de trilhas/relações de rota do OSM perto dos pontos, com `trecho: [i, j]` para usar só
-       a parte entre os pontos i e j;
-     - `rede: true` + `trecho: [i, j]` quando as trilhas não têm nome: o traçado sai da rede de trilhas do OSM
-       passando pelos pontos na ordem;
-     - GPX de origem (ex.: Wikiloc baixado pelo usuário) em `roteiros/DIR/gpx-origem/*.gpx`: vira o traçado
-       principal.
-   - opcional `curvas: {passo: 10}`, `partida:` (senão a ida e volta parte da casa).
-4. **Mostre a proposta ao usuário e espere a confirmação** antes de gerar (pontos, trecho, tipo, raios).
+## Rules for every step
+- **Personal data:** never read, print or quote `casa.local.env` (CASA_LAT/CASA_LON) or `contatos.local.env`
+  (contacts and medical data). The scripts read these files on their own. To check a layout, use fictitious
+  contacts and home (files outside the repository) or the outputs of `tests/`; never open pages 1–2 of a real
+  sheet. To find out whether a home coordinate leaked, only count occurrences (`grep -cF`), without showing them.
+- **Never publish** `*.gpx`, `*_ficha.pdf`, `*.local.env`, `roteiros/*/saida/`, `work/`, `backup/` (already in
+  `.gitignore`). The sheet and the there-and-back GPX are written with `chmod 600`; do not change that.
+- **Shelters** go only into the GPX and the sheet (curated in `regions/<country>/dados/parques.yaml`; OSM ones are
+  marked "not verified"); never into the `.img` maps.
+- **Sources:** only OpenStreetMap, the official sources of the country package (`regions/<country>/region.yaml`,
+  addresses in `scripts/fontes.py`), the elevation sources and data curated in the repository. No Google, no
+  BirdsEye imagery. A new download or accepting a website's licence: ask first.
+- **Git:** never mention the assistant in commits (no Co-Authored-By, no "Generated with"); author and committer
+  as the user configured (the maintainer uses `zmacario <35939119+zmacario@users.noreply.github.com>`). Check
+  with `git log -1 --format='%an <%ae>%n%B'`. Push only when the user asks.
 
-## 2. Mapa base
-`gerar_roteiro.sh` avisa se o base do país do roteiro não existe ou tem mais de `BASE_MAX_DIAS` (90) dias. Se
-avisar, conte ao usuário e pergunte se quer gerar (`scripts/gerar_base.sh`, Brasil, ~40 min; outro país:
-`scripts/gerar_base.sh --pais pe`) — não gere sozinho. Sem a base, o aparelho fica sem ruas no caminho até a área.
-O base é transparente (prioridade 26) para não esconder o TS-Brasil (opaco, 25); `tests/teste_rapido.sh` exige isso.
+## 1. From the description to roteiro.yaml
+1. Understand the trip: place, trailhead, destination/summit, out-and-back or traverse, days.
+2. Find the coordinates in the local OSM, without internet:
+   `scripts/procurar.sh "text (regex, no accents)" LAT LON [RADIUS_KM]`.
+3. Write `roteiros/YYYY-MM-DD_short-name/roteiro.yaml` (template: the existing trips). Fields:
+   - `nome` (name), `nome_curto` (short name, used for the file names), optional `nome_mapa` (≤ 20 ASCII
+     characters; default: readable form of `nome_curto`), `tipo: trekking` or `tipo: carro` (road trip),
+     `ufs: [RJ, ...]` (Brazilian states, for CNES), `margem_km` (detail band around the track), `busca_km`
+     (radius for hospitals, police, fuel).
+   - `pontos:` list of `{nome, lat, lon}` in route order; comment the source (OSM node/way).
+   - `trilha:` one of:
+     - `nomes: [regex, ...]` of OSM trails/route relations near the points, with `trecho: [i, j]` to use only the
+       part between points i and j;
+     - `rede: true` + `trecho: [i, j]` when the trails have no name: the track follows the OSM trail network
+       through the points in order;
+     - a source GPX (e.g. downloaded by the user from Wikiloc) in `roteiros/DIR/gpx-origem/*.gpx`: it becomes the
+       main track.
+   - optional `curvas: {passo: 10}` (contour step), `partida:` (start; otherwise the drive starts from home).
+4. **Show the proposal to the user and wait for confirmation** before generating (points, segment, type, radii).
 
-## 3. Gerar
+## 2. Base map
+`gerar_roteiro.sh` warns if the base map of the trip's country does not exist or is older than `BASE_MAX_DIAS`
+(90) days. If it warns, tell the user and ask whether to generate it (`scripts/gerar_base.sh`, Brazil, ~40 min;
+another country: `scripts/gerar_base.sh --pais pe`). Do not generate it on your own. Without the base map, the
+device has no streets on the way to the area. The base map is transparent (draw priority 26) so it does not hide
+TS-Brasil (opaque, 25); `tests/teste_rapido.sh` requires this.
+
+## 3. Generate
 ```
-tests/teste_rapido.sh                    # antes, se mexeu em scripts
-scripts/gerar_roteiro.sh roteiros/AAAA-MM-DD_nome-curto
+tests/teste_rapido.sh                    # first, if you changed scripts
+scripts/gerar_roteiro.sh roteiros/YYYY-MM-DD_short-name
 ```
-Rode em segundo plano (pode levar de 2 a 30 min). Opções: `--sem-cnes`, `--sem-curvas`, `--sem-ida-volta`,
-`--entrada ARQ.osm.pbf`. Saída em `roteiros/DIR/saida/`: `<nome>_mapa.img`, `<nome>_curvas.img`, `<nome>_rota.gpx`,
-`<nome>_ida_volta.gpx`, `<nome>_ficha.pdf`, `relatorio.txt`. Leia o `relatorio.txt` (contagens, avisos, nomes no
-aparelho e famílias) e relate só números e avisos — nunca coordenadas da partida.
+Run it in the background (it can take 2 to 30 min). Options: `--sem-cnes`, `--sem-curvas`, `--sem-ida-volta`,
+`--entrada FILE.osm.pbf`. Output in `roteiros/DIR/saida/`: `<name>_mapa.img`, `<name>_curvas.img`,
+`<name>_rota.gpx`, `<name>_ida_volta.gpx`, `<name>_ficha.pdf` (emergency sheet), `relatorio.txt` (report). Read
+`relatorio.txt` (counts, warnings, names on the device and families) and report only numbers and warnings,
+never coordinates of the start.
 
-**Fontes com falha:** se o relatório terminar com `fontes_com_falha:` maior que 0, diga ao usuário, em destaque,
-qual fonte falhou (nome, pacote, endereço, erro) e o que entrou no lugar (cache, fonte seguinte, OSM): o mapa
-saiu, mas aquela parte pode estar desatualizada ou incompleta. Ofereça: (1) testar de novo com
-`scripts/validar_pacote.py --rede <pacote>`; (2) abrir a issue pelo link `avisar:` do relatório (já preenchida, só
-com dados da fonte); (3) se achar o endereço novo numa página oficial, preparar a correção em `scripts/fontes.py`
-seguindo o `CONTRIBUTING.md`. Não troque de fonte nem aceite termos de um site novo sem perguntar.
+To regenerate only the sheet (e.g. in another language), on a trip already generated:
+`TRIPMAP_LANG=en tools/venv/bin/python3 -I scripts/ficha.py roteiros/DIR work/roteiros/DIR data/hgt contatos.local.env`.
 
-## 4. Prévia
-- BaseCamp: `scripts/previa_basecamp.sh roteiros/DIR` (instala "<Nome> - Roteiro/Curvas/Estrada" em
-  `~/Library/Application Support/Garmin/Maps/`). Se o BaseCamp estiver aberto, peça ao usuário para fechar com
-  Cmd+Q (não feche por script) e reabrir; os mapas aparecem no seletor de mapas, e o GPX se importa em
+**Failed sources:** if the report ends with `fontes_com_falha:` greater than 0, tell the user, prominently,
+which source failed (name, package, address, error) and what was used instead (cache, next source, OSM): the
+map was generated, but that part may be outdated or incomplete. Offer: (1) to test again with
+`scripts/validar_pacote.py --rede <package>`; (2) to open the issue with the link at the end of the report
+(already filled in, with source data only); (3) if you find the new address on an official page, to prepare
+the fix in `scripts/fontes.py` following `CONTRIBUTING.md`. Do not switch sources or accept a new site's terms
+without asking.
+
+## 4. Preview
+- BaseCamp: `scripts/previa_basecamp.sh roteiros/DIR` (installs "<Name> - Roteiro/Curvas/Estrada" in
+  `~/Library/Application Support/Garmin/Maps/`). If BaseCamp is open, ask the user to quit it with Cmd+Q (do not
+  quit it by script) and reopen it; the maps appear in the map selector, and the GPX is imported in
   My Collection.
-- Ficha: abra o PDF para o usuário (`open`); você só pode inspecionar a partir da página 3, ou uma ficha gerada
-  com contatos fictícios.
+- Sheet: open the PDF for the user (`open`); you may only inspect it from page 3 on, or a sheet generated with
+  fictitious contacts.
 
-Depois, para levar ao aparelho, use a skill instalar-roteiro.
+Then, to take it to the device, use the instalar-roteiro skill.

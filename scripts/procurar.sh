@@ -9,8 +9,8 @@ if [ -z "${ENTRADA:-}" ]; then
   INDICE=$("$ROOT/scripts/indice_geofabrik.sh" | tail -1)
   REG=$("$PY" -I "$ROOT/scripts/regiao.py" ponto "$LAT" "$LON" "$INDICE")
   URLS=$(printf '%s\n' "$REG" | sed -n 's/^urls=//p')
-  [ -n "$URLS" ] || falha "nenhum extrato da Geofabrik cobre $LAT, $LON (lat/lon trocadas?)"
-  log "região: $(printf '%s\n' "$REG" | sed -n 's/^nomes=//p') | país: $(printf '%s\n' "$REG" | sed -n 's/^pais=//p')"
+  [ -n "$URLS" ] || falha "$(msg sh.no_extract_at lat="$LAT" lon="$LON")"
+  log "$(msg sh.region_short names="$(printf '%s\n' "$REG" | sed -n 's/^nomes=//p')" country="$(printf '%s\n' "$REG" | sed -n 's/^pais=//p')")"
   ENTRADA=$("$ROOT/scripts/baixar_osm.sh" $URLS | tail -1)
 fi
 W="$WORK/procurar"; mkdir -p "$W"

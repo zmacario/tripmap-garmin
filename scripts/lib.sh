@@ -12,6 +12,11 @@ mkdir -p "$TOOLS" "$WORK" "$DATA"
 MKGMAP="${MKGMAP_JAR:-$TOOLS/mkgmap.jar}"; SPLITTER="${SPLITTER_JAR:-$TOOLS/splitter.jar}"
 PY="${PY:-$TOOLS/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 PYHGTMAP="${PYHGTMAP:-$TOOLS/venv/bin/pyhgtmap}"
+# Idioma das mensagens, da ficha e dos nomes no GPX (scripts/i18n.py): TRIPMAP_LANG (config.env ou casa.local.env)
+# ou o idioma do sistema; padrão inglês. Resolvido uma vez aqui e passado aos scripts filhos.
+TRIPMAP_LANG="$(TRIPMAP_LANG="${TRIPMAP_LANG:-}" "$PY" -I "$ROOT/scripts/i18n.py" --lang 2>/dev/null || echo en)"; export TRIPMAP_LANG
+# msg CHAVE [campo=valor ...]: mensagem no idioma do usuário (locales/*.yaml); sem Python, a própria chave
+msg() { "$PY" -I "$ROOT/scripts/i18n.py" "$@" 2>/dev/null || printf '%s\n' "$1"; }
 
 # Java: o do sistema; senão o JDK Temurin baixado pelo setup.sh em tools/;
 # por último o openjdk do Homebrew (que não fica no PATH e não tem mais suporte em Mac Intel)
@@ -28,7 +33,7 @@ if [ -z "${JAVA:-}" ]; then
 fi
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
-falha() { log "ERRO: $*"; exit 1; }
+falha() { log "$(msg error)$*"; exit 1; }
 
 md5_de() { if command -v md5 >/dev/null; then md5 -q "$1"; else md5sum "$1" | cut -d' ' -f1; fi; }
 sha_de() { if command -v shasum >/dev/null; then shasum -a 256 < "$1" | cut -d' ' -f1; else sha256sum < "$1" | cut -d' ' -f1; fi; }
@@ -47,15 +52,15 @@ compilar() {
   rm -rf "${t:?}" "${o:?}"; mkdir -p "$t" "$o"
   log "splitter: $nome"
   "$JAVA" -Xmx"$JAVA_MEM" -jar "$SPLITTER" --output-dir="$t" --max-nodes=800000 \
-    --mapid="${fid}0001" "$pbf" > "$t/splitter.log" 2>&1 || { tail -20 "$t/splitter.log"; falha "splitter falhou ($nome)"; }
+    --mapid="${fid}0001" "$pbf" > "$t/splitter.log" 2>&1 || { tail -20 "$t/splitter.log"; falha "$(msg sh.tool_failed tool=splitter name="$nome")"; }
   log "mkgmap: $nome"
   "$JAVA" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
     --series-name="$rotulo" --family-name="$rotulo" \
     --description="$rotulo $(date +%Y-%m-%d)" \
     --copyright-message="${COPYRIGHT_MAPA:-$COPYRIGHT_OSM}" \
     --country-name="${PAIS_NOME:-Brasil}" --country-abbr="${PAIS_ABREV:-BRA}" --latin1 --gmapsupp --output-dir="$o" \
-    "$@" -c "$t/template.args" > "$o/mkgmap.log" 2>&1 || { tail -20 "$o/mkgmap.log"; falha "mkgmap falhou ($nome)"; }
-  grep -q "Number of MapFailedExceptions: 0" "$o/mkgmap.log" || { tail -20 "$o/mkgmap.log"; falha "mkgmap reportou falhas ($nome)"; }
+    "$@" -c "$t/template.args" > "$o/mkgmap.log" 2>&1 || { tail -20 "$o/mkgmap.log"; falha "$(msg sh.tool_failed tool=mkgmap name="$nome")"; }
+  grep -q "Number of MapFailedExceptions: 0" "$o/mkgmap.log" || { tail -20 "$o/mkgmap.log"; falha "$(msg sh.mkgmap_errors name="$nome")"; }
   mkdir -p "$(dirname "$saida")"
   cp "$o/gmapsupp.img" "$saida"
   local blocos; blocos=$(ls "$o" | grep -cE '^[0-9]{8}\.img$' || true)
@@ -68,8 +73,8 @@ compilar() {
     echo "blocos: $blocos"
     echo "sha256: $(sha_de "$saida")"
   } > "${saida%.img}.txt"
-  [ "$(wc -c < "$saida")" -lt 4000000000 ] || falha "$saida passa de 4 GB (limite FAT32 do aparelho)"
-  log "pronto: $saida ($(tamanho_mb "$saida") MB, $blocos blocos)"
+  [ "$(wc -c < "$saida")" -lt 4000000000 ] || falha "$(msg sh.too_big file="$saida")"
+  log "$(msg sh.map_ready file="$saida" mb="$(tamanho_mb "$saida")" n="$blocos")"
 }
 
 # Nome curto do roteiro para os mapas no aparelho: nome_mapa do roteiro.yaml, ou o nome_curto legível
@@ -120,8 +125,8 @@ aviso_base() {
   local cmd="scripts/gerar_base.sh"; [ "$p" = br ] || cmd="scripts/gerar_base.sh --pais $p"
   local ins="scripts/instalar.sh base"; [ "$p" = br ] || ins="scripts/instalar.sh base --pais $p"
   local r=""; [ "$p" = br ] || r=" ($p)"
-  if [ -z "$i" ]; then log "AVISO: nenhum mapa base$r em $BASE_DIR: sem ele, o aparelho não tem ruas no caminho até a área do roteiro. Para gerar: $cmd e depois $ins"
+  if [ -z "$i" ]; then log "$(msg warn)$(msg sh.no_base r="$r" dir="$BASE_DIR" cmd="$cmd" ins="$ins")"
   elif [ "${i%% *}" -gt "$BASE_MAX_DIAS" ]; then
-    log "AVISO: mapa base$r com ${i%% *} dias (limite $BASE_MAX_DIAS). Para atualizar: $cmd e depois $ins"
+    log "$(msg warn)$(msg sh.old_base r="$r" days="${i%% *}" max="$BASE_MAX_DIAS" cmd="$cmd" ins="$ins")"
   fi
 }

@@ -1,0 +1,464 @@
+# English messages (default language). Keys are the same in every language (tests/teste_idiomas.py checks).
+# {name} is replaced by the value; entries with one/other change in the plural. Names that go to the device
+# (gpx.prefix, poi): ASCII only, short.
+warn: "WARNING: "
+error: "ERROR: "
+date_format: "%Y-%m-%d"
+months: "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
+
+poi:
+  spring: spring
+  drinking_water: drinking water
+  water_tap: water tap
+  water_point: water point
+  parking: parking
+  camp_site: campsite
+  hospital: hospital
+  clinic: clinic
+  police: police
+  fire_station: fire station
+  ranger_station: ranger station
+  fuel_unnamed: unnamed fuel station
+  ambulance: ambulance
+  mountain_rescue: mountain rescue
+
+gpx:
+  attribution: "Data: © OpenStreetMap contributors (ODbL 1.0, openstreetmap.org/copyright); health: official sources of the country package."
+  prefix:
+    hospital: HOSP
+    policia: POLICE
+    bombeiros: FIRE
+    resgate: RESCUE
+    portaria: GATE
+    estacionamento: PARK
+    agua: WATER
+    abrigo: SHELTER
+    camping: CAMP
+    cume: PEAK
+    combustivel: FUEL
+    saida: EXIT
+    casa: HOME
+    partida: START
+    destino: DEST
+    inicio: TRAILHEAD
+    fim: END
+    ida: OUT
+    volta: BACK
+  field:
+    type: type
+    hours: hours
+    fee: fee
+    potable: potable
+    altitude: altitude m
+    capacity: capacity
+    booking: booking
+    water: water
+  from_track: "{km} km from the track"
+  unverified: not verified
+  booking: booking
+  curated: "curated, verified on {date}"
+  approx: approximate coordinates
+  booking_required: booking required for overnight stays (see the park rules in the sheet)
+  escape: "escape route: {km} km on foot to {road}"
+  health_post: health post, not a hospital
+
+trip:
+  missing_field: "roteiro.yaml: the field '{field}' is missing"
+  relation: "relation {id}: {name} ({n} segments)"
+  not_connected: the start and end points are not connected by the OSM trail; used the whole trail
+  same_place: the start and end points fall on the same spot of the trail; used the whole trail
+  nothing_to_cut: no segments to cut
+  point_far: "trip point {km} km from the cut trail; check the preview"
+  straight_only: "No GPX and no OSM trail with that name: the track is just a straight line between the trip points."
+  uses_roads: the trail uses stretches of access road; check the preview
+  no_trail_between: "no OSM trail between '{a}' and '{b}': straight line on that stretch"
+  network: "trail through the OSM network: {seq}"
+  cut: "trail cut between '{a}' and '{b}'"
+  track: "track ({origin}): {km} km; area: {km2} km²"
+  no_hospital: "no hospital in the search area: the nearest one is {km} km away"
+  only_post: " (nearby, only a health post)"
+  none_of: "no '{cat}' point found; check the preview"
+  cat:
+    hospital: hospital
+    portaria: gate
+    agua: water
+  hospital_far: nearest hospital more than 40 km from the track
+  gpx: "GPX: {file} with {n} points"
+  dirt_road: dirt road
+  road: "road ({hw})"
+  escapes: "escape routes: {n} exits from the track to a road in OSM"
+  escapes_shortest: " (shortest: {km} km)"
+  no_escapes: no escape route (trail from the track to a road) in OSM
+
+iv:
+  start_name: Start
+  home_name: Home
+  no_start: "no start coordinates (CASA_LAT and CASA_LON in {file}, or partida: in roteiro.yaml); drive there and back not generated"
+  no_roads: no drivable road in the cut area; drive there and back not generated
+  far_from_road: "{what} is {km} km from the nearest drivable road"
+  the_start: the start
+  the_trailhead: the trailhead
+  the_trail_end: the end of the trail
+  no_path: no driving route between the start and the trailhead in the cut area
+  no_path_back: no driving route between the end of the trail and the start; only the way out was generated
+  gpx_name: "Drive there and back: {name}"
+  start_desc: start of the drive
+  dest_desc: "km {km} of the way out; {what}"
+  destination: destination
+  trailhead: trailhead
+  end_desc: "end of the trail; start of the way back ({km} km)"
+  on_road_ida: "km {km} of the way out; {m} m from the road"
+  on_road_volta: "km {km} of the way back; {m} m from the road"
+  first_fuel_back: FIRST FUEL STATION after the dirt road on the way back
+  last_fuel: LAST FUEL STATION before the end
+  last_fuel_paved: LAST FUEL STATION before the pavement ends
+  near_trail: near the trail
+  same_way_back: "; the way back is the same route in reverse"
+  report_prefix: "drive there and back: "
+  summary: "drive there and back: {km} km, ~{time}; {fuel} fuel stations, {hosp} hospitals, {pol} police"
+  summary_back: " | way back (traverse, from the end of the trail): {km} km, ~{time}; {fuel} fuel stations, {hosp} hospitals, {pol} police"
+  done: "{txt}; graph {n} nodes; {file} {kb} KB; computed in {s} s"
+
+sources:
+  header: "ATTENTION: the map was generated, but these official sources failed and need a review:"
+  item: "- {name} [{id}, package {pkg}]"
+  url: "address: {url}"
+  error: "error: {err}"
+  fallback: "used instead: {what}"
+  fix_rasterio: "where to fix: on this computer, run scripts/setup.sh (installs rasterio)"
+  fix: "where to fix: scripts/fontes.py (address) and {script}"
+  report: "report: {url}"
+  recheck: "If the failure repeats, check with: scripts/validar_pacote.py --rede "
+  contrib: "How to propose the fix: CONTRIBUTING.md (section 'Fonte quebrada ou mudou')."
+  used: "{name} (used: {what})"
+  a_fallback: fallback
+  unavailable_one: "official source unavailable in this run: "
+  unavailable_many: "official sources unavailable in this run: "
+  health_incomplete: " Hospitals and phone numbers may be incomplete: if in doubt, call the numbers above."
+  only_osm: OpenStreetMap only
+  area_from_osm: area name from OpenStreetMap
+  no_same_country: no same-country preference
+  contours_90m: "contours from {src} (90 m)"
+
+sheet:
+  relief: elevation
+  pdf_title: "Emergency sheet: {name}"
+  footer_sources: "Coordinates in decimal degrees (WGS84). Sources: OpenStreetMap (© OpenStreetMap contributors, ODbL), {sources}."
+  footer_osm: "Coordinates in decimal degrees (WGS84). Sources: OpenStreetMap (© OpenStreetMap contributors, ODbL)"
+  footer_coords: Coordinates in decimal degrees (WGS84). Straight-line distances.
+  kind:
+    trekking: trekking
+    carro: road trip
+  group:
+    hospital: Hospitals and emergency rooms
+    rescue: Rescue and ambulance
+    fire: Fire brigade
+    police: Police
+    fuel: Fuel stations
+    gates: Park gates and rangers
+  dec:
+    west: W
+    east: E
+    when: "{val} {side} in {month} {year}"
+  label:
+    trip: Trip
+    destination: Destination
+    altitude: Altitude
+    fuel: Fuel
+    start: Start
+    distance: Distance
+    water: Water
+    escape: Escape
+    protected_area: Protected area
+    park: Park
+    outbound: Way out
+    round_trip: There and back
+    return: Way back
+    base_map: Base map
+    on_device: On the device
+    declination: Declination
+    warning: Attention
+  p1:
+    title: EMERGENCY SHEET
+    generated: "{kind} · sheet generated on {date}"
+    call: "IF I AM UNCONSCIOUS OR INJURED, CALL:"
+    no_contacts: "CONTACTS NOT FILLED IN: fill in contatos.local.env and generate the sheet again."
+    holder: Holder of this sheet
+    holder_missing: (name not filled in)
+    blood: Blood type
+    allergies: Allergies
+    conditions: Medical conditions
+    medication: Medication
+    insurance: Health insurance
+    route: Route
+    by_car: by car
+    traverse: " traverse (ends far from the start)"
+    one_way: " one way"
+    straight: "; ATTENTION: {km} km in a straight line, no trail in OSM (the real path may differ)"
+    source: " · source: {src}"
+    adm: office
+    rules_last_page: " (rules on the last page)"
+    declination: "magnetic {txt} (compass rose on the map)"
+    support_trail: Nearest help (straight-line distance to the trail)
+    support_car: Nearest help (straight-line distance to the destination)
+    no_support: "No known hospital, police, fire brigade or rescue near here: call the numbers above."
+    more_in_gpx: (more help points in the trip GPX)
+  park:
+    title: "PARK: {name}"
+    adm: Office
+    phone: Phone
+    emergency: Emergency
+    approx: " (approx.)"
+    rules: "Rules: "
+    verified: "Verified on {date}"
+    sources:
+      one: "{n} source in regions/br/dados/parques.yaml"
+      other: "{n} sources in regions/br/dados/parques.yaml"
+  leg:
+    trail: trail
+    trailhead: trailhead
+    trail_end: end of the trail
+    destination: destination
+    start: start
+    hospital: hospital
+    water: water
+    shelter: shelter
+    fuel: fuel
+  p2:
+    title: "{name}: overview map of the trip"
+    sub_out: "way out {km} km by car, ~{time}"
+    sub_back: "; way back {km} km, ~{time} (leaves from the end of the trail)"
+    sub_privacy: "; without the {km} km around home (privacy)."
+    last_fuel: "LAST FUEL (way out, km {km:.0f})"
+    first_fuel: "FIRST FUEL (way back, km {km:.0f})"
+    dirt: "dirt road (way out, km {km:.0f})"
+    dirt_end: "end of dirt road (way back, km {km:.0f})"
+    leg_last_fuel: last fuel station (way out)
+    leg_first_fuel: first fuel station (way back)
+    leg_dirt: start of the dirt road
+    leg_dirt_end: end of the dirt road (way back)
+    leg_drive: driving route
+    leg_same_road: there and back by car (same road)
+    leg_out_partly: way out by car (and back, where there is no purple)
+    leg_out: way out by car
+    leg_back_other: way back by car (another route)
+    leg_back: way back by car
+    leg_departure: departure
+    departure: departure (home area)
+    towns: "Towns on the way: "
+    towns_out: "Towns on the way, out: "
+    towns_back: "back: "
+    towns_same: the same, in reverse order
+    no_towns: no towns on the way
+    hospitals: Hospitals and emergency rooms on the way (the nearest to the road in each 30 km stretch)
+    leg_ida: out
+    leg_volta: back
+    no_hospital: no known hospital near the road
+  col:
+    "no": "#"
+    name: name
+    km_road: km / from road
+    phone: phone
+    coords: coordinates
+    km_trail: km on trail / distance
+    next_water: next water
+    altitude: altitude
+    exit_km: leaves at trail km
+    walk_road: on foot to the road
+    road: road
+    exit_coords: exit coordinates
+    to_destination: to the destination
+    to_trailhead: to the trailhead
+  water:
+    the_start: the start
+    the_end: the end
+    mark: "water {id} ({name})"
+  p3:
+    title_car: destination map and trip profile
+    title_trail: trail map and profile
+    leg_drive_end: driving route (last part)
+    km_from_home: "km {km} of the way out (from home)"
+    leg_last_fuel: last fuel station
+    last_fuel: "LAST FUEL km {km}"
+    leg_boundary: protected area boundary
+    all_inside: "The whole area of this map is inside the protected area {name} (the boundary is outside the frame)."
+    leg_escape_path: escape path to the road
+    leg_peak: peak (OSM name)
+    leg_escape: escape exit (trail that leads to a road)
+    compass_west: "Compass: true = magnetic − {deg}; magnetic = true + {deg}"
+    compass_east: "Compass: true = magnetic + {deg}; magnetic = true − {deg}"
+    declination: "Magnetic declination: {txt}\nchange ~{var}′/year to the {dir} · {model}"
+    west: west
+    east: east
+    x_car: km from the departure (road trip)
+    x_trail: km from the start
+    profile: "profile: "
+    last_mark: " (LAST)"
+    car_note: "Fuel near the destination and on the road: on the last page. Map of the whole trip: page 2."
+    no_water: "Water: no point within 1 km of the trail"
+    nearest_water: "; the nearest is {km} km away (list on the next page)"
+    water_on_trail: "Water on the trail:"
+    more_in_table: "… (+{n} in the table)"
+    tables_next: Water, escape route and fuel tables on the next page.
+  p4:
+    continues: Continued on the next page.
+    continued: "{name}: continued"
+    title_car: fuel
+    title_trail: water and fuel
+    water_band:
+      one: "WATER ON THE TRAIL ({n} point)"
+      other: "WATER ON THE TRAIL ({n} points)"
+    water_none: "WATER ON THE TRAIL: no known point, carry all your water"
+    unnamed_spring: unnamed spring
+    at_km: "km {km} · {m} m away"
+    off_trail: "off the trail, {km} km away"
+    end: "end: "
+    last_water: "▲ LAST WATER before the destination: fill everything here"
+    water_note: "Natural sources: treat the water; the flow may dry up in the dry season. Order: from the start to the end of the trail."
+    dry: "STRETCHES WITHOUT KNOWN WATER LONGER THAN {km} KM (carry water for them):"
+    dry_item: "km {a} to {b}  ({len} km): from {frm} to {to}"
+    shelters: "SHELTERS ({n}; booking and condition: check with the park before counting on them):"
+    curated: curated
+    unverified: unverified (OSM)
+    booking: " · booking"
+    escape_band:
+      one: "ESCAPE ROUTES ({n} exit from the trail to a road in OSM)"
+      other: "ESCAPE ROUTES ({n} exits from the trail to a road in OSM)"
+    escape_none: "ESCAPE ROUTES: none known in OSM"
+    crosses: 0 km (crosses)
+    escape_note: OSM trails that leave the track and reach a road; check their condition beforehand, they may be closed.
+    no_escape: "OSM has no trail linking the track to a road along the way: in an emergency, go back to the start or on to the end, whichever is closer"
+    call: "; call {num}."
+    fuel_band:
+      one: "FUEL ({n} station nearest to the start)"
+      other: "FUEL ({n} stations nearest to the start)"
+    fuel_band_car:
+      one: "FUEL ({n} station nearest to the destination)"
+      other: "FUEL ({n} stations nearest to the destination)"
+    fuel_none: "FUEL: no known station in the area"
+    straight_km: "{km} km in a straight line"
+    fuel_note_car: Known stations nearest to the destination.
+    fuel_note: "Fill up before going up: there is no known station closer than these."
+    on_road: "On the road (way out of {km} km; {n} stations within 300 m of the road, all in the there-and-back GPX; here the last ones before the trail):"
+    on_road_car: "On the road (way out of {km} km; {n} stations within 300 m of the road, all in the there-and-back GPX; here the last ones before the destination):"
+    last: "LAST: "
+    from_end: "{km} km before the end of the way out"
+  alt:
+    car: "on the trip: lowest {min} m · highest {max} m"
+    dest: " · destination {m} m"
+    partial: " (partial elevation data)"
+    none: elevation unavailable
+    trail: "start {start} m · highest {max} m · destination {end} m · total ascent {up} m · descent {down} m"
+  sum:
+    water:
+      one: "{n} point within 1 km of the trail (map and list on the next pages)"
+      other: "{n} points within 1 km of the trail (map and list on the next pages)"
+    no_water: "no point within 1 km of the trail: carry all your water"
+    nearest_water: " (the nearest is {km} km away, off the trail)"
+    longest_dry: "; longest stretch without water: {km} km"
+    fuel: "{name}, {km} km from the start (more on the last page)"
+    fuel_car: "{name}, {km} km from the destination (more on the last page)"
+    no_fuel: no known fuel station in the area
+    base: "generated in {month}"
+    base_old: " (outdated: consider updating)"
+    base_check: "; check that it is on the device ({cmd})"
+    escape:
+      one: "{n} exit from the trail to a road in OSM ({ids} on the trail map and in the list)"
+      other: "{n} exits from the trail to a road in OSM ({ids} on the trail map and in the list)"
+    no_escape: "no exit from the trail to a road in OSM: go back or go on to the end"
+    device: "enable '{trip}', '{contours}'{base} in Setup > Map > Map Information"
+    device_base: " and '{base}'"
+    device_no_base: " and a street map for the road to here (the trip map only covers the activity area; the country base map, with the streets on the way, comes from {cmd} and was not generated)"
+    from_home: from home
+    from_place: "from {place}"
+    home: home
+    drive: "{km} km by car {frm}"
+    to_trailhead: " to the trailhead"
+    each_way: " each way"
+    last_fuel: "; last fuel station: {name} (km {km})"
+    last_fuel_dirt: "; last fuel station: {name} (km {km}, before the dirt road)"
+    back: "{km} km by car from the end of the trail ({frm}) to {to}, ~{time}"
+    first_fuel: "; first fuel station: {name} (km {km})"
+  msg:
+    no_declination: "magnetic declination unavailable (install pygeomag: scripts/setup.sh)"
+    dec: ", declination {deg}°"
+    done: "sheet: {file} ({kb} KB, {pages} pages, {n} contacts with a phone number{dec})"
+    no_contacts: "no emergency contact filled in {file}"
+
+sh:
+  tool_failed: "{tool} failed ({name})"
+  pyhgtmap_failed: pyhgtmap failed
+  mkgmap_errors: "mkgmap reported errors ({name})"
+  too_big: "{file} is over 4 GB (the device's FAT32 limit)"
+  map_ready: "done: {file} ({mb} MB, {n} tiles)"
+  no_base: "no base map{r} in {dir}: without it, the device has no streets on the way to the trip area. To generate it: {cmd}, then {ins}"
+  old_base: "base map{r} is {days} days old (limit {max}). To update it: {cmd}, then {ins}"
+  no_trip_yaml: "{dir}/roteiro.yaml not found"
+  unknown_option: "unknown option: {opt}"
+  no_region: could not choose the trip region
+  no_extract: no Geofabrik extract covers the trip points (coordinates at sea, or lat/lon swapped?)
+  no_extract_at: "no Geofabrik extract covers {lat}, {lon} (lat/lon swapped?)"
+  points_outside: "{n} trip point(s) fall outside every extract: check the coordinates"
+  area_outside: "about {km2} km² of the search area fall outside the extracts (sea, or a border without data)"
+  region: "region: {names} | country: {country} | country package: {pkg}"
+  region_short: "region: {names} | country: {country}"
+  no_package: "there is no country package for {country}: only OpenStreetMap and global sources, check the data more carefully"
+  many_countries: "the trip crosses more than one country ({countries}); the official sources come only from the {country} package"
+  failed_console: failed (details in the console)
+  search_area: "search area: {box}"
+  no_areas: "official boundaries ({src}) unavailable"
+  no_area_name: the sheet will not have the protected area name
+  empty_area: "the OSM extract has no data in the trip area: check the coordinates and the region"
+  no_ufs: "trip without 'ufs:'; CNES will not be queried"
+  health_down: "official health source ({src}) unavailable; continuing with OSM only"
+  unavailable: "{src} unavailable"
+  no_pyhgtmap: "pyhgtmap is not installed: run scripts/setup.sh"
+  contours: "contour lines every {step} m ({src})"
+  relief: "elevation: {src} ({n} tile(s))"
+  no_30m: "30 m elevation unavailable; using {src}"
+  no_30m_short: 30 m elevation unavailable
+  no_contours: pyhgtmap produced no contours (no elevation data for the area?)
+  no_escapes: escape routes not computed
+  no_border: country outline unavailable; distant fuel stations and hospitals may be on the other side of the border
+  no_drive: drive there and back not generated
+  no_contacts_file: "{file} does not exist; the sheet will have no emergency contacts"
+  no_sheet: the emergency sheet was not generated
+  sources_failed: "{n} official source(s) failed; the map was generated with fallbacks. Details and a link to report it at the end of the report above."
+  no_output: "trip without saida/: {dir}"
+  usage_install: "usage: instalar.sh base|roteiro|tsbrasil [TRIP_DIR] [VOLUME]"
+  nothing_to_install: "nothing to install ({kind})"
+  no_device: "device not found: connect the GPS by USB (mass storage mode)"
+  many_devices: "several volumes with Garmin/ ({vols}); pass one as the last argument"
+  missing: "{path} does not exist"
+  no_space: "not enough space on {dest} (needs {need} KB, {free} KB free)"
+  copy_mismatch: "the copy of {file} does not match (SHA-256); nothing was replaced"
+  removed: "removed from the device (previous version): {file}"
+  installed: "Installed on {dest}. On the device: Setup > Map > Map Information > enable {maps}."
+  the_trip_maps: the trip maps
+  eject: "Eject the volume in Finder before unplugging the cable. Then restart the device (turn it off and on) and check Setup > Map > Map Information."
+  no_package_dir: "there is no country package '{pkg}' (regions/{pkg}/region.yaml)"
+  bad_package: "invalid package {pkg}"
+  no_family: "regions/{pkg}/region.yaml has no mapa.familia_base (Garmin family of the base map)"
+  no_country_extract: "Geofabrik extract for country {pkg} not found"
+  exists: "{file} already exists; choose another BASE_SUFIXO"
+  base_map: "base map: {name} (family {fid}) -> {file}"
+  filtering: filtering the essentials from OSM
+  cnes_download: downloading CNES emergency units (may take a few minutes)
+  base_health_down: "official health source ({src}) unavailable; the base map will have OSM only"
+  usage_preview: "usage: previa_basecamp.sh roteiros/YYYY-MM-DD_short-name"
+  run_first: "run first: scripts/gerar_roteiro.sh {dir}"
+  preview: "preview: {name}"
+  no_gmap: "mkgmap did not produce {name}.gmap"
+  close_basecamp: "close BaseCamp (Cmd+Q) first: it only reads new maps when it opens"
+  no_corridor: "no drive corridor in {dir}; 'Estrada' map not generated"
+  preview_ready: "preview ready in {s} s"
+  bad_url: "unexpected extract URL: {url}"
+  osm_fresh: "OSM already up to date (less than {days} days old): {file}"
+  downloading: "downloading {what}"
+  download_failed: "download failed: {url} (no internet?)"
+  no_md5: "could not download the MD5 of {url}"
+  bad_md5: MD5 does not match; corrupted download
+  merging: "merging {n} extracts"
+  index_download: downloading the Geofabrik region index
+  index_old: no internet; using the old index
+  index_failed: could not download the Geofabrik index (no internet?)

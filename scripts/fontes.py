@@ -23,6 +23,9 @@ import time
 import urllib.parse
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+from i18n import t  # noqa: E402
+
 REPO = "https://github.com/zmacario/tripmap-garmin"
 CATEGORIAS = ("saude", "areas_protegidas", "relevo")
 
@@ -166,23 +169,22 @@ def relatorio(arq):
     print(f"fontes_com_falha: {len(falhas)}")
     if not falhas:
         return
-    print("ATENÇÃO: o mapa foi gerado, mas estas fontes oficiais falharam e precisam de revisão:")
+    print(t("sources.header"))
     for r in falhas:
         pac = r.get("pacote") or "global"
         script = FONTES.get(r["fonte"], {}).get("script", "")
-        print(f"- {r['nome']} [{r['fonte']}, pacote {pac}]")
-        print(f"    endereço: {r.get('url') or '?'}")
-        print(f"    erro: {r.get('erro') or '?'}")
-        print(f"    no lugar entrou: {r.get('reserva') or '?'}")
+        print(t("sources.item", name=r["nome"], id=r["fonte"], pkg=pac))
+        print("    " + t("sources.url", url=r.get("url") or "?"))
+        print("    " + t("sources.error", err=r.get("erro") or "?"))
+        print("    " + t("sources.fallback", what=r.get("reserva") or "?"))
         if script:
             if "rasterio" in (r.get("erro") or ""):
-                print("    onde corrigir: neste computador, rode scripts/setup.sh (instala o rasterio)")
+                print("    " + t("sources.fix_rasterio"))
             else:
-                print(f"    onde corrigir: scripts/fontes.py (endereço) e {script}")
-        print(f"    avisar: {link_issue(r)}")
-    print("Se a falha se repetir, confira com: scripts/validar_pacote.py --rede "
-          + " ".join(sorted({r.get('pacote') for r in falhas if r.get('pacote')})))
-    print("Como propor a correção: CONTRIBUTING.md (seção 'Fonte quebrada ou mudou').")
+                print("    " + t("sources.fix", script=script))
+        print("    " + t("sources.report", url=link_issue(r)))
+    print(t("sources.recheck") + " ".join(sorted({r.get('pacote') for r in falhas if r.get('pacote')})))
+    print(t("sources.contrib"))
 
 
 def resumo_ficha(arq):
@@ -190,11 +192,10 @@ def resumo_ficha(arq):
     falhas = [r for r in ler(arq) if FONTES.get(r["fonte"], {}).get("categoria")]
     if not falhas:
         return ""
-    partes = [f"{r['nome']} (usado: {r.get('reserva') or 'reserva'})" for r in falhas]
-    txt = ("fontes oficiais indisponíveis" if len(falhas) > 1 else "fonte oficial indisponível") \
-        + " nesta geração: " + "; ".join(partes) + "."
+    partes = [t("sources.used", name=r["nome"], what=r.get("reserva") or t("sources.a_fallback")) for r in falhas]
+    txt = t("sources.unavailable_many" if len(falhas) > 1 else "sources.unavailable_one") + "; ".join(partes) + "."
     if any(FONTES[r["fonte"]]["categoria"] == "saude" for r in falhas):
-        txt += " Hospitais e telefones podem estar incompletos: na dúvida, ligue para os números acima."
+        txt += t("sources.health_incomplete")
     return txt
 
 

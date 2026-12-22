@@ -22,7 +22,7 @@ import fontes  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 REGIOES = RAIZ / "regions"
-CHAVES = {"nome", "iso", "mapa", "emergencia", "fontes", "parques", "terceiros"}
+CHAVES = {"nome", "iso", "idioma", "mapa", "emergencia", "fontes", "parques", "terceiros"}
 CHAVES_MAPA = {"pais_nome", "pais_abrev", "mao", "tags_nome", "familia_base"}
 OPCIONAIS_MAPA = {"familia_base"}
 NUMERO = re.compile(r"^\+?[0-9][0-9 -]{1,14}$")
@@ -48,6 +48,9 @@ def validar(arq, global_=False):
             erros.append("'iso' deve ser o código ISO 3166-1 de 2 letras maiúsculas (ex.: CL)")
         elif arq.parent.name != iso.lower():
             erros.append(f"a pasta deve se chamar regions/{iso.lower()}/ (iso: {iso})")
+        if str(p.get("idioma") or "").split("-")[0].lower() not in ("pt", "es", "en"):
+            avisos.append("'idioma' ausente ou sem catálogo em locales/ (pt-BR, es, en): a parte de emergência da ficha "
+                          "se repete em inglês para quem socorre")
         if "Mantenedor:" not in texto:
             avisos.append("comentário de cabeçalho sem 'Mantenedor:' (quem cuida do pacote)")
         if not re.search(r"20\d\d-\d\d-\d\d", texto):

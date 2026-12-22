@@ -8,13 +8,13 @@
 #      [--sem-ida-volta]
 source "$(dirname "$0")/lib.sh"
 DIR="${1:-}"; shift || true
-[ -f "$DIR/roteiro.yaml" ] || falha "não achei $DIR/roteiro.yaml"
+[ -f "$DIR/roteiro.yaml" ] || falha "$(msg sh.no_trip_yaml dir="$DIR")"
 DIR="$(cd "$DIR" && pwd)"
 ENTRADA=""; SEM_CNES=0; SEM_CURVAS=0; SEM_IDA_VOLTA=0
 while [ $# -gt 0 ]; do case "$1" in
   --entrada) ENTRADA="$2"; shift 2;; --sem-cnes) SEM_CNES=1; shift;; --sem-curvas) SEM_CURVAS=1; shift;;
   --sem-ida-volta) SEM_IDA_VOLTA=1; shift;;
-  *) falha "opção desconhecida: $1";; esac; done
+  *) falha "$(msg sh.unknown_option opt="$1")";; esac; done
 RT="$ROOT/scripts/roteiro.py"
 # campo CHAVE[.SUBCHAVE] do roteiro.yaml (listas saem separadas por espaço)
 campo() {
@@ -36,20 +36,20 @@ T0=$(date +%s)
 # e o caminho até a partida. A partida entra no cálculo, mas nunca é impressa.
 CASA="${CASA:-$ROOT/casa.local.env}"
 INDICE=$("$ROOT/scripts/indice_geofabrik.sh" | tail -1)
-"$PY" -I "$ROOT/scripts/regiao.py" escolher "$DIR" "$INDICE" "$CASA" > "$W/regiao.txt" || falha "não consegui escolher a região do roteiro"
+"$PY" -I "$ROOT/scripts/regiao.py" escolher "$DIR" "$INDICE" "$CASA" > "$W/regiao.txt" || falha "$(msg sh.no_region)"
 rv() { sed -n "s/^$1=//p" "$W/regiao.txt"; }
-[ -n "$(rv regioes)" ] || falha "nenhum extrato da Geofabrik cobre os pontos do roteiro (coordenadas no mar ou trocadas lat/lon?)"
-[ "$(rv pontos_fora)" = 0 ] || falha "$(rv pontos_fora) ponto(s) do roteiro ficam fora de qualquer extrato: confira as coordenadas"
-[ "$(rv fora_km2)" -le 50 ] || log "AVISO: cerca de $(rv fora_km2) km² da área de busca ficam fora dos extratos (mar ou fronteira sem dados)"
+[ -n "$(rv regioes)" ] || falha "$(msg sh.no_extract)"
+[ "$(rv pontos_fora)" = 0 ] || falha "$(msg sh.points_outside n="$(rv pontos_fora)")"
+[ "$(rv fora_km2)" -le 50 ] || log "$(msg warn)$(msg sh.area_outside km2="$(rv fora_km2)")"
 PACOTE_ID=$(rv pacote)
-log "região: $(rv nomes) | país: $(rv pais) | pacote regional: $PACOTE_ID"
-[ "$PACOTE_ID" != nenhum ] || log "AVISO: não há pacote regional para $(rv pais): só OpenStreetMap e fontes globais, confira os dados com mais cuidado"
-[ "$(rv paises)" = "$(rv pais)" ] || log "AVISO: o roteiro passa por mais de um país ($(rv paises)); as fontes oficiais vêm só do pacote de $(rv pais)"
+log "$(msg sh.region names="$(rv nomes)" country="$(rv pais)" pkg="$PACOTE_ID")"
+[ "$PACOTE_ID" != nenhum ] || log "$(msg warn)$(msg sh.no_package country="$(rv pais)")"
+[ "$(rv paises)" = "$(rv pais)" ] || log "$(msg warn)$(msg sh.many_countries countries="$(rv paises)" country="$(rv pais)")"
 "$PY" -I "$ROOT/scripts/regiao.py" env "$PACOTE_ID" > "$W/pacote.env"; source "$W/pacote.env"
 # Fontes que falharem daqui em diante (cache antigo, fonte seguinte ou OSM no lugar) ficam anotadas aqui;
 # o fim da geração e a ficha avisam qual fonte precisa de revisão (scripts/fontes.py)
 export FONTES_FALHAS="$W/fontes_falhas.jsonl" FONTES_PACOTE="${PACOTE:-}"; : > "$FONTES_FALHAS"
-falha_fonte() { "$PY" -I "$ROOT/scripts/fontes.py" registrar "$1" "$2" "${3:-falhou (detalhes no console)}" --se-novo || true; }
+falha_fonte() { "$PY" -I "$ROOT/scripts/fontes.py" registrar "$1" "$2" "${3:-$(msg sh.failed_console)}" --se-novo || true; }
 PAIS_NOME="${PAIS_NOME:-$(rv nomes | cut -d';' -f1)}"; PAIS_ABREV="${PAIS_ABREV:-$(rv pais)}"
 printf 'PAIS_NOME=%q\nPAIS_ABREV=%q\n' "$PAIS_NOME" "$PAIS_ABREV" >> "$W/pacote.env"   # a prévia relê este arquivo
 export PARQUES="${PARQUES:-$PARQUES_PACOTE}"
@@ -63,7 +63,7 @@ fi
 { [ -n "${BASE_DIAS:-}" ] && printf 'base_idade_dias: %s\nbase_mes: %s\nbase_max_dias: %s\n' "$BASE_DIAS" "$BASE_MES" "$BASE_MAX_DIAS"; } > "$W/base.txt" || true
 
 read -r X1 Y1 X2 Y2 <<<"$("$PY" -I "$RT" bbox "$DIR")"
-log "região de busca: $X1,$Y1,$X2,$Y2"
+log "$(msg sh.search_area box="$X1,$Y1,$X2,$Y2")"
 osmium extract --overwrite -s smart -b "$X1,$Y1,$X2,$Y2" -o "$W/regiao.osm.pbf" "$ENTRADA"
 osmium export --overwrite -f geojsonseq -a type,id -o "$W/feicoes.geojsonseq" "$W/regiao.osm.pbf" 2>/dev/null
 # Trilhas que no OSM são relações de rota (ex.: travessias): pega as ways membros com geometria
@@ -86,8 +86,8 @@ for FA in $FONTES_AREAS; do
   case "$FA" in snaspe_cl|ign_ar|anp_pe|snap_uy|siam_py|sernap_bo) ;; *) continue;; esac
   TENTOU_AREAS=1
   if "$PY" -I "$ROOT/scripts/areas_oficiais.py" "$FA" "$ALVO" "$W/areas_oficiais.geojson"; then break; fi
-  log "AVISO: limites oficiais ($FA) indisponíveis"; rm -f "$W/areas_oficiais.geojson"
-  falha_fonte "$FA" "nome da área pelo OpenStreetMap"
+  log "$(msg warn)$(msg sh.no_areas src="$FA")"; rm -f "$W/areas_oficiais.geojson"
+  falha_fonte "$FA" "$(msg sources.area_from_osm)"
 done
 # Fonte oficial fora do ar e sem cache: o nome da área vem do OSM, marcado como tal na ficha
 # (do extrato inteiro: recortado pelo retângulo, o limite de um parque grande fica incompleto e não vira polígono)
@@ -99,16 +99,16 @@ if { [ "$TENTOU_AREAS" = 1 ] || [ "$SO_OSM_AREAS" = 1 ]; } && [ ! -s "$W/areas_o
         nwr/boundary=national_park,protected_area nwr/leisure=nature_reserve 2>/dev/null \
    && osmium export --overwrite -f geojsonseq -o "$W/areas_osm.geojsonseq" "$W/areas_osm.osm.pbf" 2>/dev/null; then
   AREAS_RESERVA="$TENTOU_AREAS" "$PY" -I "$ROOT/scripts/areas_oficiais.py" osm "$ALVO" "$W/areas_oficiais.geojson" "$W/areas_osm.geojsonseq" \
-    || { log "AVISO: a ficha fica sem o nome da área protegida"; rm -f "$W/areas_oficiais.geojson"; }
+    || { log "$(msg warn)$(msg sh.no_area_name)"; rm -f "$W/areas_oficiais.geojson"; }
   rm -f "$W/areas_osm.osm.pbf" "$W/areas_osm.geojsonseq"   # dezenas de MB, não servem depois
 fi
 N_NOS=$(osmium fileinfo -e -g data.count.nodes "$W/area.osm.pbf" 2>/dev/null || echo 0)
-[ "${N_NOS:-0}" -gt 0 ] || falha "o extrato OSM não tem dados na área do roteiro: confira as coordenadas e a região"
+[ "${N_NOS:-0}" -gt 0 ] || falha "$(msg sh.empty_area)"
 partes=("$W/area.osm.pbf")
 
 CNES_OSM=""; CNES_UFS=""
 case " $FONTES_SAUDE " in *" cnes "*) TEM_CNES=1;; *) TEM_CNES=0;; esac
-[ "$TEM_CNES" = 1 ] && [ -z "$UFS" ] && log "AVISO: roteiro sem 'ufs:'; o CNES não será consultado"
+[ "$TEM_CNES" = 1 ] && [ -z "$UFS" ] && log "$(msg warn)$(msg sh.no_ufs)"
 if [ "$USAR_CNES" = 1 ] && [ "$SEM_CNES" = 0 ] && [ "$TEM_CNES" = 1 ] && [ -n "$UFS" ]; then
   if "$PY" -I "$ROOT/scripts/fetch_cnes.py" "$W/cnes.osm" --ufs $UFS --bbox "$X1" "$Y1" "$X2" "$Y2" \
        --saida-ufs "$W/cnes_ufs.osm"; then
@@ -116,8 +116,8 @@ if [ "$USAR_CNES" = 1 ] && [ "$SEM_CNES" = 0 ] && [ "$TEM_CNES" = 1 ] && [ -n "$
     osmium sort --overwrite -o "$W/cnes.osm.pbf" "$W/cnes.osm"
     osmium extract --overwrite -s simple -p "$W/poligono.geojson" -o "$W/cnes_area.osm.pbf" "$W/cnes.osm.pbf"
     partes+=("$W/cnes_area.osm.pbf")
-  else log "AVISO: CNES indisponível; seguindo só com OSM"; echo "aviso: CNES indisponível" >> "$W/poligono.txt"
-       falha_fonte cnes "só OpenStreetMap"; fi
+  else log "$(msg warn)$(msg sh.health_down src=CNES)"; echo "aviso: $(msg sh.unavailable src=CNES)" >> "$W/poligono.txt"
+       falha_fonte cnes "$(msg sources.only_osm)"; fi
 fi
 [ -n "$CNES_OSM" ] && SAUDE_ROTULO="CNES/DataSUS" || SAUDE_ROTULO=""
 # Bases oficiais de saúde de outros países (pacote regional): mesmo formato do CNES, fundidas com o OSM
@@ -132,8 +132,8 @@ for FS in $FONTES_SAUDE; do
     osmium extract --overwrite -s simple -p "$W/poligono.geojson" -o "$W/saude_area.osm.pbf" "$W/saude.osm.pbf"
     partes+=("$W/saude_area.osm.pbf")
     break
-  else log "AVISO: base oficial de saúde ($FS) indisponível; seguindo só com OSM"; echo "aviso: $FS indisponível" >> "$W/poligono.txt"
-       falha_fonte "$FS" "só OpenStreetMap"; fi
+  else log "$(msg warn)$(msg sh.health_down src="$FS")"; echo "aviso: $(msg sh.unavailable src="$FS")" >> "$W/poligono.txt"
+       falha_fonte "$FS" "$(msg sources.only_osm)"; fi
 done
 if [ -f "$DIR/pois_extras.osm" ]; then
   osmium sort --overwrite -o "$W/extras.osm.pbf" "$DIR/pois_extras.osm"; partes+=("$W/extras.osm.pbf")
@@ -159,7 +159,7 @@ ROTULO_MAPA="$NOME_MAPA_R - Roteiro" compilar "Roteiro" "$W/entrada.osm.pbf" "$F
   --generate-sea=multipolygon,extend-sea-sectors,close-gaps=6000
 
 if [ "$SEM_CURVAS" = 0 ]; then
-  [ -x "$PYHGTMAP" ] || falha "pyhgtmap não instalado: rode scripts/setup.sh"
+  [ -x "$PYHGTMAP" ] || falha "$(msg sh.no_pyhgtmap)"
   mkdir -p "$W/curvas" "$HGT_DIR"
   rm -f "$W"/curvas/c*.pbf
   cred=(); [ -n "${SRTM_USUARIO:-}" ] && cred=(--srtm-user="$SRTM_USUARIO" --srtm-password="$SRTM_SENHA")
@@ -169,7 +169,7 @@ if [ "$SEM_CURVAS" = 0 ]; then
   FONTES_DEM="${DEM_FONTES:-${FONTES_RELEVO:-view1,view3}}"
   FONTES_PYHGTMAP=$(printf '%s' "$FONTES_DEM" | tr ',' '\n' | grep -Ev '^(anadem|copernicus)$' | paste -sd, -)
   FONTES_PYHGTMAP="${FONTES_PYHGTMAP:-view1,view3}"
-  log "curvas de nível a cada $PASSO m ($FONTES_DEM)"
+  log "$(msg sh.contours step="$PASSO" src="$FONTES_DEM")"
   HGTS=(); : > "$W/relevo.txt"
   if "$PY" -I "$ROOT/scripts/relevo.py" preparar "$W/poligono.poly" "$HGT_DIR" "$FONTES_DEM" "$W/relevo.txt" \
        > "$W/curvas/relevo.log" 2>&1; then
@@ -180,30 +180,30 @@ if [ "$SEM_CURVAS" = 0 ]; then
   fi
   if [ ${#HGTS[@]} -gt 0 ]; then
     COPYRIGHT_RELEVO=$(sed -n 's/^credito: //p' "$W/relevo.txt")
-    log "relevo: $(sed -n 's/^fontes: //p' "$W/relevo.txt") (${#HGTS[@]} bloco(s))"
+    log "$(msg sh.relief src="$(sed -n 's/^fontes: //p' "$W/relevo.txt")" n="${#HGTS[@]}")"
     ( cd "$W/curvas" && "$PYHGTMAP" --polygon="$W/poligono.poly" --step="$PASSO" --line-cat="$CURVAS_CATEGORIAS" \
         --pbf --max-nodes-per-tile=0 --simplifyContoursEpsilon=0.00001 --void-range-max=-500 \
         -o "$W/curvas/c" "${HGTS[@]}" ) \
-        > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap falhou"; }
+        > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "$(msg sh.pyhgtmap_failed)"; }
   else
     case ",$FONTES_DEM," in *,anadem,*|*,copernicus,*)
-      log "AVISO: relevo de 30 m indisponível; usando $FONTES_PYHGTMAP"
+      log "$(msg warn)$(msg sh.no_30m src="$FONTES_PYHGTMAP")"
       R30=$(printf '%s' "$FONTES_DEM" | tr ',' '\n' | grep -Em1 '^(anadem|copernicus)$')
-      falha_fonte "$R30" "curvas do $FONTES_PYHGTMAP (90 m)" "$(grep -m1 -E 'rasterio|indisponível|respondeu' "$W/curvas/relevo.log" || echo 'relevo de 30 m indisponível')";;
+      falha_fonte "$R30" "$(msg sources.contours_90m src="$FONTES_PYHGTMAP")" "$(grep -m1 -E 'rasterio|indisponível|respondeu' "$W/curvas/relevo.log" || msg sh.no_30m_short)";;
     esac
     printf 'fontes: %s\ncredito: %s\n' "$FONTES_PYHGTMAP" "$COPYRIGHT_RELEVO" > "$W/relevo.txt"
     ( cd "$W/curvas" && "$PYHGTMAP" --polygon="$W/poligono.poly" --step="$PASSO" --line-cat="$CURVAS_CATEGORIAS" \
         --sources="$FONTES_PYHGTMAP" --hgtdir="$HGT_DIR" --pbf --max-nodes-per-tile=0 \
         --simplifyContoursEpsilon=0.00001 --void-range-max=-500 ${cred[@]+"${cred[@]}"} -o "$W/curvas/c" ) \
-        > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap falhou"; }
+        > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "$(msg sh.pyhgtmap_failed)"; }
   fi
-  ls "$W"/curvas/c*.pbf >/dev/null 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "pyhgtmap não gerou curvas (relevo indisponível para a área?)"; }
+  ls "$W"/curvas/c*.pbf >/dev/null 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "$(msg sh.no_contours)"; }
   osmium merge --overwrite -o "$W/curvas.osm.pbf" "$W"/curvas/c*.pbf
   COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" ROTULO_MAPA="$NOME_MAPA_R - Curvas" compilar "Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" "$S/${NOME}_curvas.img" \
     --transparent --draw-priority=28
 fi
 
-"$PY" -I "$RT" saidas "$DIR" "$W" "$W/feicoes.geojsonseq" || log "AVISO: rotas de fuga não calculadas"
+"$PY" -I "$RT" saidas "$DIR" "$W" "$W/feicoes.geojsonseq" || log "$(msg warn)$(msg sh.no_escapes)"
 # Postos do extrato inteiro: o GPX e a ficha mostram os mais próximos mesmo fora da área de busca
 POSTOS=""
 if osmium tags-filter --overwrite -o "$W/postos.osm.pbf" "$ENTRADA" nwr/amenity=fuel 2>/dev/null \
@@ -219,22 +219,22 @@ fi
 # Contorno do país do roteiro: postos e hospitais distantes ficam de preferência do mesmo lado da fronteira
 PAIS_AREA=""
 if [ -n "$(rv pais)" ] && "$PY" -I "$ROOT/scripts/fronteira.py" "$(rv pais)" "$W/pais.geojson"; then PAIS_AREA="$W/pais.geojson"
-else log "AVISO: contorno do país indisponível; postos e hospitais distantes podem ficar do outro lado da fronteira"
-     falha_fonte natural_earth "sem preferência pelo mesmo país"; fi
+else log "$(msg warn)$(msg sh.no_border)"
+     falha_fonte natural_earth "$(msg sources.no_same_country)"; fi
 POSTOS="$POSTOS" SAUDE_LONGE="$SAUDE_LONGE" PAIS_AREA="$PAIS_AREA" "$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
 
 # Ida e volta de carro (falha não derruba o roteiro; sem coordenadas de partida, só avisa)
 if [ "$SEM_IDA_VOLTA" = 0 ]; then
   "$PY" -I "$ROOT/scripts/ida_volta.py" "$DIR" "$W" "$ENTRADA" "$CASA" ${CNES_UFS:+"$CNES_UFS"} \
-    || log "AVISO: ida e volta não gerada"
+    || log "$(msg warn)$(msg sh.no_drive)"
 fi
 
 # Ficha de emergência em PDF (dados pessoais: o console só mostra contagens). Falha da ficha não derruba o roteiro.
 CONTATOS="${CONTATOS:-$ROOT/contatos.local.env}"
-[ -f "$CONTATOS" ] || log "AVISO: $CONTATOS não existe; a ficha sai sem contatos de confiança"
+[ -f "$CONTATOS" ] || log "$(msg warn)$(msg sh.no_contacts_file file="$CONTATOS")"
 FICHA_SAUDE="$SAUDE_ROTULO"
-EMERGENCIA="$EMERGENCIA" FICHA_SAUDE="$FICHA_SAUDE" MPLCONFIGDIR="$W/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$DIR" "$W" "$HGT_DIR" "$CONTATOS" \
-  || log "AVISO: ficha de emergência não foi gerada"
+EMERGENCIA="$EMERGENCIA" PACOTE="${PACOTE:-}" LINGUA_LOCAL="${LINGUA_LOCAL:-}" FICHA_SAUDE="$FICHA_SAUDE" MPLCONFIGDIR="$W/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$DIR" "$W" "$HGT_DIR" "$CONTATOS" \
+  || log "$(msg warn)$(msg sh.no_sheet)"
 
 {
   echo "roteiro: $(campo nome)"; echo "gerado: $(date '+%Y-%m-%d %H:%M')"
@@ -255,5 +255,5 @@ cp "$W/relatorio.txt" "$S/relatorio.txt"
 cat "$S/relatorio.txt"
 # Por último, em destaque: fonte oficial que falhou (o mapa saiu, mas com reserva no lugar)
 if [ "$(sed -n 's/^fontes_com_falha: //p' "$S/relatorio.txt")" != 0 ]; then
-  log "AVISO: $(sed -n 's/^fontes_com_falha: //p' "$S/relatorio.txt") fonte(s) oficial(is) falharam; o mapa foi gerado com reservas. Detalhes e link para avisar no fim do relatório acima."
+  log "$(msg warn)$(msg sh.sources_failed n="$(sed -n 's/^fontes_com_falha: //p' "$S/relatorio.txt")")"
 fi

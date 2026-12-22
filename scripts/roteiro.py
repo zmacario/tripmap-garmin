@@ -22,6 +22,8 @@ from shapely.ops import transform, unary_union
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import saude  # noqa: E402
 import atribuicao  # noqa: E402
+import i18n  # noqa: E402
+T = i18n.t   # "t" aqui são as tags do OSM
 
 KM_GRAU_LAT = 110.54
 
@@ -34,7 +36,7 @@ def ler_roteiro(d):
     r = yaml.safe_load((Path(d) / "roteiro.yaml").read_text(encoding="utf-8"))
     for campo in ("nome", "nome_curto", "pontos"):
         if not r.get(campo):
-            sys.exit(f"roteiro.yaml: falta o campo '{campo}'")
+            sys.exit(T("trip.missing_field", field=campo))
     r.setdefault("margem_km", 5)
     r.setdefault("busca_km", 30)
     r.setdefault("trilha", {})
@@ -99,7 +101,7 @@ def cmd_membros(d, arq_opl):
     for rid, tags, ways in relacoes(arq_opl):
         nome = sem_acento(tags.get("name", ""))
         if rid in ids or (nome and any(x.search(nome) for x in padroes)):
-            print(f"relação {rid}: {tags.get('name', '')} ({len(ways)} trechos)", file=sys.stderr)
+            print(T("trip.relation", id=rid, name=tags.get("name", ""), n=len(ways)), file=sys.stderr)
             for w in ways:
                 print(f"w{w}")
 
@@ -186,7 +188,7 @@ def recortar_entre(linhas, a, b, ida, volta, tol_km=0.03):
             coord[u] = ida(x1, y1); coord[v] = ida(x2, y2)
             liga(u, v, math.dist(coord[u], coord[v]))
     if not coord:
-        return None, "sem trechos para recortar"
+        return None, T("trip.nothing_to_cut")
     # emenda pontas soltas muito próximas (ways que não compartilham nó)
     pontas = [k for k, vs in viz.items() if len(vs) == 1]
     for i, u in enumerate(pontas):
@@ -211,16 +213,16 @@ def recortar_entre(linhas, a, b, ida, volta, tol_km=0.03):
             if nd < dist.get(v, 1e18):
                 dist[v] = nd; ant[v] = u; heapq.heappush(fila, (nd, v))
     if s1 not in dist:
-        return None, "os pontos inicial e final não estão ligados pela trilha do OSM; usei a trilha inteira"
+        return None, T("trip.not_connected")
     cam = [s1]
     while cam[-1] != s0:
         cam.append(ant[cam[-1]])
     cam.reverse()
     if len(cam) < 2:
-        return None, "pontos inicial e final caem no mesmo lugar da trilha; usei a trilha inteira"
+        return None, T("trip.same_place")
     aviso = None
     if max(d0, d1) > 1.0:
-        aviso = f"ponto do roteiro a {max(d0, d1):.1f} km da trilha recortada; confira na prévia"
+        aviso = T("trip.point_far", km=f"{max(d0, d1):.1f}")
     return LineString([volta(*coord[c]) for c in cam]), aviso
 
 
@@ -239,7 +241,7 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
                                               or r["trilha"].get("osm_relacoes") or r["trilha"].get("rede")):
             linhas, origem = [], "sem-trilha"   # roteiro só de destino (ex.: viagem de carro): área em volta dos pontos
         else:
-            avisos.append("Sem GPX e sem trilha do OSM com esse nome: o traçado é só a ligação reta entre os pontos do roteiro.")
+            avisos.append(T("trip.straight_only"))
     lat0 = sum(p["lat"] for p in r["pontos"]) / len(r["pontos"])
     ida, volta = projetores(lat0)
     reta_km = 0.0   # quanto do traçado é ligação reta (sem trilha no OSM): a ficha avisa
@@ -259,9 +261,9 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
                     l, aviso = recortar_entre(linhas + vias, (pa["lon"], pa["lat"]), (pb["lon"], pb["lat"]), ida, volta,
                                               tol_km=0.05)
                     if l is not None:
-                        avisos.append(f"{pa['nome']} > {pb['nome']}: a trilha usa trechos de estrada de acesso; confira na prévia")
+                        avisos.append(f"{pa['nome']} > {pb['nome']}: " + T("trip.uses_roads"))
             if l is None:
-                avisos.append(f"sem trilha no OSM entre '{pa['nome']}' e '{pb['nome']}': ligação reta nesse trecho")
+                avisos.append(T("trip.no_trail_between", a=pa["nome"], b=pb["nome"]))
                 l = LineString([(pa["lon"], pa["lat"]), (pb["lon"], pb["lat"])])
                 reta_km += transform(ida, l).length
             elif aviso:
@@ -270,14 +272,14 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
         cs = partes[0] + [c for pt in partes[1:] for c in pt[1:]] if partes else []
         if len(cs) > 1:
             linhas = [LineString(cs)]; origem = "osm-rede"
-            print(f"trilha pela rede do OSM: {' > '.join(p['nome'] for p in seq)}", file=sys.stderr)
+            print(T("trip.network", seq=" > ".join(p["nome"] for p in seq)), file=sys.stderr)
         trecho = None
     if origem == "osm" and trecho:
         pa, pb = r["pontos"][int(trecho[0])], r["pontos"][int(trecho[1])]
         recorte, aviso = recortar_entre(linhas, (pa["lon"], pa["lat"]), (pb["lon"], pb["lat"]), ida, volta)
         if recorte is not None:
             linhas = [recorte]; origem = "osm-recortado"
-            print(f"trilha recortada entre '{pa['nome']}' e '{pb['nome']}'", file=sys.stderr)
+            print(T("trip.cut", a=pa["nome"], b=pb["nome"]), file=sys.stderr)
         if aviso:
             avisos.append(aviso)
     geoms = [transform(ida, l) for l in linhas] + [transform(ida, Point(p["lon"], p["lat"])) for p in r["pontos"]]
@@ -299,9 +301,9 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
     (work / "poligono.txt").write_text(
         f"tracado_origem: {origem}\ntracado_km: {comp:.1f}\ntracado_reta_km: {reta_km:.1f}\n"
         f"area_km2: {km2:.0f}\n" + "".join(f"aviso: {a}\n" for a in avisos))
-    print(f"traçado ({origem}): {comp:.1f} km; área: {km2:.0f} km²", file=sys.stderr)
+    print(T("trip.track", origin=origem, km=f"{comp:.1f}", km2=f"{km2:.0f}"), file=sys.stderr)
     for a in avisos:
-        print("AVISO: " + a, file=sys.stderr)
+        print(T("warn") + a, file=sys.stderr)
 
 
 # ---------------- pontos críticos e GPX ----------------
@@ -338,13 +340,13 @@ def e_abrigo(t):
         "public_transport", "picnic_shelter", "pavilion", "sun_shelter", "changing_rooms", "field_shelter", "gazebo")
 
 
-# descrição curta para pontos sem nome no OSM
+# descrição curta para pontos sem nome no OSM (no idioma do usuário, sem acento: vai para o aparelho)
 DESCRICAO_TIPO = [
-    ("natural", "spring", "nascente"), ("amenity", "drinking_water", "bebedouro"), ("man_made", "water_tap", "torneira"),
-    ("amenity", "water_point", "ponto de agua"), ("amenity", "parking", "estacionamento"), ("tourism", "camp_site", "camping"),
-    ("amenity", "hospital", "hospital"), ("amenity", "clinic", "pronto socorro"), ("amenity", "police", "policia"),
-    ("amenity", "fire_station", "bombeiros"), ("amenity", "ranger_station", "guarita"), ("amenity", "fuel", "posto sem nome"),
-    ("emergency", "ambulance_station", "ambulancia"), ("emergency", "mountain_rescue", "resgate montanha"),
+    ("natural", "spring", "spring"), ("amenity", "drinking_water", "drinking_water"), ("man_made", "water_tap", "water_tap"),
+    ("amenity", "water_point", "water_point"), ("amenity", "parking", "parking"), ("tourism", "camp_site", "camp_site"),
+    ("amenity", "hospital", "hospital"), ("amenity", "clinic", "clinic"), ("amenity", "police", "police"),
+    ("amenity", "fire_station", "fire_station"), ("amenity", "ranger_station", "ranger_station"), ("amenity", "fuel", "fuel_unnamed"),
+    ("emergency", "ambulance_station", "ambulance"), ("emergency", "mountain_rescue", "mountain_rescue"),
 ]
 
 
@@ -358,7 +360,7 @@ def curto(s, n):
 
 
 def descricao_tipo(t):
-    return next((d for k, v, d in DESCRICAO_TIPO if t.get(k) == v), "")
+    return next((T(f"poi.{d}") for k, v, d in DESCRICAO_TIPO if t.get(k) == v), "")
 
 
 # Posto de guarda-parque marcado como polícia no OSM não é polícia (ex.: "Ranger office" em Torres del Paine)
@@ -491,7 +493,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
     if not any(e_forte(x[2]) for x in achados["hospital"]):
         fracos = sorted(achados["hospital"], key=lambda x: x[0])
         # o posto mais perto fica, avisando no tipo que não é hospital (a ficha mostra entre parênteses)
-        achados["hospital"] = [(d_, p_, t_ if t_.get("tipo_oficial") else dict(t_, tipo_oficial="posto de saúde, não é hospital"), s_, pr_)
+        achados["hospital"] = [(d_, p_, t_ if t_.get("tipo_oficial") else dict(t_, tipo_oficial=T("gpx.health_post")), s_, pr_)
                                for d_, p_, t_, s_, pr_ in fracos[:2]]
         teste_h = e_forte
         longe = []
@@ -513,8 +515,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         longe = [x for x in longe if x[2].get("name") or not any(d_ <= x[0] + 20 for d_ in com_nome)]
         achados["hospital"] += longe[:8]
         if longe:
-            avisos_longe = [f"nenhum hospital na área de busca: o mais próximo fica a {longe[0][0]:.0f} km"
-                            + (" (perto, só um posto de saúde)" if fracos else "")]
+            avisos_longe = [T("trip.no_hospital", km=f"{longe[0][0]:.0f}") + (T("trip.only_post") if fracos else "")]
     gpx = gpxpy.gpx.GPX(); gpx.name = r["nome"]; atribuicao.atribuir_gpx(gpx)
     nomes_vistos = set(); avisos = avisos_longe; contagem = {}
     # Parques cadastrados (regions/br/dados/parques.yaml): portarias e abrigos curados dentro do polígono
@@ -564,15 +565,16 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         oficiais += sum(1 for f in filtrados if any(f[2].get(k) for k in REFS_OFICIAIS))
         for dist, pt, t, sym, pre in filtrados:
             rotulo = t.get("name") or t.get("brand") or f"{descricao_tipo(t)} {dist:.1f}km".strip()
-            nome = curto(f"{pre} {rotulo}".strip(), 40)
+            nome = curto(f"{T('gpx.prefix.' + cat)} {rotulo}".strip(), 40)
             base, k = nome, 2
             while nome in nomes_vistos:
                 nome = f"{curto(base, 37)} {k}"; k += 1
             nomes_vistos.add(nome)
-            desc = [f"{dist:.1f} km do traçado"] + (["não verificado (OSM)"] if cat == "abrigo" else [])
-            for chave, rot in (("tipo_oficial", "tipo"), ("phone", "tel"), ("opening_hours", "horário"), ("fee", "taxa"), ("drinking_water", "potável"), ("ele", "altitude m")):
+            desc = [T("gpx.from_track", km=f"{dist:.1f}")] + ([T("gpx.unverified") + " (OSM)"] if cat == "abrigo" else [])
+            for chave, rot in (("tipo_oficial", "type"), ("phone", "tel"), ("opening_hours", "hours"), ("fee", "fee"),
+                               ("drinking_water", "potable"), ("ele", "altitude")):
                 if t.get(chave):
-                    desc.append(f"{rot}: {t[chave]}")
+                    desc.append(f"{T('gpx.field.' + rot)}: {t[chave]}")
             gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=round(pt.y, 6), longitude=round(pt.x, 6), name=nome, symbol=sym,
                                                        description="; ".join(desc), type=cat))
     # Parques cadastrados à mão (regions/br/dados/parques.yaml): portarias dentro do polígono entram como PORT,
@@ -580,12 +582,12 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
     for pq in parques:
         for a_ in pq["abrigos"]:
             p_ = Point(float(a_["lon"]), float(a_["lat"]))
-            desc = [f"{trac_km.distance(transform(ida, p_)):.1f} km do traçado", pq["nome"]]
-            for chave, rot in (("capacidade", "capacidade"), ("reserva", "reserva"), ("agua", "água"), ("altitude", "altitude m")):
+            desc = [T("gpx.from_track", km=f"{trac_km.distance(transform(ida, p_)):.1f}"), pq["nome"]]
+            for chave, rot in (("capacidade", "capacity"), ("reserva", "booking"), ("agua", "water"), ("altitude", "altitude")):
                 if a_.get(chave) not in (None, ""):
-                    desc.append(f"{rot}: {a_[chave]}")
-            desc.append(f"curado, verificado em {a_.get('verificado_em') or pq.get('verificado_em', '?')}")
-            nome = f"ABRIGO {a_['nome']}"[:40]
+                    desc.append(f"{T('gpx.field.' + rot)}: {a_[chave]}")
+            desc.append(T("gpx.curated", date=a_.get("verificado_em") or pq.get("verificado_em", "?")))
+            nome = f"{T('gpx.prefix.abrigo')} {a_['nome']}"[:40]
             nomes_vistos.add(nome)
             gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=p_.y, longitude=p_.x, name=nome, symbol="Lodge",
                                                        description="; ".join(desc), type="abrigo"))
@@ -593,15 +595,15 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         for pt_ in pq["portarias"]:
             p_ = Point(float(pt_["lon"]), float(pt_["lat"]))
             dist = trac_km.distance(transform(ida, p_))
-            desc = [f"{dist:.1f} km do traçado", f"{pq['nome']}"]
+            desc = [T("gpx.from_track", km=f"{dist:.1f}"), f"{pq['nome']}"]
             if pt_.get("horario"):
-                desc.append(f"horário: {pt_['horario']}")
+                desc.append(f"{T('gpx.field.hours')}: {pt_['horario']}")
             tel = (pq.get("contatos") or {}).get("administracao")
             if tel:
                 desc.append(f"tel: {tel}")
             if pt_.get("coord_aproximada"):
-                desc.append("coordenada aproximada")
-            nome = f"PORT {pt_['nome']}"[:40]
+                desc.append(T("gpx.approx"))
+            nome = f"{T('gpx.prefix.portaria')} {pt_['nome']}"[:40]
             if nome in nomes_vistos:
                 continue
             nomes_vistos.add(nome)
@@ -610,20 +612,20 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
             contagem["portaria"] = contagem.get("portaria", 0) + 1
     if any(re.search(r"reserva", pq.get("regras") or "", re.I) for pq in parques):
         for w in gpx.waypoints:
-            if w.type == "abrigo" and "reserva:" not in (w.description or ""):
-                w.description += "; reserva obrigatória para pernoite (ver regras do parque na ficha)"
+            if w.type == "abrigo" and f"{T('gpx.field.booking')}:" not in (w.description or ""):
+                w.description += "; " + T("gpx.booking_required")
     (work / "parques.json").write_text(json.dumps(parques, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     for cat in (("hospital",) if r.get("tipo") == "carro" else ("hospital", "portaria", "agua")):
         if contagem.get(cat, 0) == 0:
-            avisos.append(f"nenhum ponto de '{cat}' encontrado; confira na prévia")
+            avisos.append(T("trip.none_of", cat=T("trip.cat." + cat)))
     if achados["hospital"] and min(a[0] for a in achados["hospital"]) > 40:
-        avisos.append("hospital mais próximo a mais de 40 km do traçado")
+        avisos.append(T("trip.hospital_far"))
     sai_arq = work / "saidas.json"     # rotas de fuga, de cmd_saidas
     if sai_arq.exists():
         for sa in json.loads(sai_arq.read_text(encoding="utf-8")):
             gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(
-                latitude=sa["lat"], longitude=sa["lon"], name=f"SAIDA km {sa['km']:.1f}", symbol="Trail Head", type="saida",
-                description=f"rota de fuga: {sa['ate_estrada_km']:.1f} km a pé até {sa['estrada']}"))
+                latitude=sa["lat"], longitude=sa["lon"], name=f"{T('gpx.prefix.saida')} km {sa['km']:.1f}", symbol="Trail Head",
+                type="saida", description=T("gpx.escape", km=f"{sa['ate_estrada_km']:.1f}", road=sa["estrada"])))
     # trilha (roteiro sem trilha, ex. viagem de carro: o GPX fica só com os pontos)
     linhas = list(trac.geoms) if isinstance(trac, MultiLineString) else ([trac] if isinstance(trac, LineString) else [])
     if linhas:
@@ -642,9 +644,9 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
             f.write(f"pontos_hospital_com_tel: {contagem_tel[0]}\npontos_hospital_tel_consulta_individual: {contagem_tel[1]}\n")
         for a in avisos:
             f.write(f"aviso: {a}\n")
-    print(f"GPX: {arq.name} com {sum(contagem.values())} pontos", file=sys.stderr)
+    print(T("trip.gpx", file=arq.name, n=sum(contagem.values())), file=sys.stderr)
     for a in avisos:
-        print("AVISO: " + a, file=sys.stderr)
+        print(T("warn") + a, file=sys.stderr)
 
 
 VIAS_PE = ("path", "footway", "steps", "bridleway")
@@ -684,7 +686,7 @@ def cmd_saidas(d, work, arq_feicoes):
         else:                          # estrada (de terra ou asfalto): qualquer nó dela serve de saída
             if sum(perto_trac(q) for q in pts) > len(pts) / 2:
                 continue                  # estrada que é parte do próprio traçado (ex.: acesso de terra)
-            rot = t.get("name") or {"track": "estrada de terra"}.get(hw, f"estrada ({hw})")
+            rot = t.get("name") or (T("trip.dirt_road") if hw == "track" else T("trip.road", hw=hw))
             for c, q in zip(geo["coordinates"], pts):
                 estrada[ch(c)] = (rot, q)
     # Busca a partir das estradas: distância a pé de cada nó de trilha até a estrada mais próxima
@@ -725,10 +727,10 @@ def cmd_saidas(d, work, arq_feicoes):
             if not saidas or m["estrada_lat"] != saidas[-1]["estrada_lat"] or m["ate_estrada_km"] < saidas[-1]["ate_estrada_km"] - 1:
                 saidas.append(m)
     (work / "saidas.json").write_text(json.dumps(saidas, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"rotas de fuga: {len(saidas)} saídas do traçado para estrada no OSM" +
-          (f" (a mais curta: {min(s_['ate_estrada_km'] for s_ in saidas):.1f} km)" if saidas else ""), file=sys.stderr)
+    print(T("trip.escapes", n=len(saidas)) +
+          (T("trip.escapes_shortest", km=f"{min(s_['ate_estrada_km'] for s_ in saidas):.1f}") if saidas else ""), file=sys.stderr)
     if not saidas:
-        print("AVISO: nenhuma rota de fuga (trilha do traçado até estrada) no OSM", file=sys.stderr)
+        print(T("warn") + T("trip.no_escapes"), file=sys.stderr)
 
 
 def cmd_bbox(d):

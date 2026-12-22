@@ -202,6 +202,7 @@ def cmd_env(pacote):
     vals = {
         "PACOTE": pacote if pacote and pacote != "nenhum" else "",
         "PACOTE_NOME": p.get("nome", ""),
+        "LINGUA_LOCAL": p.get("idioma", ""),   # a ficha repete a parte de emergência nele (vazio: inglês)
         "PAIS_NOME": mapa.get("pais_nome", ""),
         "PAIS_ABREV": mapa.get("pais_abrev", ""),
         "MAO": mapa.get("mao", "right"),

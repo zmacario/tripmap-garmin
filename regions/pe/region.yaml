@@ -2,6 +2,7 @@
 # Mantenedor: zmacario. Números conferidos em gob.pe/547 (PCM, "Teléfonos de emergencia"), 2026-12-21.
 nome: Perú
 iso: PE
+idioma: es                              # idioma de quem socorre: a parte de emergência da ficha se repete nele
 mapa:
   pais_nome: Peru
   pais_abrev: PER

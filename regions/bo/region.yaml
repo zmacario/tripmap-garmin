@@ -3,6 +3,7 @@
 # "Norma Nacional de Caracterización del Sistema Nacional de Emergencias en Salud" (MinSalud, 2017), 2026-12-22.
 nome: Bolivia
 iso: BO
+idioma: es                              # idioma de quem socorre: a parte de emergência da ficha se repete nele
 mapa:
   pais_nome: Bolivia
   pais_abrev: BOL

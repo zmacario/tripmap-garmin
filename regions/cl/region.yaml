@@ -2,6 +2,7 @@
 # Mantenedor: zmacario. Números conferidos na página de uso público da CONAF (conaf.cl, 2026-12-18).
 nome: Chile
 iso: CL
+idioma: es                              # idioma de quem socorre: a parte de emergência da ficha se repete nele
 mapa:
   pais_nome: Chile
   pais_abrev: CHL

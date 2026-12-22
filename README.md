@@ -1,116 +1,150 @@
-# roteiro-garmin
+# tripmap-garmin
 
-Mapas Garmin para o **GPSMAP 64s** gerados por **roteiro** (ex.: "trekking ao Morro do Açu"), com foco em
-aventura outdoor e confiabilidade em situação de sobrevivência: pontos de suporte à vida, trilhas com
-dificuldade, curvas de nível, portarias de parques e estacionamentos. Tudo roda no Mac.
+**English** · [Português](README.pt-BR.md) · Español: the sheet and the messages also come out in Spanish (see "Language").
 
-## Estrutura
+Garmin maps for the **GPSMAP 64s**, generated **per trip** (e.g. "trek to Morro do Açu"), focused on outdoor
+adventure and on being reliable in a survival situation: life-support points, trails with difficulty, contour
+lines, park gates and parking. Everything runs on your own computer (macOS or Linux); no map is distributed.
+
+## Language
+Script messages, the emergency sheet and the names that go to the device (HOSP/PS, WATER/AGUA...) come out in
+English, Portuguese or Spanish (`locales/en.yaml`, `locales/pt-BR.yaml`, `locales/es.yaml`):
+- `TRIPMAP_LANG` in `config.env` or `casa.local.env` (`en`, `pt-BR` or `es`), or on the command line, just that
+  once: `TRIPMAP_LANG=es scripts/gerar_roteiro.sh roteiros/...`;
+- empty: the system language (on macOS, System Settings > General > Language & Region; on Linux, `LANG`); any
+  other language falls back to English.
+
+The language follows the user, not the country of the trail. The emergency part of page 1 of the sheet (title,
+"if I am unconscious, call", holder and medical data) is repeated in the language of the country (`idioma` in
+`regions/<country>/region.yaml`) for whoever comes to help; without a country package, the copy is in English.
+Names that come from OSM and from official databases stay as they are. To regenerate only the sheet in another
+language:
+`TRIPMAP_LANG=en tools/venv/bin/python3 -I scripts/ficha.py roteiros/DIR work/roteiros/DIR data/hgt contatos.local.env`.
+Folder names, `roteiro.yaml` fields and script names are still in Portuguese.
+
+## Layout
 ```
-config.env            configuração geral (versionada)
-casa.local.env        ponto de partida e senhas (local, fora do Git)
-scripts/              ferramentas (bash + Python)
-style/base            regras "Brasil Vida" inseridas no estilo default do mkgmap
-style/curvas          estilo da camada de curvas de nível
-base/                 brasil-base_AAAA-MM.img: mapa leve do Brasil, reserva permanente no aparelho
-roteiros/AAAA-MM-DD_nome-curto/
-    roteiro.yaml  gpx-origem/  saida/{nome_mapa.img, nome_curvas.img, nome_rota.gpx, nome_ficha.pdf, previa.html}
+config.env            general settings (versioned)
+casa.local.env        starting point and passwords (local, outside Git)
+contatos.local.env    emergency contacts and medical data for the sheet (local, outside Git)
+scripts/              tools (bash + Python)
+locales/              messages in each language
+regions/              country packages: official sources, emergency numbers, curated parks
+style/base            rules added to mkgmap's default style
+style/curvas          style of the contour layer
+base/                 <country>-base_YYYY-MM.img: light country map, permanent fallback on the device
+roteiros/YYYY-MM-DD_short-name/
+    roteiro.yaml  gpx-origem/  saida/{name_mapa.img, name_curvas.img, name_rota.gpx, name_ida_volta.gpx, name_ficha.pdf}
 ```
 
-## Uso
+## Usage
 ```
-scripts/setup.sh                 # instala Java, osmium, mkgmap, splitter e Python (Homebrew)
-tests/teste_rapido.sh            # teste de fumaça, sem internet (inclui tests/teste_tsbrasil.sh)
-scripts/gerar_base.sh            # baixa o OSM do Brasil e gera base/brasil-base_AAAA-MM.img
-scripts/gerar_base.sh --pais pe  # base de outro país com pacote (regions/pe): base/pe-base_AAAA-MM.img
-scripts/instalar.sh base         # copia para o 64s (USB, armazenamento em massa), confere SHA-256
-scripts/instalar.sh base --pais pe   # cada país tem a sua; instalar uma não tira a outra
+scripts/setup.sh                 # installs Java, osmium, mkgmap, splitter and Python (Homebrew)
+tests/teste_rapido.sh            # smoke test, no internet (includes tests/teste_tsbrasil.sh)
+scripts/gerar_base.sh            # downloads the Brazil OSM extract and builds base/brasil-base_YYYY-MM.img
+scripts/gerar_base.sh --pais pe  # base map of another country with a package (regions/pe): base/pe-base_YYYY-MM.img
+scripts/gerar_roteiro.sh roteiros/YYYY-MM-DD_short-name   # maps, contours, GPX and emergency sheet of a trip
+scripts/instalar.sh base         # copies to the device (USB, mass storage), checks SHA-256
+scripts/instalar.sh base --pais pe   # each country has its own; installing one keeps the others
+scripts/instalar.sh roteiro roteiros/YYYY-MM-DD_short-name
 ```
-O instalador só remove do aparelho arquivos que ele mesmo instalou (`Garmin/roteiro-garmin.manifest`) e só
-depois de conferir a cópia nova. Mapas de outras origens não são tocados.
+The installer only removes from the device files it installed itself (`Garmin/roteiro-garmin.manifest`), and
+only after checking the new copy. Maps from other sources are never touched. With Claude Code, the
+`gerar-roteiro` and `instalar-roteiro` skills (in `skills/`) do all of this from a conversation, in your language.
 
-### Mapa base transparente
-O mapa base é uma camada transparente (prioridade de desenho 26, em `config.env`): fica por cima do TS-Brasil
-(opaco, prioridade 25) sem esconder as ruas dele, e só acrescenta estradas, cidades e pontos de apoio. Para
-conferir família, prioridade e transparência de qualquer .img: `scripts/info_img.py MAPA.img`.
+### Transparent base map
+The base map is a transparent layer (draw priority 26, in `config.env`): it sits on top of TS-Brasil (opaque,
+priority 25) without hiding its streets, and only adds roads, towns and help points. To check family, priority
+and transparency of any .img: `scripts/info_img.py MAP.img`.
 
-### Nomes dos mapas no aparelho
-Cada roteiro aparece em Configurar > Mapa > Informações do mapa com o próprio nome, por exemplo
-"Serra Fina - Roteiro" e "Serra Fina - Curvas" (o base continua "Brasil Vida Base"). O nome vem do campo
-opcional `nome_mapa` do roteiro.yaml (até 20 caracteres, sem acento) ou do `nome_curto`. Cada roteiro usa
-famílias Garmin próprias (7000–9701, derivadas do `nome_curto`), as mesmas da prévia no BaseCamp.
+### Map names on the device
+Each trip shows up in Setup > Map > Map Information with its own name, e.g. "Serra Fina - Roteiro" and
+"Serra Fina - Curvas". The name comes from the optional `nome_mapa` field of roteiro.yaml (up to 20 characters,
+no accents) or from `nome_curto`. Each trip uses its own Garmin families (7000–9701, derived from `nome_curto`),
+the same as in the BaseCamp preview.
 
-### Regiões e pacotes regionais
-O país onde o roteiro começa decide as fontes. `scripts/regiao.py` usa o índice da Geofabrik
-(`data/osm/index-v1.json`, baixado por `scripts/indice_geofabrik.sh`) para achar o menor extrato que cobre a área
-de busca e o caminho até a partida, ou vários extratos quando o roteiro cruza regiões ou fronteiras (juntos com
-`osmium merge`). Coordenadas fora de qualquer extrato param a geração com uma mensagem clara.
-- `regions/_global.yaml`: núcleo global (OSM, relevo global, emergência 112), usado onde não há pacote.
-- `regions/<país>/region.yaml`: pacote regional com as fontes oficiais daquele país em ordem de preferência
-  (ex.: `regions/br`: CNES, parques curados em `regions/br/dados/parques.yaml`, números 192/193/190/199).
-- O relatório do roteiro mostra a região, o país e o pacote usados.
-- Fonte oficial que falha (servidor fora, endereço ou formato mudou) não para a geração: entra o cache, a fonte
-  seguinte ou o OSM, e o fim do relatório lista a fonte (país, pacote, endereço, erro, o que entrou no lugar) com
-  um link para avisar no GitHub. A ficha mostra a falha em vermelho quando ela afeta saúde, áreas ou relevo.
-- Endereços de todas as fontes: `scripts/fontes.py`. Formato do pacote: `regions/README.md`. Conferir um pacote:
-  `scripts/validar_pacote.py [país] [--rede]`. Correções de usuários: `CONTRIBUTING.md`.
+### Regions and country packages
+The country where the trip starts decides the sources. `scripts/regiao.py` uses the Geofabrik index
+(`data/osm/index-v1.json`, downloaded by `scripts/indice_geofabrik.sh`) to find the smallest extract that covers
+the search area and the way from the start, or several extracts when the trip crosses regions or borders (merged
+with `osmium merge`). Coordinates outside every extract stop the run with a clear message.
+- `regions/_global.yaml`: global core (OSM, global elevation, emergency 112), used where there is no package.
+- `regions/<country>/region.yaml`: country package with that country's official sources in order of preference
+  (e.g. `regions/br`: CNES, curated parks in `regions/br/dados/parques.yaml`, numbers 192/193/190/199). Packages:
+  Brazil, Argentina, Chile, Peru, Uruguay, Paraguay and Bolivia.
+- The trip report shows the region, the country and the package used.
+- An official source that fails (server down, address or format changed) does not stop the run: the cache, the
+  next source or OSM is used, and the end of the report lists the source (country, package, address, error, what
+  was used instead) with a link to report it on GitHub. The sheet shows the failure in red when it affects
+  health, protected areas or elevation.
+- Addresses of all sources: `scripts/fontes.py`. Package format: `regions/README.md`. Check a package:
+  `scripts/validar_pacote.py [country] [--rede]`. Fixes from users: `CONTRIBUTING.md`.
 
-### Relevo e curvas de nível
-As curvas usam a primeira fonte de relevo disponível na ordem do pacote regional (`fontes.relevo`), ou a de
-`DEM_FONTES` em `config.env`/`casa.local.env`, se definida:
-- `anadem`: ANADEM v1 (ANA/UFRGS), 30 m, modelo do **terreno** (sem árvores), América do Sul. Padrão no Brasil.
-- `copernicus`: Copernicus DEM GLO-30, 30 m, mundo (mede o topo da vegetação). Padrão fora do Brasil e reserva.
-- `view1`/`view3`: Viewfinder Panoramas (90 m na América do Sul), sem cadastro. Última reserva.
+### Elevation and contour lines
+Contours use the first elevation source available in the package order (`fontes.relevo`), or `DEM_FONTES` in
+`config.env`/`casa.local.env`, if set:
+- `anadem`: ANADEM v1 (ANA/UFRGS), 30 m, **terrain** model (no trees), South America. Default in South America.
+- `copernicus`: Copernicus DEM GLO-30, 30 m, world (measures the top of the vegetation). Default elsewhere, and fallback.
+- `view1`/`view3`: Viewfinder Panoramas (90 m in South America), no sign-up. Last fallback.
 
-`scripts/relevo.py` lê do servidor só os blocos de 1 grau que tocam a área, preenche vazios com a fonte
-seguinte e guarda em `data/hgt/RELEVO_<fontes>/`. Sem rede ou sem `rasterio`, cai no Viewfinder pelo pyhgtmap
-e avisa. O texto de crédito do relevo usado vai para o mapa de curvas e para a ficha.
+`scripts/relevo.py` reads from the server only the 1-degree tiles that touch the area, fills gaps with the next
+source and caches them in `data/hgt/RELEVO_<sources>/`. Without network or without `rasterio`, it falls back to
+Viewfinder through pyhgtmap and warns. The credit of the elevation used goes into the contour map and the sheet.
 
-### Hospitais, telefones e parques
-- CNES: as respostas da API de Dados Abertos ficam em cache mensal em `data/cnes/AAAAMM/` (o mesmo mês não
-  baixa de novo). A ida e volta usa os hospitais e pronto-socorros de todas as UFs do roteiro.
-- O mesmo hospital no OSM e no CNES (até 150 m, ou nome parecido até 1,5 km) vira um só, com o telefone de
-  qualquer das fontes (`scripts/saude.py`). Quem continua sem telefone e tem código CNES é consultado no
-  endpoint individual da API (cache em `data/cnes/detalhe/`; `CNES_DETALHE=0` desliga).
-- `regions/br/dados/parques.yaml` (versionado, só dados públicos, curadoria manual): contatos, regras e portarias de
-  parques. Portaria dentro do polígono do roteiro entra no GPX como `PORT` e a ficha ganha a seção do parque,
-  com a fonte, a data da verificação e a confiabilidade.
-- Chile, Argentina, Peru e Uruguai: estabelecimentos de saúde oficiais (`scripts/saude_oficial.py`: DEIS/MINSAL em datos.gob.cl,
-  REFES/SISA, IPRESS/SUSALUD e ASSE), em cache mensal em `data/saude/<fonte>/AAAAMM/`, somados aos do OSM. Áreas protegidas oficiais
-  (`scripts/areas_oficiais.py`: SNASPE, IGN Argentina, SERNANP, SNAP do Uruguai, SIAM do Paraguai e SERNAP da Bolívia) aparecem no
-  resumo da ficha quando o traçado passa por elas. Fonte fora do ar não para a geração: o roteiro segue só com o OSM e avisa.
-- Sem hospital ou posto na área de busca, entram os mais próximos do extrato (até 250 km), de preferência da base
-  oficial e do mesmo país do roteiro (contorno do Natural Earth, `scripts/fronteira.py`, cache em `data/fronteiras/`):
-  o extrato de um país passa da fronteira, e o hospital mais perto em linha reta pode estar atrás de uma aduana.
+### Hospitals, phone numbers and parks
+- CNES (Brazil): the Open Data API answers are cached monthly in `data/cnes/YYYYMM/`. The drive there and back
+  uses the hospitals and emergency rooms of every state of the trip.
+- The same hospital in OSM and in an official database (within 150 m, or a similar name within 1.5 km) becomes
+  one, with the phone number from either source (`scripts/saude.py`).
+- `regions/br/dados/parques.yaml` (versioned, public data only, curated by hand): contacts, rules and gates of
+  parks. A gate inside the trip polygon goes into the GPX and the sheet gets the park section, with the source,
+  the date of verification and the reliability.
+- Chile, Argentina, Peru and Uruguay: official health facilities (`scripts/saude_oficial.py`: DEIS/MINSAL,
+  REFES/SISA, IPRESS/SUSALUD and ASSE), cached monthly in `data/saude/<source>/YYYYMM/`, added to OSM. Official
+  protected areas (`scripts/areas_oficiais.py`: SNASPE, IGN Argentina, SERNANP, SNAP Uruguay, SIAM Paraguay and
+  SERNAP Bolivia) appear in the sheet summary when the track goes through them.
+- With no hospital or health post in the search area, the nearest ones in the extract come in (up to 250 km),
+  preferably from the official database and from the same country as the trip (Natural Earth outline,
+  `scripts/fronteira.py`): a country's extract goes past the border, and the nearest hospital in a straight line
+  may be behind a customs post.
 
-### TS-Brasil (Tracksource), atualização opcional
+### TS-Brasil (Tracksource), optional update
 ```
-scripts/instalar.sh tsbrasil                      # compara a versão do cartão com a do site
-scripts/instalar.sh tsbrasil --arquivo ~/Downloads/ARQUIVO.zip   # troca, depois de baixado
+scripts/instalar.sh tsbrasil                      # compares the card's version with the website's
+scripts/instalar.sh tsbrasil --arquivo ~/Downloads/FILE.zip   # replaces it, after downloading
 ```
-O TS-Brasil é de terceiros (licença CC BY-NC-ND 2.5 BR) e é copiado sem modificação. O site pede que a
-pessoa aceite a licença antes de baixar, então o download é manual: em
-https://www.tracksource.org.br/desenv/tabela_mapsets.php, linha "Para cópia direta na memória do GPS
-Garmin ou no cartão SD". O script confere a assinatura do .img, faz backup do atual (só se ainda não houver cópia com o mesmo SHA-256) em
-`backup/tsbrasil/<versão>/` com SHA-256 (nunca apagado), pede confirmação e confere o SHA-256 no cartão.
+TS-Brasil belongs to third parties (CC BY-NC-ND 2.5 BR licence) and is copied unmodified. The site asks you to
+accept the licence before downloading, so the download is manual:
+https://www.tracksource.org.br/desenv/tabela_mapsets.php, row "Para cópia direta na memória do GPS Garmin ou no
+cartão SD". The script checks the .img signature, backs up the current one (only if there is no copy with the
+same SHA-256 yet) in `backup/tsbrasil/<version>/` (never deleted), asks for confirmation and checks the SHA-256
+on the card.
 
-### Ruas sumidas no aparelho
-Se as ruas do TS-Brasil não aparecem mesmo com só ele ativo em Informações do mapa: na tela do mapa,
-MENU > Configurar mapa > MENU > Restaurar padrões (Restore Defaults) e **depois desligue e ligue o aparelho**
-(sem reiniciar a mudança não tem efeito). Isso só volta as opções de exibição do mapa ao padrão; não apaga mapas,
-trilhas nem waypoints. Para conferir os arquivos: `scripts/info_img.py MAPA.img`.
+### Streets missing on the device
+If the TS-Brasil streets do not show even with only it enabled in Map Information: on the map screen,
+MENU > Setup Map > MENU > Restore Defaults, and **then turn the device off and on** (without restarting the
+change has no effect). This only resets the map display options; it does not delete maps, tracks or waypoints.
+To check the files: `scripts/info_img.py MAP.img`.
 
-## Licença e fontes
-- **Código, skills e estilos:** licença MIT (`LICENSE`). **Dados curados dos pacotes regionais (`regions/*/dados/`):** ODbL 1.0 (`regions/br/dados/LICENSE`).
-  Ferramentas externas e suas licenças: `NOTICE`. Nenhum programa ou dado de terceiros é versionado.
-- **OpenStreetMap** via Geofabrik (ODbL 1.0, "© OpenStreetMap contributors"). Cada `.img` gerado leva essa
-  atribuição no copyright do mapa (visível no aparelho e no BaseCamp); os GPX a trazem em `metadata/copyright`
-  e a ficha PDF no rodapé. As curvas de nível citam a fonte do relevo.
-- **CNES/DataSUS**, **DEIS/MINSAL** (Chile), **REFES/SISA** (Argentina), **SNASPE/SMA** (Chile) e **IGN Argentina** (dados abertos), relevo **ANADEM v1** (ANA/UFRGS, América do Sul), **Copernicus DEM GLO-30** (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do COPERNICUS pela União Europeia e ESA) e **Viewfinder Panoramas**, nesta ordem de preferência conforme o pacote regional.
-- **Não usados:** Google Maps e BirdsEye (os termos proíbem extrair os dados).
-- **GPX de terceiros** (ex.: Wikiloc) são baixados manualmente pelo usuário, para uso pessoal, e nunca entram no Git.
-- **Compartilhar mapas gerados:** os `.img`, GPX e fichas são "Produced Works" do OSM. Quem os distribuir deve
-  manter a atribuição e assume as obrigações da ODbL (https://www.openstreetmap.org/copyright).
+## Licence and sources
+- **Code, skills and styles:** MIT licence (`LICENSE`). **Curated data of the country packages
+  (`regions/*/dados/`):** ODbL 1.0 (`regions/br/dados/LICENSE`). External tools and their licences: `NOTICE`. No
+  third-party program or data is versioned.
+- **OpenStreetMap** via Geofabrik (ODbL 1.0, "© OpenStreetMap contributors"). Every generated `.img` carries this
+  attribution in the map copyright (visible on the device and in BaseCamp); the GPX files carry it in
+  `metadata/copyright` and the PDF sheet in the footer. The contour lines credit the elevation source.
+- **CNES/DataSUS**, **DEIS/MINSAL** (Chile), **REFES/SISA** (Argentina), **IPRESS/SUSALUD** (Peru), **ASSE**
+  (Uruguay), **SNASPE/SMA** (Chile), **IGN Argentina**, **SERNANP** (Peru), **SNAP** (Uruguay), **SIAM/MADES**
+  (Paraguay) and **SERNAP** (Bolivia) open data; elevation **ANADEM v1** (ANA/UFRGS, South America),
+  **Copernicus DEM GLO-30** (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under
+  COPERNICUS by the European Union and ESA) and **Viewfinder Panoramas**, in this order of preference according to
+  the country package.
+- **Not used:** Google Maps and BirdsEye (their terms forbid extracting the data).
+- **Third-party GPX** (e.g. Wikiloc) are downloaded manually by the user, for personal use, and never go into Git.
+- **Sharing generated maps:** the `.img`, GPX and sheets are OSM "Produced Works". Whoever distributes them must
+  keep the attribution and takes on the ODbL obligations (https://www.openstreetmap.org/copyright).
 
 ## Status
-- Fase 1 (fundação) e fase 2 (mapa base): implementadas; teste de fumaça passa.
-- Fases 3 a 6 (roteiros, curvas, ida e volta, prévia, ficha, skill): ainda não.
+Trips (hiking and road trips), contours, drive there and back, preview, emergency sheet and skills work; packages
+for Brazil, Argentina, Chile, Peru, Uruguay, Paraguay and Bolivia tested; three languages (en, pt-BR, es). The
+repository is still private.

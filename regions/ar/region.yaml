@@ -2,6 +2,7 @@
 # Mantenedor: zmacario. Números conferidos em argentina.gob.ar/tema/emergencias (2026-12-18).
 nome: Argentina
 iso: AR
+idioma: es                              # idioma de quem socorre: a parte de emergência da ficha se repete nele
 mapa:
   pais_nome: Argentina
   pais_abrev: ARG

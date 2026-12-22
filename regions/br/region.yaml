@@ -2,6 +2,7 @@
 # Mantenedor: zmacario. Licença dos dados em dados/: ODbL 1.0 (dados/LICENSE).
 nome: Brasil
 iso: BR
+idioma: pt-BR                              # idioma de quem socorre: a parte de emergência da ficha se repete nele
 mapa:
   pais_nome: Brasil
   pais_abrev: BRA

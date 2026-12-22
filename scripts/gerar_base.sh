@@ -9,18 +9,18 @@ source "$(dirname "$0")/lib.sh"
 ENTRADA=""; SEM_CNES=0; PAIS_B=br
 while [ $# -gt 0 ]; do case "$1" in
   --entrada) ENTRADA="$2"; shift 2;; --sem-cnes) SEM_CNES=1; shift;; --pais) PAIS_B=$(printf '%s' "$2" | tr 'A-Z' 'a-z'); shift 2;;
-  *) falha "opção desconhecida: $1";; esac; done
-[ -f "$ROOT/regions/$PAIS_B/region.yaml" ] || falha "não há pacote regional '$PAIS_B' (regions/$PAIS_B/region.yaml)"
-mkdir -p "$WORK"; "$PY" -I "$ROOT/scripts/regiao.py" env "$PAIS_B" > "$WORK/base_pacote.env" || falha "pacote $PAIS_B inválido"
+  *) falha "$(msg sh.unknown_option opt="$1")";; esac; done
+[ -f "$ROOT/regions/$PAIS_B/region.yaml" ] || falha "$(msg sh.no_package_dir pkg="$PAIS_B")"
+mkdir -p "$WORK"; "$PY" -I "$ROOT/scripts/regiao.py" env "$PAIS_B" > "$WORK/base_pacote.env" || falha "$(msg sh.bad_package pkg="$PAIS_B")"
 source "$WORK/base_pacote.env"
 FID="${FAMILIA_BASE:-$FAMILY_ID_BASE}"; [ "$PAIS_B" = br ] && FID="$FAMILY_ID_BASE"
-[ -n "$FAMILIA_BASE" ] || [ "$PAIS_B" = br ] || falha "regions/$PAIS_B/region.yaml sem mapa.familia_base (família Garmin do mapa base)"
+[ -n "$FAMILIA_BASE" ] || [ "$PAIS_B" = br ] || falha "$(msg sh.no_family pkg="$PAIS_B")"
 CAIXA=""
 if [ -z "$ENTRADA" ]; then
   if [ "$PAIS_B" = br ]; then ENTRADA=$("$ROOT/scripts/baixar_osm.sh" | tail -1)
   else
     INDICE=$("$ROOT/scripts/indice_geofabrik.sh" | tail -1)
-    info=$("$PY" -I "$ROOT/scripts/regiao.py" pais "$PAIS_B" "$INDICE") || falha "não achei o extrato da Geofabrik do país $PAIS_B"
+    info=$("$PY" -I "$ROOT/scripts/regiao.py" pais "$PAIS_B" "$INDICE") || falha "$(msg sh.no_country_extract pkg="$PAIS_B")"
     URL=$(printf '%s\n' "$info" | sed -n 's/^url=//p'); CAIXA=$(printf '%s\n' "$info" | sed -n 's/^bbox=//p')
     ENTRADA=$("$ROOT/scripts/baixar_osm.sh" "$URL" | tail -1)
   fi
@@ -29,10 +29,10 @@ W="$WORK/base/$PAIS_B"; mkdir -p "$W" "$BASE_DIR"
 # BASE_SUFIXO: gera outra versão no mesmo mês sem sobrescrever a anterior (ex.: BASE_SUFIXO=b -> _2026-12b.img,
 # que o instalador pega por ser a mais recente na ordem alfabética)
 MES=$(date +%Y-%m); SAIDA="$BASE_DIR/$(prefixo_base "$PAIS_B")_$MES${BASE_SUFIXO:-}.img"
-[ -e "$SAIDA" ] && [ -n "${BASE_SUFIXO:-}" ] && falha "$SAIDA já existe; escolha outro BASE_SUFIXO"
-log "mapa base: ${PACOTE_NOME:-$PAIS_B} (família $FID) -> $(basename "$SAIDA")"
+[ -e "$SAIDA" ] && [ -n "${BASE_SUFIXO:-}" ] && falha "$(msg sh.exists file="$SAIDA")"
+log "$(msg sh.base_map name="${PACOTE_NOME:-$PAIS_B}" fid="$FID" file="$(basename "$SAIDA")")"
 
-log "filtrando o essencial do OSM"
+log "$(msg sh.filtering)"
 osmium tags-filter --overwrite -o "$W/filtrado.osm.pbf" "$ENTRADA" \
   w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link \
   w/route=ferry n/place=city,town,village w/natural=coastline w/waterway=river \
@@ -46,9 +46,9 @@ partes=("$W/filtrado2.osm.pbf")
 if [ "$PAIS_B" = br ] && [ "$USAR_CNES" = 1 ] && [ "$SEM_CNES" = 0 ]; then
   C="$DATA/cnes/base.osm"; mkdir -p "$DATA/cnes"
   if [ ! -s "$C" ] || [ -z "$(find "$C" -mtime -30)" ]; then
-    log "baixando unidades de emergência do CNES (pode levar alguns minutos)"
+    log "$(msg sh.cnes_download)"
     if "$PY" -I "$ROOT/scripts/fetch_cnes.py" "$C.tmp" --ufs RO AC AM RR PA AP TO MA PI CE RN PB PE AL SE BA MG ES RJ SP PR SC RS MS MT GO DF \
-         --tipos $CNES_TIPOS_BASE; then mv "$C.tmp" "$C"; else log "AVISO: CNES indisponível; o mapa sai só com o OSM"; fi
+         --tipos $CNES_TIPOS_BASE; then mv "$C.tmp" "$C"; else log "$(msg warn)$(msg sh.base_health_down src=CNES)"; fi
   fi
   if [ -s "$C" ]; then osmium sort --overwrite -o "$W/cnes.osm.pbf" "$C"; partes+=("$W/cnes.osm.pbf"); fi
 fi
@@ -60,7 +60,7 @@ if [ "$PAIS_B" != br ] && [ "$SEM_CNES" = 0 ] && [ -n "$CAIXA" ]; then
       osmium sort --overwrite -o "$W/saude_ord.osm.pbf" "$W/saude.osm"
       osmium tags-filter --overwrite -o "$W/saude.osm.pbf" "$W/saude_ord.osm.pbf" n/amenity=hospital n/emergency=yes
       partes+=("$W/saude.osm.pbf"); break
-    else log "AVISO: base oficial de saúde ($FS) indisponível; o mapa base sai só com o OSM"; fi
+    else log "$(msg warn)$(msg sh.base_health_down src="$FS")"; fi
   done
 fi
 if [ ${#partes[@]} -gt 1 ]; then osmium merge --overwrite -o "$W/entrada.osm.pbf" "${partes[@]}"

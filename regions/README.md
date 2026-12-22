@@ -11,6 +11,7 @@ vão na ficha.
 # Mantenedor: <login no GitHub>. Números conferidos em <página oficial> (AAAA-MM-DD).
 nome: Chile                     # nome do país, como aparece para o usuário
 iso: CL                         # ISO 3166-1 alfa-2, igual ao nome da pasta
+idioma: es                      # idioma de quem socorre (pt-BR, es, en): a parte de emergência da ficha se repete nele
 mapa:
   pais_nome: Chile              # gravado no .img
   pais_abrev: CHL               # ISO 3166-1 alfa-3

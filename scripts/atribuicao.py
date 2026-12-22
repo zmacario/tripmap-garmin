@@ -1,9 +1,14 @@
 """Atribuição das fontes de dados nos arquivos gerados (ODbL do OpenStreetMap e demais fontes)."""
 import datetime
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import i18n  # noqa: E402
 
 OSM = "OpenStreetMap contributors"
 ODBL = "https://opendatacommons.org/licenses/odbl/1-0/"
-FONTES = "Dados: © OpenStreetMap contributors (ODbL 1.0, openstreetmap.org/copyright); saúde: CNES/DataSUS."
+FONTES = i18n.t("gpx.attribution")
 
 
 def atribuir_gpx(gpx, extra=""):

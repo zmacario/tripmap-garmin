@@ -22,6 +22,8 @@ from shapely.geometry import LineString, Point
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import saude  # noqa: E402
 import atribuicao  # noqa: E402
+import i18n  # noqa: E402
+T = i18n.t   # "t" aqui são as tags do OSM ou o tempo
 FUSAO = __import__("os").environ.get("CNES_FUSAO", "1") != "0"
 
 VIAS = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
@@ -91,14 +93,13 @@ def main(d, work, entrada, casa_env, cnes=None):
     nome = r["nome_curto"]
     # Partida
     if r.get("partida"):
-        p0 = r["partida"]; partida = {"nome": p0.get("nome", "Partida"), "lat": float(p0["lat"]), "lon": float(p0["lon"]), "casa": False}
+        p0 = r["partida"]; partida = {"nome": p0.get("nome", T("iv.start_name")), "lat": float(p0["lat"]), "lon": float(p0["lon"]), "casa": False}
     else:
         env = ler_env(casa_env)
         if not (env.get("CASA_LAT") and env.get("CASA_LON")):
-            print(f"AVISO: sem coordenadas de partida (CASA_LAT e CASA_LON em {Path(casa_env).name}, ou partida: no "
-                  "roteiro.yaml); ida e volta não gerada", file=sys.stderr)
+            print(T("warn") + T("iv.no_start", file=Path(casa_env).name), file=sys.stderr)
             sys.exit(3)
-        partida = {"nome": "Casa", "lat": float(env["CASA_LAT"]), "lon": float(env["CASA_LON"]), "casa": True}
+        partida = {"nome": T("iv.home_name"), "lat": float(env["CASA_LAT"]), "lon": float(env["CASA_LON"]), "casa": True}
     # Destino: início da trilha; num roteiro sem trilha (ex.: viagem de carro), o primeiro ponto do roteiro
     arq_trac = work / "tracado.geojson"
     if arq_trac.exists():
@@ -156,7 +157,7 @@ def main(d, work, entrada, casa_env, cnes=None):
             if s <= 0:
                 ori.append(ib); dst.append(ia); peso.append(t); dist.append(km); sem_asf.append(unp)
     if not coords:
-        print("AVISO: nenhuma via de carro no recorte; ida e volta não gerada", file=sys.stderr); sys.exit(4)
+        print(T("warn") + T("iv.no_roads"), file=sys.stderr); sys.exit(4)
     n = len(coords)
     xy = np.array(coords)
     escala = math.cos(math.radians(lat_m))
@@ -166,9 +167,9 @@ def main(d, work, entrada, casa_env, cnes=None):
         dd, i = arvore.query([q["lon"] * escala, q["lat"]])
         km = km_entre(q["lon"], q["lat"], coords[i][0], coords[i][1])
         if km > 1:
-            avisos.append(f"{rot} fica a {km:.1f} km da via de carro mais próxima")
+            avisos.append(T("iv.far_from_road", what=rot, km=f"{km:.1f}"))
         return int(i)
-    i_ori, i_dst = prender(partida, "a partida"), prender(destino, "o início da trilha")
+    i_ori, i_dst = prender(partida, T("iv.the_start")), prender(destino, T("iv.the_trailhead"))
     # Arestas paralelas: fica a mais rápida
     ordem = np.lexsort((np.array(peso), np.array(dst), np.array(ori)))
     vistos, sel = set(), []
@@ -180,7 +181,7 @@ def main(d, work, entrada, casa_env, cnes=None):
     O, D = np.array(ori)[sel], np.array(dst)[sel]
     P, K, U = np.array(peso)[sel], np.array(dist)[sel], np.array(sem_asf)[sel]
     g = csr_matrix((P, (O, D)), shape=(n, n))
-    i_fim = prender(fim, "o fim da trilha") if fim else None
+    i_fim = prender(fim, T("iv.the_trail_end")) if fim else None
     aresta = {(int(a), int(b)): (k, u) for a, b, k, u in zip(O, D, K, U)}
     kx, ky = 111.3 * escala, 110.6
 
@@ -256,7 +257,7 @@ def main(d, work, entrada, casa_env, cnes=None):
             if a not in ("fuel", "police") and not e_hosp:
                 continue
             km, dd = ao_longo(lon, lat)
-            item = {"nome": t.get("name") or t.get("brand") or {"fuel": "posto sem nome", "police": "policia"}.get(a, "hospital"),
+            item = {"nome": t.get("name") or t.get("brand") or {"fuel": T("poi.fuel_unnamed"), "police": T("poi.police")}.get(a, T("poi.hospital")),
                     "lat": lat, "lon": lon, "km": round(km, 1), "dist_m": round(dd * 1000), "tel": t.get("phone", "")}
             if e_hosp:
                 item.update({k: v for k, v in saude.de_tags(t, lon, lat).items() if k in ("cnes", "h24", "fonte")})
@@ -301,12 +302,12 @@ def main(d, work, entrada, casa_env, cnes=None):
 
     ida = percorrer(i_ori, i_dst)
     if ida is None:
-        print("AVISO: não há caminho de carro entre a partida e o início da trilha no recorte", file=sys.stderr); sys.exit(4)
+        print(T("warn") + T("iv.no_path"), file=sys.stderr); sys.exit(4)
     vol = None
     if fim:
         vol = percorrer(i_fim, i_ori, volta=True)
         if vol is None:
-            avisos.append("não há caminho de carro entre o fim da trilha e a partida; só a ida foi gerada")
+            avisos.append(T("iv.no_path_back"))
 
     # Estacionamento/portaria final, do GPX da trilha
     finais = []
@@ -315,25 +316,26 @@ def main(d, work, entrada, casa_env, cnes=None):
         ns = {"g": "http://www.topografix.com/GPX/1/1"}
         for wp in ET.parse(gpx_trilha).getroot().findall("g:wpt", ns):
             nm = wp.findtext("g:name", "", ns)
-            if nm.split(" ")[0] in ("ESTAC", "PORT"):
+            if (wp.findtext("g:type", "", ns) or "") in ("estacionamento", "portaria") or nm.split(" ")[0] in ("ESTAC", "PORT"):
                 la, lo = float(wp.get("lat")), float(wp.get("lon"))
                 if any(km_entre(lo, la, q["lon"], q["lat"]) <= 2 for q in ([destino] + ([fim] if fim else []))):
                     finais.append((nm, la, lo, wp.findtext("g:sym", "Parking Area", ns)))
 
     # GPX
     import gpxpy.gpx
-    gpx = gpxpy.gpx.GPX(); gpx.name = f"Ida e volta: {r['nome']}"; atribuicao.atribuir_gpx(gpx)
+    gpx = gpxpy.gpx.GPX(); gpx.name = T("iv.gpx_name", name=r["nome"]); atribuicao.atribuir_gpx(gpx)
     def wpt(nm, lat, lon, sym, desc=""):
         gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=lat, longitude=lon, name=nm[:40], symbol=sym, description=desc))
     if partida["casa"]:
-        wpt("CASA", partida["lat"], partida["lon"], "Residence", "partida da ida e volta")
+        wpt(T("gpx.prefix.casa"), partida["lat"], partida["lon"], "Residence", T("iv.start_desc"))
     else:
-        wpt(f"PARTIDA {partida['nome']}", partida["lat"], partida["lon"], "Flag, Blue", "partida da ida e volta")
+        wpt(f"{T('gpx.prefix.partida')} {partida['nome']}", partida["lat"], partida["lon"], "Flag, Blue", T("iv.start_desc"))
     sem_trilha = not arq_trac.exists()
-    wpt(f"{'DESTINO' if sem_trilha else 'INICIO'} {destino['nome']}", destino["lat"], destino["lon"],
-        "Flag, Red" if sem_trilha else "Trail Head", f"km {ida['km']:.1f} da ida; " + ("destino" if sem_trilha else "início da trilha"))
+    wpt(f"{T('gpx.prefix.destino') if sem_trilha else T('gpx.prefix.inicio')} {destino['nome']}", destino["lat"], destino["lon"],
+        "Flag, Red" if sem_trilha else "Trail Head",
+        T("iv.dest_desc", km=f"{ida['km']:.1f}", what=T("iv.destination") if sem_trilha else T("iv.trailhead")))
     if fim and vol:
-        wpt(f"FIM {fim['nome']}", fim["lat"], fim["lon"], "Trail Head", f"fim da trilha; início da volta ({vol['km']:.1f} km)")
+        wpt(f"{T('gpx.prefix.fim')} {fim['nome']}", fim["lat"], fim["lon"], "Trail Head", T("iv.end_desc", km=f"{vol['km']:.1f}"))
     nomes, postos_gpx = set(), []
     def unico(nm):
         base, k = nm[:40], 2
@@ -345,31 +347,31 @@ def main(d, work, entrada, casa_env, cnes=None):
     for sentido_, t in (("ida", ida), ("volta", vol)):
         if not t:
             continue
-        for pre, sym, itens in (("POSTO", "Gas Station", t["postos"]), ("PS", "Medical Facility", t["hosp"]),
-                                ("POL", "Police Station", t["pol"])):
+        for pre, sym, itens in ((T("gpx.prefix.combustivel"), "Gas Station", t["postos"]), (T("gpx.prefix.hospital"), "Medical Facility", t["hosp"]),
+                                (T("gpx.prefix.policia"), "Police Station", t["pol"])):
             for it in itens:
                 if any(km_entre(it["lon"], it["lat"], o[0], o[1]) <= 0.15 for o in postos_gpx):
                     continue   # já entrou pela ida
                 postos_gpx.append((it["lon"], it["lat"]))
-                desc = f"km {it['km']:.1f} da {sentido_}; a {it['dist_m']} m da via" + (f"; tel: {it['tel']}" if it["tel"] else "")
+                desc = T("iv.on_road_" + sentido_, km=f"{it['km']:.1f}", m=it["dist_m"]) + (f"; tel: {it['tel']}" if it["tel"] else "")
                 if it.get("h24"):
                     desc += "; 24h"
-                if pre == "POSTO" and t["destaque"] is it:
-                    desc += ("; PRIMEIRO POSTO depois da terra na volta" if sentido_ == "volta"
-                             else "; ÚLTIMO POSTO antes do fim" + (" do asfalto" if t["prim_unp"] is not None else ""))
+                if itens is t["postos"] and t["destaque"] is it:
+                    desc += ("; " + T("iv.first_fuel_back") if sentido_ == "volta"
+                             else "; " + (T("iv.last_fuel_paved") if t["prim_unp"] is not None else T("iv.last_fuel")))
                 wpt(unico(f"{pre} {it['nome']}"), it["lat"], it["lon"], sym, desc)
     for nm, la, lo, sym in finais:
-        wpt(unico(nm), la, lo, sym, "perto da trilha")
+        wpt(unico(nm), la, lo, sym, T("iv.near_trail"))
     def trilha_gpx(rotulo, t, desc):
         trk = gpxpy.gpx.GPXTrack(name=rotulo[:60], description=desc)
         gpx.tracks.append(trk)
         trk.segments.append(gpxpy.gpx.GPXTrackSegment([gpxpy.gpx.GPXTrackPoint(y, x) for x, y in t["simp"].coords]))
     if vol:
-        trilha_gpx(f"IDA {partida['nome']} > {destino['nome']}", ida, f"{ida['km']:.1f} km, ~{ida['min']:.0f} min")
-        trilha_gpx(f"VOLTA {fim['nome']} > {partida['nome']}", vol, f"{vol['km']:.1f} km, ~{vol['min']:.0f} min")
+        trilha_gpx(f"{T('gpx.prefix.ida')} {partida['nome']} > {destino['nome']}", ida, f"{ida['km']:.1f} km, ~{ida['min']:.0f} min")
+        trilha_gpx(f"{T('gpx.prefix.volta')} {fim['nome']} > {partida['nome']}", vol, f"{vol['km']:.1f} km, ~{vol['min']:.0f} min")
     else:
-        trilha_gpx(f"IDA {partida['nome']} > {destino['nome']}", ida,
-                   f"{ida['km']:.1f} km, ~{ida['min']:.0f} min; a volta é o mesmo trajeto ao contrário")
+        trilha_gpx(f"{T('gpx.prefix.ida')} {partida['nome']} > {destino['nome']}", ida,
+                   f"{ida['km']:.1f} km, ~{ida['min']:.0f} min" + T("iv.same_way_back"))
     arq = d / "saida" / f"{nome}_ida_volta.gpx"
     arq.write_text(gpx.to_xml(), encoding="utf-8")
     if partida["casa"]:
@@ -408,17 +410,16 @@ def main(d, work, entrada, casa_env, cnes=None):
                 f"ida_volta_tel_consulta_individual: {tel_detalhe}\n")
         f.write(f"ida_volta_calculo_s: {time.time() - t0:.0f}\n")
         for a in avisos:
-            f.write(f"aviso: ida e volta: {a}\n")
+            f.write(f"aviso: {T('iv.report_prefix')}{a}\n")
     def hm(mi):
         h, m = divmod(int(round(mi)), 60); return f"{h}h{m:02d}"
-    txt = (f"ida e volta: {ida['km']:.1f} km, ~{hm(ida['min'])}; {len(ida['postos'])} postos, {len(ida['hosp'])} hospitais, "
-           f"{len(ida['pol'])} polícia")
+    txt = T("iv.summary", km=f"{ida['km']:.1f}", time=hm(ida["min"]), fuel=len(ida["postos"]), hosp=len(ida["hosp"]), pol=len(ida["pol"]))
     if vol:
-        txt += (f" | volta (travessia, do fim da trilha): {vol['km']:.1f} km, ~{hm(vol['min'])}; {len(vol['postos'])} postos, "
-                f"{len(vol['hosp'])} hospitais, {len(vol['pol'])} polícia")
-    print(f"{txt}; grafo {n} nós; {arq.name} {arq.stat().st_size // 1024} KB; cálculo {time.time() - t0:.0f} s", file=sys.stderr)
+        txt += T("iv.summary_back", km=f"{vol['km']:.1f}", time=hm(vol["min"]), fuel=len(vol["postos"]), hosp=len(vol["hosp"]),
+                 pol=len(vol["pol"]))
+    print(T("iv.done", txt=txt, n=n, file=arq.name, kb=arq.stat().st_size // 1024, s=f"{time.time() - t0:.0f}"), file=sys.stderr)
     for a in avisos:
-        print("AVISO: " + a, file=sys.stderr)
+        print(T("warn") + a, file=sys.stderr)
 
 
 if __name__ == "__main__":

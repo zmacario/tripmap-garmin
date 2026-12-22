@@ -1,7 +1,7 @@
 {
   "name": "roteiro-garmin",
   "version": "0.1.0",
-  "description": "Gera e instala mapas de roteiros (trilha ou carro) para o Garmin GPSMAP 64s a partir do OpenStreetMap, com pontos de suporte à vida, curvas de nível, ficha PDF e GPX.",
+  "description": "Generates and installs trip maps (hiking or road trip) for the Garmin GPSMAP 64s from OpenStreetMap and official sources, with life-support points, contour lines, an emergency sheet (PDF) and GPX. English, Portuguese and Spanish.",
   "author": {
     "name": "zmacario"
   },

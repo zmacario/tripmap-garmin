@@ -20,6 +20,8 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import fontes  # noqa: E402
+import i18n  # noqa: E402
+from i18n import t, tn  # noqa: E402
 
 NS = {"g": "http://www.topografix.com/GPX/1/1"}
 A4 = (8.27, 11.69)
@@ -31,12 +33,36 @@ if os.environ.get("EMERGENCIA"):   # do pacote regional (regiao.py env): "Nome=n
 # Fontes de saúde citadas no rodapé, além do OSM (gerar_roteiro.sh define FICHA_SAUDE; vazio = só OSM)
 FONTE_SAUDE = os.environ.get("FICHA_SAUDE", "CNES/DataSUS")
 FONTE_SAUDE = f"{FONTE_SAUDE}, " if FONTE_SAUDE else ""
-GRUPOS = [  # prefixo do nome no GPX -> título na ficha
-    ("PS", "Hospitais e pronto-socorros"), ("RESG", "Resgate e SAMU"), ("BOMB", "Bombeiros"),
-    ("POL", "Polícia"), ("POSTO", "Postos de combustível"),
+GRUPOS = [  # código do ponto -> título na ficha
+    ("PS", t("sheet.group.hospital")), ("RESG", t("sheet.group.rescue")), ("BOMB", t("sheet.group.fire")),
+    ("POL", t("sheet.group.police")), ("POSTO", t("sheet.group.fuel")),
 ]
 GRUPOS_P1 = GRUPOS[:4]  # postos vão para a página 3
-MESES = "jan fev mar abr mai jun jul ago set out nov dez".split()
+MESES = t("months").split()
+# Código interno de cada ponto, pelo campo <type> do GPX (roteiro.py gpx). O nome no aparelho vem traduzido
+# (PS/HOSP, AGUA/WATER...); GPX antigo, sem <type>, cai no prefixo do nome.
+TIPO_PREF = {"hospital": "PS", "policia": "POL", "bombeiros": "BOMB", "resgate": "RESG", "portaria": "PORT",
+             "estacionamento": "ESTAC", "agua": "AGUA", "abrigo": "ABRIGO", "camping": "CAMP", "cume": "CUME",
+             "combustivel": "POSTO", "saida": "SAIDA"}
+# Idioma de quem socorre (o do país do pacote, regions/<xx>/region.yaml "idioma"): o bloco de emergência da
+# página 1 se repete nele quando difere do idioma do usuário. Sem pacote, a cópia sai em inglês.
+LINGUA_LOCAL = "en"   # definido em main()
+
+
+def ler_pacote_env(work):
+    """WORK/pacote.env (regiao.py env, gravado por gerar_roteiro.sh): o pacote do país mesmo quando a ficha é
+    gerada de novo sozinha, sem as variáveis de ambiente da geração."""
+    import shlex
+    arq, vals = Path(work) / "pacote.env", {}
+    if arq.exists():
+        for linha in arq.read_text(encoding="utf-8").splitlines():
+            k, _, v = linha.partition("=")
+            if k.isidentifier():
+                try:
+                    vals[k] = " ".join(shlex.split(v))
+                except ValueError:
+                    pass
+    return vals
 
 
 def declinacao(lat, lon, alt_m=0.0, dia=None):
@@ -57,13 +83,13 @@ def declinacao(lat, lon, alt_m=0.0, dia=None):
 
 
 def graus(v):
-    return f"{abs(v):.1f}".replace(".", ",") + "°"
+    return i18n.decimal(abs(v), 1) + "°"
 
 
 def texto_declinacao(dec, dia):
     d, var, _ = dec
-    lado = "O (W)" if d < 0 else "L (E)"
-    return f"{graus(d)} {lado} em {MESES[dia.month - 1]}/{dia.year}", var
+    lado = t("sheet.dec.west") if d < 0 else t("sheet.dec.east")
+    return t("sheet.dec.when", val=graus(d), side=lado, month=MESES[dia.month - 1], year=dia.year), var
 
 
 def ler_env(arq):
@@ -85,8 +111,9 @@ def ler_gpx(arq):
         desc = (w.findtext("g:desc", "", NS) or "").strip()
         km = re.search(r"([\d.]+) km", desc)
         tel = re.search(r"tel:\s*([^;]+)", desc)
-        tipo = re.search(r"tipo:\s*([^;]+)", desc)   # tipo oficial (ex.: "hospital II-1, 24 h", "policlínica, puerta de urgencia")
+        tipo = re.search(r"(?:tipo|type):\s*([^;]+)", desc)   # tipo oficial (ex.: "hospital II-1, 24 h", "policlínica, puerta de urgencia")
         pref, _, resto = nome.partition(" ")
+        pref = TIPO_PREF.get((w.findtext("g:type", "", NS) or "").strip(), pref)
         resto = re.sub(r"\s[\d.]+km(\s\d+)?$", "", resto) if km else resto  # "policia 6.4km" -> "policia"
         pts.append({"pref": pref, "nome": resto or nome, "lat": float(w.get("lat")), "lon": float(w.get("lon")),
                     "km": float(km.group(1)) if km else None, "tel": tel.group(1).strip() if tel else "", "desc": desc,
@@ -114,14 +141,14 @@ class Relevo:
     feitos por relevo.py) e, na falta deles, o Viewfinder baixado pelo pyhgtmap em hgt_dir."""
     def __init__(self, hgt_dir, work=None):
         self.dir, self.cache = Path(hgt_dir), {}
-        self.blocos, self.credito = {}, "relevo Viewfinder Panoramas"
+        self.blocos, self.credito = {}, t("sheet.relief") + " Viewfinder Panoramas"
         arq = Path(work) / "relevo.txt" if work else None
         if arq and arq.exists():
             for linha in arq.read_text(encoding="utf-8").splitlines():
                 if linha.startswith("arquivo: "):
                     f = Path(linha[9:].strip()); self.blocos[f.name] = f
                 elif linha.startswith("credito: ") and linha[9:].strip():
-                    self.credito = linha[9:].strip().replace("Relevo: ", "relevo ")
+                    self.credito = linha[9:].strip().replace("Relevo: ", t("sheet.relief") + " ")
 
     def _tile(self, lat, lon):
         la, lo = math.floor(lat), math.floor(lon)
@@ -151,7 +178,15 @@ class Relevo:
         return (q[0, 0] * (1 - dx) * (1 - dy) + q[0, 1] * dx * (1 - dy) + q[1, 0] * (1 - dx) * dy + q[1, 1] * dx * dy)
 
 
-GENERICOS = {"hospital", "pronto socorro", "policia", "bombeiros", "guarita", "posto", "posto sem nome", "resgate"}
+# nomes que o roteiro.py dá a pontos sem nome no OSM (só o tipo), em todos os idiomas
+GENERICOS = {"hospital", "posto", "resgate"} | {
+    s.lower() for k in ("hospital", "clinic", "police", "fire_station", "ranger_station", "fuel_unnamed", "ambulance",
+                        "mountain_rescue") for s in i18n.todas(f"poi.{k}")}
+
+
+def e_nascente(nome):
+    """Ponto de água sem nome que o roteiro.py chamou de nascente (em qualquer idioma)."""
+    return any(nome.lower().startswith(s.lower()) for s in i18n.todas("poi.spring"))
 
 
 def sem_duplicata_generica(grupo):
@@ -201,14 +236,26 @@ def texto(fig, x, y, s, **kw):
 
 def pagina_emergencia(pdf, r, env, pts, resumo):
     fig = plt.figure(figsize=A4)
-    texto(fig, 0.06, 0.965, "FICHA DE EMERGÊNCIA", fontsize=20, weight="bold", color=VERMELHO)
+    # Quem socorre pode não ler o idioma do usuário: o bloco de emergência se repete no idioma do país
+    dup = (lambda k, **kw: t(k, lang=LINGUA_LOCAL, **kw)) if LINGUA_LOCAL != i18n.lingua() else None
+    titulo = t("sheet.p1.title")
+    texto(fig, 0.06, 0.965, titulo, fontsize=20, weight="bold", color=VERMELHO)
+    if dup and dup("sheet.p1.title") != titulo:
+        texto(fig, 0.06 + largura_texto(fig, titulo, 20) + 0.02, 0.958, dup("sheet.p1.title"), fontsize=12, weight="bold",
+              color=VERMELHO)
     texto(fig, 0.06, 0.93, r["nome"], fontsize=13, weight="bold")
-    texto(fig, 0.06, 0.908, f"{r.get('tipo', 'trekking')} · ficha gerada em {date.today():%d/%m/%Y}", fontsize=9, color=CINZA)
+    tipo_ = r.get("tipo", "trekking")
+    tipo_ = tipo_ if t(f"sheet.kind.{tipo_}").startswith("sheet.") else t(f"sheet.kind.{tipo_}")
+    texto(fig, 0.06, 0.908, t("sheet.p1.generated", kind=tipo_,
+                              date=date.today().strftime(t("date_format"))), fontsize=9, color=CINZA)
 
     # Bloco de contatos (a moldura acompanha o conteúdo)
     topo = 0.885
     y = topo - 0.018
-    texto(fig, 0.07, y, "SE EU ESTIVER INCONSCIENTE OU FERIDO, LIGUE PARA:", fontsize=12, weight="bold", color=VERMELHO)
+    texto(fig, 0.07, y, t("sheet.p1.call"), fontsize=12, weight="bold", color=VERMELHO)
+    if dup:
+        y -= 0.022
+        texto(fig, 0.07, y, dup("sheet.p1.call"), fontsize=10.5, weight="bold", color=VERMELHO)
     y -= 0.037
     contatos = []
     for i in range(1, 10):
@@ -221,21 +268,23 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
             texto(fig, 0.42, y, nome + (f"  ({rel})" if rel else ""), fontsize=12)
             y -= 0.032
     else:
-        texto(fig, 0.08, y, "CONTATOS NÃO PREENCHIDOS: preencha contatos.local.env e gere a ficha de novo.",
-              fontsize=11, weight="bold", color=VERMELHO)
+        texto(fig, 0.08, y, t("sheet.p1.no_contacts"), fontsize=11, weight="bold", color=VERMELHO)
         y -= 0.032
     y -= 0.006
-    titular = env.get("TITULAR_NOME")
-    texto(fig, 0.08, y, f"Portador da ficha: {titular}" if titular else "Portador da ficha: (nome não preenchido)",
-          fontsize=11, weight="bold")
+    titular = env.get("TITULAR_NOME") or t("sheet.p1.holder_missing")
+    rot_t = t("sheet.p1.holder") + (f" · {dup('sheet.p1.holder')}" if dup else "")
+    texto(fig, 0.08, y, f"{rot_t}: {titular}", fontsize=11, weight="bold")
     y -= 0.027
-    medicos = [("Tipo sanguíneo", "TITULAR_TIPO_SANGUINEO"), ("Alergias", "TITULAR_ALERGIAS"),
-               ("Condições de saúde", "TITULAR_CONDICOES"), ("Medicamentos", "TITULAR_MEDICAMENTOS"),
-               ("Plano de saúde", "TITULAR_PLANO_SAUDE")]
+    medicos = [("blood", "TITULAR_TIPO_SANGUINEO"), ("allergies", "TITULAR_ALERGIAS"),
+               ("conditions", "TITULAR_CONDICOES"), ("medication", "TITULAR_MEDICAMENTOS"),
+               ("insurance", "TITULAR_PLANO_SAUDE")]
     for rot, chave in medicos:
         if env.get(chave):
-            texto(fig, 0.08, y, f"{rot}:", fontsize=10, weight="bold")
+            texto(fig, 0.08, y, t(f"sheet.p1.{rot}") + ":", fontsize=10, weight="bold")
             texto(fig, 0.31, y, env[chave][:70], fontsize=10)
+            if dup:   # o rótulo no idioma de quem socorre, logo abaixo, menor
+                texto(fig, 0.08, y - 0.0145, dup(f"sheet.p1.{rot}"), fontsize=8, style="italic", color=CINZA)
+                y -= 0.011
             y -= 0.022
     base = y - 0.006
     fig.patches.append(plt.Rectangle((0.05, base), 0.90, topo - base, transform=fig.transFigure,
@@ -262,73 +311,72 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     y -= 0.07
 
     # Resumo do percurso
-    texto(fig, 0.06, y, "Percurso", fontsize=12, weight="bold"); y -= 0.026
+    texto(fig, 0.06, y, t("sheet.p1.route"), fontsize=12, weight="bold"); y -= 0.026
     carro = resumo.get("carro")
+    L_ = lambda k: t(f"sheet.label.{k}")
     linhas = [
-        ("Viagem", "de carro"),
-        ("Destino", f"{resumo['fim_nome']}  ({coord(*resumo['fim'])})"),
-        ("Altitude", resumo["altitude"]),
-        ("Combustível", resumo["combustivel"]),
+        (L_("trip"), t("sheet.p1.by_car")),
+        (L_("destination"), f"{resumo['fim_nome']}  ({coord(*resumo['fim'])})"),
+        (L_("altitude"), resumo["altitude"]),
+        (L_("fuel"), resumo["combustivel"]),
     ] if carro else [
-        ("Início", f"{resumo['ini_nome']}  ({coord(*resumo['ini'])})"),
-        ("Destino", f"{resumo['fim_nome']}  ({coord(*resumo['fim'])})"),
-        ("Distância", f"{resumo['km']:.1f} km" + (" de travessia (termina longe do início)" if resumo.get("volta") else " só ida")
-         + (f"; ATENÇÃO: {resumo['reta_km']:.1f} km em linha reta, sem trilha no OSM (o caminho real pode ser outro)"
-            if resumo.get("reta_km", 0) >= 0.1 else "")),
-        ("Altitude", resumo["altitude"]),
-        ("Água", resumo["agua"]),
-        ("Combustível", resumo["combustivel"]),
-    ] + ([("Fuga", resumo["fuga"])] if resumo.get("fuga") else [])
+        (L_("start"), f"{resumo['ini_nome']}  ({coord(*resumo['ini'])})"),
+        (L_("destination"), f"{resumo['fim_nome']}  ({coord(*resumo['fim'])})"),
+        (L_("distance"), f"{resumo['km']:.1f} km" + (t("sheet.p1.traverse") if resumo.get("volta") else t("sheet.p1.one_way"))
+         + (t("sheet.p1.straight", km=f"{resumo['reta_km']:.1f}") if resumo.get("reta_km", 0) >= 0.1 else "")),
+        (L_("altitude"), resumo["altitude"]),
+        (L_("water"), resumo["agua"]),
+        (L_("fuel"), resumo["combustivel"]),
+    ] + ([(L_("escape"), resumo["fuga"])] if resumo.get("fuga") else [])
     curados = {sem_acento_(pq["nome"]) for pq in resumo.get("parques") or []}
     for a_ in resumo.get("areas") or []:   # limites oficiais (areas_oficiais.py): em que área protegida a trilha passa
         if not any(sem_acento_(a_["nome"]) in c or c in sem_acento_(a_["nome"]) for c in curados):
-            linhas.append(("Área protegida", f"{a_['nome']}" + (f" ({a_['categoria']})" if a_.get("categoria")
+            linhas.append((L_("protected_area"), f"{a_['nome']}" + (f" ({a_['categoria']})" if a_.get("categoria")
                                                                   and a_["categoria"].lower() not in a_["nome"].lower() else "")
-                           + f" · fonte: {a_['fonte']}"))
+                           + t("sheet.p1.source", src=a_["fonte"])))
     for pq in resumo.get("parques") or []:
         c_ = pq.get("contatos") or {}
-        partes_ = [f"{pq['nome']}"] + [f"{rot} {c_[k]}" for k, rot in (("administracao", "adm."), ("whatsapp", "WhatsApp"))
+        partes_ = [f"{pq['nome']}"] + [f"{rot} {c_[k]}" for k, rot in (("administracao", t("sheet.p1.adm")), ("whatsapp", "WhatsApp"))
                                        if c_.get(k)]
         partes_ += [f"{pt_['nome']} {pt_.get('horario', '')}".strip() for pt_ in pq.get("portarias") or []]
-        linhas.append(("Parque", " · ".join(partes_) + " (regras na última página)"))
-    linhas += ([("Ida" if resumo.get("volta") else "Ida e volta", resumo["ida_volta"])] if resumo.get("ida_volta") else []) \
-      + ([("Volta", resumo["volta"])] if resumo.get("volta") else []) \
-      + ([("Mapa base", resumo["base"])] if resumo.get("base") else []) \
-      + ([("No aparelho", resumo["aparelho"])] if resumo.get("aparelho") else []) \
-      + ([("Declinação", "magnética " + texto_declinacao(resumo["dec"], date.today())[0] + " (rosa no mapa)")]
+        linhas.append((L_("park"), " · ".join(partes_) + t("sheet.p1.rules_last_page")))
+    atencao = L_("warning")
+    linhas += ([(L_("outbound") if resumo.get("volta") else L_("round_trip"), resumo["ida_volta"])] if resumo.get("ida_volta") else []) \
+      + ([(L_("return"), resumo["volta"])] if resumo.get("volta") else []) \
+      + ([(L_("base_map"), resumo["base"])] if resumo.get("base") else []) \
+      + ([(L_("on_device"), resumo["aparelho"])] if resumo.get("aparelho") else []) \
+      + ([(L_("declination"), t("sheet.p1.declination", txt=texto_declinacao(resumo["dec"], date.today())[0]))]
          if resumo.get("dec") else []) \
-      + ([("Atenção", resumo["falhas"])] if resumo.get("falhas") else [])
+      + ([(atencao, resumo["falhas"])] if resumo.get("falhas") else [])
     import textwrap
     # coluna dos valores logo depois do rótulo mais largo (ex.: "Área protegida:"), medido em negrito
     xv = max(0.20, 0.08 + max(largura_texto(fig, rot + ":", 9) for rot, _ in linhas) + 0.012)
     cab = int(98 * (0.94 - xv) / (0.94 - 0.20))
     for rot, val in linhas:
-        cor = {"color": VERMELHO} if rot == "Atenção" else {}   # fonte oficial que falhou nesta geração
+        cor = {"color": VERMELHO} if rot == atencao else {}   # fonte oficial que falhou nesta geração
         texto(fig, 0.08, y, rot + ":", weight="bold", **cor)
         for i, parte in enumerate(textwrap.wrap(val, cab) or [""]):
             texto(fig, xv, y, parte, **cor); y -= 0.02
 
     # Pontos de apoio: 3 por grupo se couber, senão 2
     y -= 0.012
-    texto(fig, 0.06, y, "Apoio mais próximo (distância em linha reta até " + ("o destino)" if carro else "a trilha)"),
-          fontsize=12, weight="bold")
+    texto(fig, 0.06, y, t("sheet.p1.support_car" if carro else "sheet.p1.support_trail"), fontsize=12, weight="bold")
     y -= 0.024
     km_ = lambda p: 99 if p["km"] is None else p["km"]   # 0.0 km (na própria trilha) é o mais perto, não "sem distância"
     grupos = [(t, sorted([p for p in pts if p["pref"] == pref], key=lambda p: km_(p))) for pref, t in GRUPOS_P1]
     grupos = [(t, sem_duplicata_generica(g)) for t, g in grupos if g]
     if not grupos:   # nada no OSM: diga isso e mostre ao menos as portarias/guarda-parques, se houver
-        texto(fig, 0.08, y, "Nenhum hospital, polícia, bombeiro ou resgate conhecido perto daqui: ligue para os números acima.",
-              fontsize=9, weight="bold", color=VERMELHO); y -= 0.024
+        texto(fig, 0.08, y, t("sheet.p1.no_support"), fontsize=9, weight="bold", color=VERMELHO); y -= 0.024
         port = sorted([p for p in pts if p["pref"] == "PORT"], key=lambda p: km_(p))
-        grupos = [("Portarias e guarda-parques", port)] if port else []
+        grupos = [(t("sheet.group.gates"), port)] if port else []
     else:   # guarda-parque junto da trilha (ex.: Torotoro, no início) também é apoio: rádio, primeiros socorros
         port = sorted([p for p in pts if p["pref"] == "PORT" and (km_(p)) <= 2], key=lambda p: km_(p))
         if port:
-            grupos.append(("Portarias e guarda-parques", port))
+            grupos.append((t("sheet.group.gates"), port))
     por = next((n for n in (3, 2, 1) if y - 0.045 - len(grupos) * (0.023 + n * 0.016) > 0), 1)
     for titulo, grupo in grupos:
         if y - 0.018 - 0.016 < 0.045:             # não cabe mais nada acima do rodapé
-            texto(fig, 0.08, y, "(mais pontos de apoio no GPX do roteiro)", fontsize=8, color=CINZA)
+            texto(fig, 0.08, y, t("sheet.p1.more_in_gpx"), fontsize=8, color=CINZA)
             break
         texto(fig, 0.08, y, titulo, fontsize=9.5, weight="bold", color=VERMELHO); y -= 0.018
         for p in grupo[:por]:
@@ -355,8 +403,7 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
             texto(fig, 0.80, y, coord(p["lat"], p["lon"]), fontsize=7.5, color=CINZA)
             y -= 0.016
         y -= 0.005
-    rodape(fig, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL), "
-           f"{FONTE_SAUDE}{CREDITO_RELEVO[0]}.")
+    rodape(fig, t("sheet.footer_sources", sources=f"{FONTE_SAUDE}{CREDITO_RELEVO[0]}"))
     pdf.savefig(fig); plt.close(fig)
 
 
@@ -382,7 +429,7 @@ def rodape(fig, s, largura=150):
     partes = textwrap.wrap(s, largura)[:2]
     for k, p in enumerate(partes):
         texto(fig, 0.06, 0.022 - 0.011 * k + (0.011 if len(partes) > 1 else 0), p, fontsize=6.5, color=CINZA)
-CREDITO_RELEVO = ["relevo Viewfinder Panoramas"]   # trocado em main() pelo relevo realmente usado
+CREDITO_RELEVO = [t("sheet.relief") + " Viewfinder Panoramas"]   # trocado em main() pelo relevo realmente usado
 LARANJA = "#d9822b"
 
 
@@ -410,10 +457,10 @@ MARROM = "#5d4037"
 def pagina_parque(fig, y, pq):
     """Bloco do parque (regions/br/dados/parques.yaml): contatos, portarias, regras e de onde veio a informação."""
     import textwrap
-    y = faixa(fig, y, f"PARQUE: {pq['nome']}"[:70], MARROM)
+    y = faixa(fig, y, t("sheet.park.title", name=pq["nome"])[:70], MARROM)
     c_ = pq.get("contatos") or {}
-    rot = {"administracao": "Administração", "whatsapp": "WhatsApp", "email": "E-mail", "telefone": "Telefone",
-           "emergencia": "Emergência"}
+    rot = {"administracao": t("sheet.park.adm"), "whatsapp": "WhatsApp", "email": "E-mail", "telefone": t("sheet.park.phone"),
+           "emergencia": t("sheet.park.emergency")}
     itens = [(rot.get(k, k.capitalize()), str(v)) for k, v in c_.items() if v]
     for i in range(0, len(itens), 2):
         for j, (k, v) in enumerate(itens[i:i + 2]):
@@ -423,18 +470,18 @@ def pagina_parque(fig, y, pq):
     for pt_ in pq.get("portarias") or []:
         texto(fig, 0.07, y, pt_["nome"], fontsize=9.5, weight="bold", color=MARROM)
         texto(fig, 0.45, y, pt_.get("horario") or "", fontsize=9)
-        texto(fig, 0.66, y, coord(float(pt_["lat"]), float(pt_["lon"])) + (" (aprox.)" if pt_.get("coord_aproximada") else ""),
+        texto(fig, 0.66, y, coord(float(pt_["lat"]), float(pt_["lon"])) + (t("sheet.park.approx") if pt_.get("coord_aproximada") else ""),
               fontsize=8, family="DejaVu Sans Mono"); y -= 0.017
         if pt_.get("endereco"):
             texto(fig, 0.09, y, pt_["endereco"], fontsize=8.5, color=CINZA); y -= 0.017
     if pq.get("regras"):
-        for i, parte in enumerate(textwrap.wrap("Regras: " + pq["regras"], 110)):
+        for i, parte in enumerate(textwrap.wrap(t("sheet.park.rules") + pq["regras"], 110)):
             texto(fig, 0.07, y, parte, fontsize=8.5, weight="bold" if i == 0 else "normal"); y -= 0.016
-    fonte = f"Verificado em {pq.get('verificado_em', '?')}"
+    fonte = t("sheet.park.verified", date=pq.get("verificado_em", "?"))
     if pq.get("confiabilidade"):
         fonte += f" · {pq['confiabilidade']}"
     if pq.get("fontes"):
-        fonte += f" · {len(pq['fontes'])} fonte(s) em regions/br/dados/parques.yaml"
+        fonte += " · " + tn("sheet.park.sources", len(pq["fontes"]))
     texto(fig, 0.07, y, fonte, fontsize=7.5, color=VERMELHO); y -= 0.024
     return y
 
@@ -814,12 +861,12 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     if len(t_ida) < 2:
         return False
     fig = plt.figure(figsize=A4)
-    texto(fig, 0.06, 0.975, f"{r['nome']}: mapa geral da viagem", fontsize=12, weight="bold")
+    texto(fig, 0.06, 0.975, t("sheet.p2.title", name=r["nome"]), fontsize=12, weight="bold")
     hm = lambda mi: f"{int(mi) // 60}h{int(mi) % 60:02d}"
-    sub = f"ida {iv.get('km', km_de(ida)[-1]):.0f} km de carro, ~{hm(iv.get('min', 0))}"
+    sub = t("sheet.p2.sub_out", km=f"{iv.get('km', km_de(ida)[-1]):.0f}", time=hm(iv.get("min", 0)))
     if ivv:
-        sub += f"; volta {ivv['km']:.0f} km, ~{hm(ivv['min'])} (sai do fim da trilha)"
-    texto(fig, 0.06, 0.955, sub + f"; sem os {SAIDA_OCULTA_KM} km em volta da casa (privacidade).",
+        sub += t("sheet.p2.sub_back", km=f"{ivv['km']:.0f}", time=hm(ivv["min"]))
+    texto(fig, 0.06, 0.955, sub + t("sheet.p2.sub_privacy", km=SAIDA_OCULTA_KM),
           fontsize=8 if ivv else 8.5, color=CINZA)
     ax = fig.add_axes([0.06, 0.36, 0.90, 0.58])
     # Pontos de apoio das duas pernas, sem repetir e longe da casa
@@ -834,10 +881,10 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     cidades = juntar(iv.get("cidades"), ivv.get("cidades"), iv.get("cidades_percorridas"), ivv.get("cidades_percorridas"))
     hosp = juntar([dict(h, perna="ida") for h in iv.get("hospitais", [])],
                   [dict(h, perna="volta") for h in ivv.get("hospitais", [])])
-    destaques = [(iv.get("ultimo_posto"), "ÚLTIMO POSTO (ida, km {km:.0f})", "D", LARANJA, "último posto (ida)"),
-                 (ivv.get("primeiro_posto"), "PRIMEIRO POSTO (volta, km {km:.0f})", "D", "#8e44ad", "primeiro posto (volta)"),
-                 (iv.get("inicio_terra"), "terra (ida, km {km:.0f})", "v", "#7a5230", "início da terra"),
-                 (ivv.get("fim_terra"), "fim da terra (volta, km {km:.0f})", "^", "#7a5230", "fim da terra (volta)")]
+    destaques = [(iv.get("ultimo_posto"), t("sheet.p2.last_fuel"), "D", LARANJA, t("sheet.p2.leg_last_fuel")),
+                 (ivv.get("primeiro_posto"), t("sheet.p2.first_fuel"), "D", "#8e44ad", t("sheet.p2.leg_first_fuel")),
+                 (iv.get("inicio_terra"), t("sheet.p2.dirt"), "v", "#7a5230", t("sheet.p2.leg_dirt")),
+                 (ivv.get("fim_terra"), t("sheet.p2.dirt_end"), "^", "#7a5230", t("sheet.p2.leg_dirt_end"))]
     destaques = [d_ for d_ in destaques if d_[0] and "lat" in d_[0] and longe(d_[0]["lon"], d_[0]["lat"])]
     todos = t_ida + t_vol + (trilha or []) + [(q["lon"], q["lat"]) for q in cidades + hosp] \
         + [(d_[0]["lon"], d_[0]["lat"]) for d_ in destaques]
@@ -872,28 +919,28 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     # Volta: só onde ela sai da estrada da ida (onde coincidem, uma linha só, para o roxo não parecer outra coisa)
     trechos_v, junto = trechos_proprios(t_vol, t_ida)
     if not t_vol:
-        rot_ida = "trajeto de carro"
+        rot_ida = t("sheet.p2.leg_drive")
     elif not trechos_v:
-        rot_ida = "ida e volta de carro (mesma estrada)"
+        rot_ida = t("sheet.p2.leg_same_road")
     elif junto >= 0.2:
-        rot_ida = "ida de carro (e volta, onde não há roxo)"
+        rot_ida = t("sheet.p2.leg_out_partly")
     else:
-        rot_ida = "ida de carro"
+        rot_ida = t("sheet.p2.leg_out")
     ax.plot([c[0] for c in t_ida], [c[1] for c in t_ida], color=VERMELHO, linewidth=2.2, zorder=3, label=rot_ida)
     for n, tr in enumerate(trechos_v):
         ax.plot([c[0] for c in tr], [c[1] for c in tr], color="#8e44ad", linewidth=2.2, linestyle="--", zorder=3,
-                label=None if n else ("volta de carro (outro caminho)" if junto >= 0.2 else "volta de carro"))
+                label=None if n else (t("sheet.p2.leg_back_other") if junto >= 0.2 else t("sheet.p2.leg_back")))
     if trilha:
-        ax.plot([c[0] for c in trilha], [c[1] for c in trilha], color="green", linewidth=2.6, zorder=4, label="trilha")
+        ax.plot([c[0] for c in trilha], [c[1] for c in trilha], color="green", linewidth=2.6, zorder=4, label=t("sheet.leg.trail"))
     fio(ax, t_ida[0], pos["saida"], "green")
-    ax.plot(*pos["saida"], "o", color="green", markersize=9, markeredgecolor="white", zorder=5, label="saída")
+    ax.plot(*pos["saida"], "o", color="green", markersize=9, markeredgecolor="white", zorder=5, label=t("sheet.p2.leg_departure"))
     # Rótulos por ordem de importância: início e fim da trilha, postos e terra, hospitais, saída e, por último, cidades
     fio(ax, dest, pos["dest"], "black")
-    ax.plot(*pos["dest"], "s", color="black", markersize=9, zorder=5, label="início da trilha" if trilha else "destino")
+    ax.plot(*pos["dest"], "s", color="black", markersize=9, zorder=5, label=t("sheet.leg.trailhead") if trilha else t("sheet.leg.destination"))
     rotulo_dentro(ax, pos["dest"], resumo["ini_nome" if trilha else "fim_nome"][:32], lim, fontsize=8.5, weight="bold", zorder=6)
     if fim_t:
         fio(ax, fim_t, pos["fim"], "#8e44ad")
-        ax.plot(*pos["fim"], "s", color="#8e44ad", markersize=9, zorder=5, label="fim da trilha")
+        ax.plot(*pos["fim"], "s", color="#8e44ad", markersize=9, zorder=5, label=t("sheet.leg.trail_end"))
         rotulo_dentro(ax, pos["fim"], resumo["fim_nome"][:32], lim, fontsize=8.5, weight="bold", color="#8e44ad", zorder=6)
     for c in cidades:
         ax.plot(c["lon"], c["lat"], "o", color="#555555", markersize=4 if not c["cidade"] else 6, zorder=4)
@@ -908,9 +955,9 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
         xy = pos[("h", i - 1)]
         fio(ax, (h["lon"], h["lat"]), xy, "#c0392b")
         ax.plot(*xy, "P", color="#c0392b", markersize=10, markeredgecolor="white", zorder=5,
-                label="hospital" if i == 1 else None)
+                label=t("sheet.leg.hospital") if i == 1 else None)
         rotulo_dentro(ax, xy, h["id"], lim, fontsize=8, weight="bold", color="#c0392b", zorder=6)
-    rotulo_dentro(ax, pos["saida"], "saída (região de origem)", lim, fontsize=8, weight="bold", color="green", zorder=6)
+    rotulo_dentro(ax, pos["saida"], t("sheet.p2.departure"), lim, fontsize=8, weight="bold", color="green", zorder=6)
     # Cidades por último: só onde não cobrem o que importa (postos, hospitais, início e fim)
     for c in cidades:
         rotulo_dentro(ax, (c["lon"], c["lat"]), c["nome"][:22], lim, fontsize=7, color="#333333", zorder=6,
@@ -936,12 +983,12 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     linhas_c = []
     if c_ida or c_vol:
         if not ivv:
-            linhas_c.append(("Cidades pelo caminho: ", c_ida))
+            linhas_c.append((t("sheet.p2.towns"), c_ida))
         else:
-            linhas_c.append(("Cidades pelo caminho, ida: ", c_ida))
-            linhas_c.append(("volta: ", ["as mesmas, na ordem inversa"] if c_vol == c_ida[::-1] else c_vol))
+            linhas_c.append((t("sheet.p2.towns_out"), c_ida))
+            linhas_c.append((t("sheet.p2.towns_back"), [t("sheet.p2.towns_same")] if c_vol == c_ida[::-1] else c_vol))
     for cab, lst in linhas_c:
-        txt = cab + (" · ".join(lst) if lst else "nenhuma cidade no caminho")
+        txt = cab + (" · ".join(lst) if lst else t("sheet.p2.no_towns"))
         palavras, atual = txt.split(" "), ""
         for w_ in palavras:            # quebra em linhas que caibam na página
             if atual and largura_texto(fig, atual + " " + w_, 7.5) > 0.86:
@@ -952,22 +999,22 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     if linhas_c:
         y -= 0.006
     # Lista de hospitais
-    texto(fig, 0.06, y, "Hospitais e pronto-socorros pelo caminho (o mais perto da via em cada trecho de 30 km)",
-          fontsize=10, weight="bold", color="#c0392b"); y -= 0.022
-    for x, cab in ((0.07, "nº"), (0.12, "nome"), (0.50, "km / da via"), (0.65, "telefone"), (0.82, "coordenadas")):
+    texto(fig, 0.06, y, t("sheet.p2.hospitals"), fontsize=10, weight="bold", color="#c0392b"); y -= 0.022
+    for x, cab in ((0.07, t("sheet.col.no")), (0.12, t("sheet.col.name")), (0.50, t("sheet.col.km_road")),
+                   (0.65, t("sheet.col.phone")), (0.82, t("sheet.col.coords"))):
         texto(fig, x, y, cab, fontsize=7.5, color=CINZA)
     y -= 0.017
     cabem = max(1, int((y - 0.045) / 0.017) + 1)
     for h in hosp[:min(14, cabem)]:
         texto(fig, 0.07, y, h["id"], fontsize=9, weight="bold", color="#c0392b")
         texto(fig, 0.12, y, h["nome"][:42], fontsize=8.5)
-        texto(fig, 0.50, y, f"{h['perna']} {h['km']:.0f} · {h['dist_m'] / 1000:.1f}", fontsize=8.5)
+        texto(fig, 0.50, y, f"{t('sheet.p2.leg_' + h['perna'])} {h['km']:.0f} · {h['dist_m'] / 1000:.1f}", fontsize=8.5)
         texto(fig, 0.65, y, (h["tel"] or "-")[:17], fontsize=8)
         texto(fig, 0.82, y, coord(h["lat"], h["lon"]), fontsize=7.5, color=CINZA)
         y -= 0.017
     if not hosp:
-        texto(fig, 0.07, y, "nenhum hospital conhecido perto da via", fontsize=8.5)
-    texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Fontes: OpenStreetMap (© colaboradores do OSM, ODbL)" + (f", {FONTE_SAUDE[:-2]}." if FONTE_SAUDE else "."), fontsize=6.5, color=CINZA)
+        texto(fig, 0.07, y, t("sheet.p2.no_hospital"), fontsize=8.5)
+    texto(fig, 0.06, 0.022, t("sheet.footer_osm") + (f", {FONTE_SAUDE[:-2]}." if FONTE_SAUDE else "."), fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
     return True
 
@@ -977,8 +1024,9 @@ SECO_KM = 5.0   # trecho sem água conhecida maior que isso é destacado
 
 def trechos_secos(na, total):
     """Trechos da trilha sem água conhecida maiores que SECO_KM: (km_ini, km_fim, de, até)."""
-    nm = lambda p: "nascente" if p["nome"].startswith("nascente") else p["nome"]
-    marcos = [(0.0, "o início")] + [(p["ao_longo"], f"água {p['id']} ({nm(p)})") for p in na] + [(total, "o fim")]
+    nm = lambda p: t("poi.spring") if e_nascente(p["nome"]) else p["nome"]
+    marcos = [(0.0, t("sheet.water.the_start"))] + [(p["ao_longo"], t("sheet.water.mark", id=p["id"], name=nm(p))) for p in na] \
+        + [(total, t("sheet.water.the_end"))]
     return [(a[0], b[0], a[1], b[1]) for a, b in zip(marcos, marcos[1:]) if b[0] - a[0] > SECO_KM]
 
 
@@ -987,7 +1035,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     carro = resumo.get("carro")
     ref = resumo["ref"]                     # início da trilha, ou o destino na viagem de carro
     fig = plt.figure(figsize=A4)
-    texto(fig, 0.06, 0.982, f"{r['nome']}: " + ("mapa do destino e perfil da viagem" if carro else "mapa da trilha e perfil"),
+    texto(fig, 0.06, 0.982, f"{r['nome']}: " + (t("sheet.p3.title_car") if carro else t("sheet.p3.title_trail")),
           fontsize=12, weight="bold")   # um pouco acima das outras páginas: cabe uma linha de aviso sobre a moldura
 
     # Água: posição ao longo da trilha
@@ -1012,7 +1060,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         if p["pref"] == "ABRIGO" and not carro:
             k, d = na_trilha(p, coords, km)
             abrigos.append(dict(p, ao_longo=k, dist=d, alt=relevo.altura(p["lat"], p["lon"]),
-                                verificado="não verificado" not in p["desc"], reserva="reserva" in p["desc"]))
+                                verificado=not any(s in p["desc"] for s in i18n.todas("gpx.unverified")),
+                                reserva=any(s in p["desc"] for s in i18n.todas("gpx.booking"))))
     abrigos.sort(key=lambda p: (p["dist"] > 1.0, p["ao_longo"] if p["dist"] <= 1.0 else p["dist"]))
     for i, p in enumerate(abrigos, 1):
         p["id"] = f"A{i}"
@@ -1043,24 +1092,24 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         x0, x1, y0, y1 = min(xs) - mk, max(xs) + mk, min(ys) - mk, max(ys) + mk
         if len(fim) > 1:
             ax.plot([c[0] for c, _ in fim], [c[1] for c, _ in fim], color=VERMELHO, linewidth=2.2, zorder=3,
-                    label="trajeto de carro (fim)")
+                    label=t("sheet.p3.leg_drive_end"))
             (lx, ly), k0 = fim[0]
             ax.plot(lx, ly, "o", color=VERMELHO, markersize=7, markeredgecolor="white", zorder=4)
             if not (u and "lat" in u and dist_km((lx, ly), (u["lon"], u["lat"])) < 2):   # longe do último posto
-                adiados.append(((lx, ly), f"km {k0:.0f} da ida (vindo de casa)", dict(fontsize=7, weight="bold", color=VERMELHO)))
+                adiados.append(((lx, ly), t("sheet.p3.km_from_home", km=f"{k0:.0f}"), dict(fontsize=7, weight="bold", color=VERMELHO)))
         if u and k_ini <= u["km"]:
             ax.plot(u["lon"], u["lat"], "D", color=LARANJA, markersize=11, markeredgecolor="black", zorder=5,
-                    label="último posto")
-            adiados.append(((u["lon"], u["lat"]), f"ÚLTIMO POSTO km {u['km']:.0f}\n{u['nome'][:24]}",
+                    label=t("sheet.p3.leg_last_fuel"))
+            adiados.append(((u["lon"], u["lat"]), t("sheet.p3.last_fuel", km=f"{u['km']:.0f}") + f"\n{u['nome'][:24]}",
                             dict(fontsize=7.5, weight="bold", color=LARANJA)))
-        ax.plot(ref[0], ref[1], "s", color="black", markersize=9, zorder=4, label="destino")
+        ax.plot(ref[0], ref[1], "s", color="black", markersize=9, zorder=4, label=t("sheet.leg.destination"))
     else:
         xs, ys = [c[0] for c in coords], [c[1] for c in coords]
         margem = 0.015
         x0, x1, y0, y1 = min(xs) - 0.012, max(xs) + 0.012, min(ys) - margem, max(ys) + margem
-        ax.plot(xs, ys, color=VERMELHO, linewidth=2.2, zorder=3, label="trilha")
-        ax.plot(xs[0], ys[0], "o", color="green", markersize=9, zorder=4, label="início")
-        ax.plot(xs[-1], ys[-1], "s", color="black", markersize=8, zorder=4, label="destino")
+        ax.plot(xs, ys, color=VERMELHO, linewidth=2.2, zorder=3, label=t("sheet.leg.trail"))
+        ax.plot(xs[0], ys[0], "o", color="green", markersize=9, zorder=4, label=t("sheet.leg.start"))
+        ax.plot(xs[-1], ys[-1], "s", color="black", markersize=8, zorder=4, label=t("sheet.leg.destination"))
     # Aspecto real (sem achatar): o recorte cresce no sentido que sobra para preencher a caixa
     esc = 1 / math.cos(math.radians((y0 + y1) / 2))
     alvo = (0.655 * A4[1]) / (0.90 * A4[0])          # altura/largura da caixa do mapa
@@ -1071,7 +1120,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect(esc, adjustable="box")
     # Limite da área protegida oficial (areas_oficiais.py), tracejado, quando passa pelo mapa
     from shapely.geometry import box as caixa_, shape as forma_
-    vis_, rot_lim = caixa_(x0, y0, x1, y1), "limite da área protegida"
+    vis_, rot_lim = caixa_(x0, y0, x1, y1), t("sheet.p3.leg_boundary")
     for g_ in filter(None, resumo.get("areas_geo") or []):
         borda = forma_(g_).boundary.intersection(vis_)
         for l_ in getattr(borda, "geoms", [borda]):
@@ -1082,8 +1131,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     if rot_lim:                                   # nenhum limite na janela: o mapa inteiro pode estar dentro da área
         for g_, pr_ in zip(resumo.get("areas_geo") or [], resumo.get("areas") or []):
             if g_ and forma_(g_).contains(vis_):   # aviso sob o título, fora da legenda (lá parecia um item solto)
-                texto(fig, 0.06, 0.953, va="bottom", s=f"Toda a área deste mapa fica dentro da área protegida {pr_.get('nome', '')}"
-                      + " (o limite está fora do quadro).", fontsize=7.5, color="#2e7d32")   # logo acima da moldura (0,95)
+                texto(fig, 0.06, 0.953, va="bottom", s=t("sheet.p3.all_inside", name=pr_.get("nome", "")),
+                      fontsize=7.5, color="#2e7d32")   # logo acima da moldura (0,95)
                 break
     # Rosa e declinação no canto de cima com menos traçado (direita, se empatar)
     no_canto = lambda dir_: sum(1 for c in coords if y0 + (y1 - y0) * 0.66 <= c[1] <= y1 and
@@ -1097,7 +1146,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     cumes = [p for p in pts if p["pref"] == "CUME" and dentro_(p)]
     ax._rotulos.linha(coords)                     # rótulos evitam ficar sobre a trilha (ou a estrada)
     # Caminho de cada saída de fuga, do traçado até a estrada (saidas.json, roteiro.py saidas), tracejado verde
-    rot_cam = "caminho de fuga até a estrada"
+    rot_cam = t("sheet.p3.leg_escape_path")
     for sa in resumo.get("saidas") or []:
         cam = sa.get("caminho") or []
         if len(cam) > 1 and sa.get("ate_estrada_km", 0) >= 0.1:
@@ -1108,7 +1157,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     # Marcadores vizinhos demais se afastam: início, destino, postos da estrada e cumes ficam no lugar;
     # água, abrigo, combustível e saídas se afastam um do outro (e de um cume embaixo) só o necessário
     saidas = [(i, sa) for i, sa in enumerate(resumo.get("saidas") or [], 1) if dentro_(sa)]
-    grupos = ((agua, AZUL, "o", "água"), (abrigos, MARROM, "p", "abrigo"), (perto, LARANJA, "D", "combustível"))
+    grupos = ((agua, AZUL, "o", t("sheet.leg.water")), (abrigos, MARROM, "p", t("sheet.leg.shelter")),
+              (perto, LARANJA, "D", t("sheet.leg.fuel")))
     itens = [("ref", tuple(ref), 5, False), ("ini", tuple(coords[0]), 5, False)] \
         + ([] if carro else [("fim", tuple(coords[-1]), 5, False)]) \
         + [(("a", n), xy, 6, False) for n, (xy, _, _) in enumerate(adiados)] \
@@ -1124,7 +1174,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         rotulo_dentro(ax, xy, t_, None, zorder=6, **kw)
     if cumes:
         ax.plot([pos[("c", n)][0] for n in range(len(cumes))], [pos[("c", n)][1] for n in range(len(cumes))], "^",
-                color="#7a5230", markersize=7, markeredgecolor="white", zorder=4.5, label="cume (nome do OSM)")
+                color="#7a5230", markersize=7, markeredgecolor="white", zorder=4.5, label=t("sheet.p3.leg_peak"))
     for g, (grupo, cor, mk, rot) in enumerate(grupos):
         vis = [(n, p) for n, p in enumerate(grupo) if dentro_(p)]
         if vis:
@@ -1140,7 +1190,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         q = pos[("s", i)]
         fio(ax, (sa["lon"], sa["lat"]), q, "#2e7d32")
         ax.plot(*q, "X", color="#2e7d32", markersize=10, markeredgecolor="white", zorder=5,
-                label="saída de fuga (trilha que leva a uma estrada)" if n == 0 else None)
+                label=t("sheet.p3.leg_escape") if n == 0 else None)
         rotulo_dentro(ax, q, f"S{i}", None, fontsize=8, weight="bold", color="#2e7d32", zorder=6)
     # Postos fora do mapa: seta na borda apontando para eles, com a distância até o início
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -1149,8 +1199,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         if x0 <= p["lon"] <= x1 and y0 <= p["lat"] <= y1:
             continue
         dx, dy = (p["lon"] - cx), (p["lat"] - cy) * esc
-        t = min(((x1 - cx) * 0.92) / abs(dx) if dx else 9e9, ((y1 - cy) * esc * 0.92) / abs(dy) if dy else 9e9)
-        bx, by = cx + dx * t, cy + dy * t / esc
+        f_ = min(((x1 - cx) * 0.92) / abs(dx) if dx else 9e9, ((y1 - cy) * esc * 0.92) / abs(dy) if dy else 9e9)
+        bx, by = cx + dx * f_, cy + dy * f_ / esc
         ux, uy = dx / math.hypot(dx, dy), dy / math.hypot(dx, dy)
         d0 = dist_km(ref, (p["lon"], p["lat"]))
         nome_ = re.sub(r"(?i)^estaci[oó]n de servicios?\s*", "E.S. ", p["nome"]).strip()   # "E.S. Mizque" cabe inteiro
@@ -1202,10 +1252,11 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
                   ha="right" if d < 0 else "left", va="center", fontsize=9, color=VERMELHO, weight="bold")
         txt, _ = texto_declinacao(dec, date.today())
         oeste = d < 0
-        dica = (f"Bússola: verdadeiro = magnético − {graus(d)}; magnético = verdadeiro + {graus(d)}" if oeste
-                else f"Bússola: verdadeiro = magnético + {graus(d)}; magnético = verdadeiro − {graus(d)}")
-        ax.text(0.985 if rosa_dir else 0.015, 0.765, f"Declinação magnética: {txt}\nvariação ~{f"{abs(var) * 60:.{0 if abs(var) * 60 >= 1 else 1}f}".replace(".", ",")}′/ano para "
-                f"{'oeste' if var < 0 else 'leste'} · {modelo}\n{dica}", transform=ax.transAxes, ha="right" if rosa_dir else "left", va="top",
+        dica = t("sheet.p3.compass_west" if oeste else "sheet.p3.compass_east", deg=graus(d))
+        var_ = i18n.decimal(abs(var) * 60, 0 if abs(var) * 60 >= 1 else 1)
+        ax.text(0.985 if rosa_dir else 0.015, 0.765, t("sheet.p3.declination", txt=txt, var=var_,
+                dir=t("sheet.p3.west") if var < 0 else t("sheet.p3.east"), model=modelo) + f"\n{dica}",
+                transform=ax.transAxes, ha="right" if rosa_dir else "left", va="top",
                 fontsize=7, color=VERMELHO, bbox=dict(facecolor="white", alpha=0.6, edgecolor="none", pad=2), zorder=2.5)   # sob a trilha (zorder 3): o texto nunca esconde o traçado
 
     # Perfil com a água marcada
@@ -1222,34 +1273,35 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
                 ax2.annotate(p["id"], (p["ao_longo"], a_), fontsize=8, weight="bold", color=AZUL,
                              xytext=(0, 8), textcoords="offset points", ha="center")
     ax2.set_xlim(-km[-1] * 0.02, km[-1] * 1.03)   # folga à esquerda: o rótulo da água no km 0 não corta
-    ax2.set_xlabel("km desde a partida (viagem de carro)" if carro else "km desde o início", fontsize=7, labelpad=1); ax2.set_ylabel("m", fontsize=7)
+    ax2.set_xlabel(t("sheet.p3.x_car") if carro else t("sheet.p3.x_trail"), fontsize=7, labelpad=1); ax2.set_ylabel("m", fontsize=7)
     ax2.tick_params(labelsize=7); ax2.grid(True, linewidth=0.4, alpha=0.6)
-    ax2.set_title("perfil: " + resumo["altitude"], fontsize=7, loc="left")
-    lista = " · ".join(f"{p['id']}: km {p['ao_longo']:.1f}" + (" (ÚLTIMA)" if p.get("ultima") else "")
+    ax2.set_title(t("sheet.p3.profile") + resumo["altitude"], fontsize=7, loc="left")
+    lista = " · ".join(f"{p['id']}: km {p['ao_longo']:.1f}" + (t("sheet.p3.last_mark") if p.get("ultima") else "")
                        for p in agua if p["dist"] <= 1.0)
     if carro:
-        texto(fig, 0.06, 0.075, "Combustível perto do destino e na estrada: na última página. Mapa da viagem inteira: página 2.", fontsize=9, weight="bold", color=LARANJA)
+        texto(fig, 0.06, 0.075, t("sheet.p3.car_note"), fontsize=9, weight="bold", color=LARANJA)
     else:
         if not lista:
-            texto(fig, 0.06, 0.075, "Água: nenhum ponto a até 1 km da trilha" + (
-                f"; o mais perto fica a {min(p['dist'] for p in agua):.1f} km (lista na página seguinte)" if agua else ""),
+            texto(fig, 0.06, 0.075, t("sheet.p3.no_water") + (
+                t("sheet.p3.nearest_water", km=f"{min(p['dist'] for p in agua):.1f}") if agua else ""),
                 fontsize=9, weight="bold", color=AZUL)
         else:   # cabe na largura da página: quebra em até 2 linhas e, se ainda sobrar, manda para a tabela
-            itens = ["Água na trilha:"] + lista.split(" · ")
+            cab_ = t("sheet.p3.water_on_trail")
+            itens = [cab_] + lista.split(" · ")
             linhas_ = [[]]
             for k, it in enumerate(itens):
-                resto = f"… (+{len(itens) - k - 1} na tabela)" if len(linhas_) == 2 and k < len(itens) - 1 else ""
+                resto = t("sheet.p3.more_in_table", n=len(itens) - k - 1) if len(linhas_) == 2 and k < len(itens) - 1 else ""
                 if linhas_[-1] and largura_texto(fig, " · ".join(linhas_[-1] + [it] + ([resto] if resto else [])), 9) > 0.86:
                     if len(linhas_) == 2:
-                        linhas_[-1].append(f"… (+{len(itens) - k} na tabela)")
+                        linhas_[-1].append(t("sheet.p3.more_in_table", n=len(itens) - k))
                         break
                     linhas_.append([])
                 linhas_[-1].append(it)
             for k, l in enumerate(linhas_):
-                s = " · ".join(l).replace("Água na trilha: · ", "Água na trilha: ").replace(" · …", " …")
+                s = " · ".join(l).replace(f"{cab_} · ", f"{cab_} ").replace(" · …", " …")
                 texto(fig, 0.06, 0.088 - 0.016 * k if len(linhas_) > 1 else 0.075, s, fontsize=9, weight="bold", color=AZUL)
-        texto(fig, 0.06, 0.052, "Tabelas de água, rotas de fuga e combustível na página seguinte.", fontsize=8.5, color=CINZA)
-    texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Distâncias em linha reta.", fontsize=6.5, color=CINZA)
+        texto(fig, 0.06, 0.052, t("sheet.p3.tables_next"), fontsize=8.5, color=CINZA)
+    texto(fig, 0.06, 0.022, t("sheet.footer_coords"), fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
 
     # Página 3: tabelas de água e combustível
@@ -1259,22 +1311,21 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         nonlocal fig
         if y - precisa > 0.05:
             return y
-        texto(fig, 0.06, 0.022, "Continua na próxima página.", fontsize=6.5, color=CINZA)
+        texto(fig, 0.06, 0.022, t("sheet.p4.continues"), fontsize=6.5, color=CINZA)
         pdf.savefig(fig); plt.close(fig)
         fig = plt.figure(figsize=A4)
-        texto(fig, 0.06, 0.975, f"{r['nome']}: continuação", fontsize=12, weight="bold")
+        texto(fig, 0.06, 0.975, t("sheet.p4.continued", name=r["nome"]), fontsize=12, weight="bold")
         return 0.955
-    texto(fig, 0.06, 0.975, f"{r['nome']}: " + ("combustível" if carro else "água e combustível"), fontsize=12, weight="bold")
+    texto(fig, 0.06, 0.975, f"{r['nome']}: " + (t("sheet.p4.title_car") if carro else t("sheet.p4.title_trail")), fontsize=12, weight="bold")
     y = 0.955 + 0.005
     for pq in resumo.get("parques") or []:
         y = pagina_parque(fig, y - 0.005, pq) + 0.005
     if not carro:
-        y = faixa(fig, y - 0.005, f"ÁGUA NA TRILHA ({len(agua)} ponto{'s' if len(agua) > 1 else ''})" if agua
-                  else "ÁGUA NA TRILHA: nenhum ponto conhecido, leve toda a água", AZUL)
+        y = faixa(fig, y - 0.005, tn("sheet.p4.water_band", len(agua)) if agua else t("sheet.p4.water_none"), AZUL)
     if agua:
         def cabecalho(y):
-            for x, cab in ((0.07, "nº"), (0.12, "nome"), (0.37, "km na trilha / distância"), (0.56, "próxima água"),
-                           (0.69, "altitude"), (0.78, "coordenadas")):
+            for x, cab in ((0.07, t("sheet.col.no")), (0.12, t("sheet.col.name")), (0.37, t("sheet.col.km_trail")),
+                           (0.56, t("sheet.col.next_water")), (0.69, t("sheet.col.altitude")), (0.78, t("sheet.col.coords"))):
                 texto(fig, x, y, cab, fontsize=8, color=CINZA)
             return y - 0.018
         y = cabecalho(y)
@@ -1282,9 +1333,9 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         for p in tabela:
             if y - 0.045 < 0.05:   # não cabe: continua na página seguinte, com o cabeçalho
                 y = cabecalho(quebra(y, 1.0) - 0.01)
-            nome = "nascente sem nome" if p["nome"].startswith("nascente") else p["nome"]
-            onde = (f"km {p['ao_longo']:.1f} · a {p['dist'] * 1000:.0f} m" if p["dist"] <= 1.0
-                    else f"fora da trilha, a {p['dist']:.1f} km")
+            nome = t("sheet.p4.unnamed_spring") if e_nascente(p["nome"]) else p["nome"]
+            onde = (t("sheet.p4.at_km", km=f"{p['ao_longo']:.1f}", m=f"{p['dist'] * 1000:.0f}") if p["dist"] <= 1.0
+                    else t("sheet.p4.off_trail", km=f"{p['dist']:.1f}"))
             altura = "" if math.isnan(p["alt"]) else f"{p['alt']:.0f} m"
             texto(fig, 0.07, y, p["id"], fontsize=10, weight="bold", color=AZUL)
             texto(fig, 0.12, y, nome[:30], fontsize=10 if p.get("ultima") else 9.5,
@@ -1292,40 +1343,40 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             texto(fig, 0.37, y, onde, fontsize=9)
             if p.get("proxima") is not None:
                 seco = p["proxima"] > SECO_KM
-                texto(fig, 0.56, y, ("fim: " if p.get("ultima") else "") + f"{p['proxima']:.1f} km" + (" ⚠" if seco else ""),
+                texto(fig, 0.56, y, (t("sheet.p4.end") if p.get("ultima") else "") + f"{p['proxima']:.1f} km" + (" ⚠" if seco else ""),
                       fontsize=8.5, weight="bold" if seco else "normal", color=VERMELHO if seco else "black")
             texto(fig, 0.69, y, altura, fontsize=9)
             texto(fig, 0.78, y, coord(p["lat"], p["lon"]), fontsize=8.5, family="DejaVu Sans Mono")
             y -= 0.021
             if p.get("ultima"):
-                texto(fig, 0.12, y + 0.004, "▲ ÚLTIMA ÁGUA antes do destino: encha tudo aqui", fontsize=9,
+                texto(fig, 0.12, y + 0.004, t("sheet.p4.last_water"), fontsize=9,
                       weight="bold", color=AZUL)
                 y -= 0.019
-        texto(fig, 0.07, y, "Fontes naturais: trate a água; a vazão pode secar na estiagem. Ordem: do início ao fim da trilha.",
+        texto(fig, 0.07, y, t("sheet.p4.water_note"),
               fontsize=7.5, color=CINZA)
         y -= 0.02
     if not carro and secos:
         y = quebra(y, 0.06)
-        texto(fig, 0.07, y, f"TRECHOS SEM ÁGUA CONHECIDA COM MAIS DE {SECO_KM:g} KM (carregue água para eles):", fontsize=9,
+        texto(fig, 0.07, y, t("sheet.p4.dry", km=f"{SECO_KM:g}"), fontsize=9,
               weight="bold", color=VERMELHO); y -= 0.019
         for a_, b_, de, ate in secos:
             y = quebra(y, 0.025)
-            texto(fig, 0.09, y, f"km {a_:.1f} a {b_:.1f}  ({b_ - a_:.1f} km): de {de[:30]} até {ate[:30]}", fontsize=9,
+            texto(fig, 0.09, y, t("sheet.p4.dry_item", a=f"{a_:.1f}", b=f"{b_:.1f}", len=f"{b_ - a_:.1f}", frm=de[:30], to=ate[:30]), fontsize=9,
                   color=VERMELHO); y -= 0.018
         y -= 0.006
     if abrigos:
         y = quebra(y, 0.06)
-        texto(fig, 0.07, y, f"ABRIGOS ({len(abrigos)}; reserva e situação: confirme com o parque antes de contar com eles):",
+        texto(fig, 0.07, y, t("sheet.p4.shelters", n=len(abrigos)),
               fontsize=9, weight="bold", color=MARROM); y -= 0.019
         for p in abrigos[:8]:
             y = quebra(y, 0.025)
-            onde = (f"km {p['ao_longo']:.1f} · a {p['dist'] * 1000:.0f} m" if p["dist"] <= 1.0
-                    else f"fora da trilha, a {p['dist']:.1f} km")
+            onde = (t("sheet.p4.at_km", km=f"{p['ao_longo']:.1f}", m=f"{p['dist'] * 1000:.0f}") if p["dist"] <= 1.0
+                    else t("sheet.p4.off_trail", km=f"{p['dist']:.1f}"))
             altura = "" if math.isnan(p["alt"]) else f"{p['alt']:.0f} m"
             texto(fig, 0.07, y, p["id"], fontsize=9.5, weight="bold", color=MARROM)
             texto(fig, 0.12, y, p["nome"][:28], fontsize=9.5)
             texto(fig, 0.37, y, onde, fontsize=9)
-            texto(fig, 0.56, y, ("curado" if p["verificado"] else "não verif. (OSM)") + (" · reserva" if p["reserva"] else ""),
+            texto(fig, 0.56, y, (t("sheet.p4.curated") if p["verificado"] else t("sheet.p4.unverified")) + (t("sheet.p4.booking") if p["reserva"] else ""),
                   fontsize=7.5, color="black" if p["verificado"] else VERMELHO)
             texto(fig, 0.725, y, altura, fontsize=9)
             texto(fig, 0.78, y, coord(p["lat"], p["lon"]), fontsize=8.5, family="DejaVu Sans Mono")
@@ -1335,71 +1386,68 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     if not carro:
         y = quebra(y, 0.08 + 0.019 * min(10, len(resumo.get("saidas") or [])))
         sai = resumo.get("saidas")
-        y = faixa(fig, y - 0.005, f"ROTAS DE FUGA ({len(sai)} saída{'s' if len(sai) != 1 else ''} da trilha para estrada no OSM)" if sai
-                  else "ROTAS DE FUGA: nenhuma conhecida no OSM", "#2e7d32")
+        y = faixa(fig, y - 0.005, tn("sheet.p4.escape_band", len(sai)) if sai else t("sheet.p4.escape_none"), "#2e7d32")
         if sai:
-            for x, cab in ((0.07, "nº"), (0.12, "sai no km da trilha"), (0.34, "a pé até a estrada"), (0.53, "estrada"),
-                           (0.78, "coordenadas da saída")):
+            for x, cab in ((0.07, t("sheet.col.no")), (0.12, t("sheet.col.exit_km")), (0.34, t("sheet.col.walk_road")),
+                           (0.53, t("sheet.col.road")), (0.78, t("sheet.col.exit_coords"))):
                 texto(fig, x, y, cab, fontsize=8, color=CINZA)
             y -= 0.018
             for i, sa in enumerate(sai[:10], 1):
                 texto(fig, 0.07, y, f"S{i}", fontsize=10, weight="bold", color="#2e7d32")
                 texto(fig, 0.12, y, f"km {sa['km']:.1f}", fontsize=9.5)
                 texto(fig, 0.34, y, f"{sa['ate_estrada_km']:.1f} km" if sa["ate_estrada_km"] >= 0.1
-                      else "0 km (cruza)", fontsize=9.5)
+                      else t("sheet.p4.crosses"), fontsize=9.5)
                 texto(fig, 0.53, y, sa["estrada"][:28], fontsize=9)
                 texto(fig, 0.78, y, coord(sa["lat"], sa["lon"]), fontsize=8.5, family="DejaVu Sans Mono")
                 y -= 0.019
-            texto(fig, 0.07, y, "Trilhas do OSM que saem do traçado e chegam a uma estrada; confira o estado delas antes, "
-                  "podem estar fechadas.", fontsize=7.5, color=CINZA)
+            texto(fig, 0.07, y, t("sheet.p4.escape_note"), fontsize=7.5, color=CINZA)
         else:
             # o número do pacote do país: emergência geral, senão bombeiros (BR 193, PE 116, PY 132...)
             num_ = next((f"{t_} ({n_})" for chave in ("emerg", "bomb") for n_, t_ in EMERGENCIA if chave in sem_acento_(n_)), "")
             import textwrap
-            for parte in textwrap.wrap("O OSM não tem trilha ligando o traçado a uma estrada no meio do caminho: em emergência, "
-                                       "volte ao início ou siga ao fim, o que for mais perto" + (f"; ligue {num_}." if num_ else "."), 105):
+            for parte in textwrap.wrap(t("sheet.p4.no_escape") + (t("sheet.p4.call", num=num_) if num_ else "."), 105):
                 texto(fig, 0.07, y, parte, fontsize=8, color=VERMELHO); y -= 0.016
         y -= 0.008
 
     # Combustível: distância até o início da trilha (onde se chega de carro)
     y = quebra(y, 0.30)
-    alvo_txt = "do destino" if carro else "do início"
-    y = faixa(fig, y - 0.005, f"COMBUSTÍVEL ({len(postos)} posto{'s' if len(postos) > 1 else ''} mais perto {alvo_txt})" if postos
-              else "COMBUSTÍVEL: nenhum posto conhecido na área", LARANJA)
+    y = faixa(fig, y - 0.005, tn("sheet.p4.fuel_band_car" if carro else "sheet.p4.fuel_band", len(postos)) if postos
+              else t("sheet.p4.fuel_none"), LARANJA)
     if postos:
-        for x, cab in ((0.07, "nº"), (0.12, "nome"), (0.40, "até o destino" if carro else "até o início da trilha"), (0.62, "telefone"), (0.77, "coordenadas")):
+        for x, cab in ((0.07, t("sheet.col.no")), (0.12, t("sheet.col.name")),
+                       (0.40, t("sheet.col.to_destination") if carro else t("sheet.col.to_trailhead")),
+                       (0.62, t("sheet.col.phone")), (0.77, t("sheet.col.coords"))):
             texto(fig, x, y, cab, fontsize=8, color=CINZA)
         y -= 0.018
         for i, p in enumerate(postos, 1):
             texto(fig, 0.07, y, p["id"], fontsize=10, weight="bold", color=LARANJA)
             texto(fig, 0.12, y, p["nome"][:30], fontsize=10)
-            texto(fig, 0.40, y, f"{dist_km(ref, (p['lon'], p['lat'])):.1f} km em linha reta", fontsize=9.5)
+            texto(fig, 0.40, y, t("sheet.p4.straight_km", km=f"{dist_km(ref, (p['lon'], p['lat'])):.1f}"), fontsize=9.5)
             texto(fig, 0.62, y, p["tel"] or "-", fontsize=9.5)
             texto(fig, 0.77, y, coord(p["lat"], p["lon"]), fontsize=9, family="DejaVu Sans Mono")
             y -= 0.021
-        texto(fig, 0.07, y, "Postos conhecidos mais perto do destino." if carro
-              else "Abasteça antes de subir: não há posto conhecido mais perto que estes.", fontsize=7.5, color=CINZA)
+        texto(fig, 0.07, y, t("sheet.p4.fuel_note_car") if carro else t("sheet.p4.fuel_note"), fontsize=7.5, color=CINZA)
         y -= 0.02
     # Postos na estrada (do cálculo da ida): os últimos antes da trilha, com o km da ida
     iv = resumo.get("iv")
     if iv and iv.get("postos"):
         estrada = iv["postos"][-6:]
         ult = iv.get("ultimo_posto")
-        texto(fig, 0.07, y, f"Na estrada (ida de {iv['km']:.0f} km; {len(iv['postos'])} postos a até 300 m da via, todos no GPX "
-              "de ida e volta; aqui os últimos antes " + ("do destino):" if carro else "da trilha):"), fontsize=8, color=CINZA)
+        texto(fig, 0.07, y, t("sheet.p4.on_road_car" if carro else "sheet.p4.on_road", km=f"{iv['km']:.0f}", n=len(iv["postos"])),
+              fontsize=8, color=CINZA)
         y -= 0.019
         for p in estrada:
             e_ult = bool(ult) and p["nome"] == ult["nome"] and p["km"] == ult["km"]
             peso = "bold" if e_ult else "normal"
             texto(fig, 0.065, y, f"km {p['km']:.0f}", fontsize=8.5, weight="bold", color=LARANJA)
-            texto(fig, 0.135, y, (("ÚLTIMO: " + p["nome"])[:26] if e_ult else p["nome"][:28]), fontsize=9.5, weight=peso)
-            texto(fig, 0.40, y, f"a {iv['km'] - p['km']:.1f} km do fim da ida", fontsize=9)
+            texto(fig, 0.135, y, ((t("sheet.p4.last") + p["nome"])[:26] if e_ult else p["nome"][:28]), fontsize=9.5, weight=peso)
+            texto(fig, 0.40, y, t("sheet.p4.from_end", km=f"{iv['km'] - p['km']:.1f}"), fontsize=9)
             texto(fig, 0.62, y, p.get("tel") or "-", fontsize=9)
             texto(fig, 0.77, y, coord(p["lat"], p["lon"]), fontsize=9, family="DejaVu Sans Mono")
             y -= 0.019
         y -= 0.004
 
-    texto(fig, 0.06, 0.022, "Coordenadas em graus decimais (WGS84). Distâncias em linha reta.", fontsize=6.5, color=CINZA)
+    texto(fig, 0.06, 0.022, t("sheet.footer_coords"), fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
 
 
@@ -1408,6 +1456,14 @@ def main(d, work, hgt_dir, contatos=None):
     r = yaml.safe_load((d / "roteiro.yaml").read_text(encoding="utf-8"))
     nome = r["nome_curto"]
     env = ler_env(contatos)
+    global EMERGENCIA, LINGUA_LOCAL
+    pe = ler_pacote_env(work)
+    if not os.environ.get("EMERGENCIA") and pe.get("EMERGENCIA"):
+        EMERGENCIA = [tuple(x.split("=", 1)) for x in pe["EMERGENCIA"].split(";") if "=" in x]
+    if "PACOTE" not in os.environ and "PACOTE" in pe:
+        os.environ["PACOTE"] = pe["PACOTE"]
+    LINGUA_LOCAL = (i18n.normalizar(os.environ.get("LINGUA_LOCAL") or pe.get("LINGUA_LOCAL"))
+                    or i18n.lingua_local(os.environ.get("PACOTE")) or "en")
     pts = ler_gpx(d / "saida" / f"{nome}_rota.gpx")
     relevo = Relevo(hgt_dir, work)
     CREDITO_RELEVO[0] = relevo.credito
@@ -1433,36 +1489,35 @@ def main(d, work, hgt_dir, contatos=None):
     }
     if carro:
         alt_dest = relevo.altura(ref[1], ref[0])
-        resumo["altitude"] = (f"na viagem: mínima {np.nanmin(alt):.0f} m · máxima {np.nanmax(alt):.0f} m"
-                              + ("" if math.isnan(alt_dest) else f" · destino {alt_dest:.0f} m")
-                              + (" (relevo parcial)" if np.isnan(alt).any() else "")) if tem_alt else "relevo indisponível"
+        resumo["altitude"] = (t("sheet.alt.car", min=f"{np.nanmin(alt):.0f}", max=f"{np.nanmax(alt):.0f}")
+                              + ("" if math.isnan(alt_dest) else t("sheet.alt.dest", m=f"{alt_dest:.0f}"))
+                              + (t("sheet.alt.partial") if np.isnan(alt).any() else "")) if tem_alt else t("sheet.alt.none")
     else:
-        resumo["altitude"] = (f"início {alt[0]:.0f} m · máxima {np.nanmax(alt):.0f} m · destino {alt[-1]:.0f} m · "
-                              f"subida acumulada {subida:.0f} m · descida {descida:.0f} m") if tem_alt else "relevo indisponível"
+        resumo["altitude"] = t("sheet.alt.trail", start=f"{alt[0]:.0f}", max=f"{np.nanmax(alt):.0f}", end=f"{alt[-1]:.0f}",
+                               up=f"{subida:.0f}", down=f"{descida:.0f}") if tem_alt else t("sheet.alt.none")
         n_agua = [p for p in pts if p["pref"] == "AGUA" and na_trilha(p, coords, km)[1] <= 1.0]
         longe_ = [na_trilha(p, coords, km)[1] for p in pts if p["pref"] == "AGUA"]
-        resumo["agua"] = (f"{len(n_agua)} ponto{'s' if len(n_agua) > 1 else ''} a até 1 km da trilha (mapa e lista nas páginas seguintes)" if n_agua
-                          else "nenhum ponto a até 1 km da trilha: leve toda a água" + (
-                              f" (o mais perto fica a {min(longe_):.1f} km, fora da trilha)" if longe_ else ""))
+        resumo["agua"] = (tn("sheet.sum.water", len(n_agua)) if n_agua
+                          else t("sheet.sum.no_water") + (t("sheet.sum.nearest_water", km=f"{min(longe_):.1f}") if longe_ else ""))
         marcos = sorted([0.0, km[-1]] + [na_trilha(p, coords, km)[0] for p in n_agua])
         maior = max((b - a for a, b in zip(marcos, marcos[1:])), default=0)
         if n_agua and maior > SECO_KM:
-            resumo["agua"] += f"; maior trecho sem água: {maior:.1f} km"
+            resumo["agua"] += t("sheet.sum.longest_dry", km=f"{maior:.1f}")
     postos = sorted([p for p in pts if p["pref"] == "POSTO"], key=lambda p: dist_km(ref, (p["lon"], p["lat"])))
-    resumo["combustivel"] = (f"{postos[0]['nome']}, a {dist_km(ref, (postos[0]['lon'], postos[0]['lat'])):.1f} km "
-                             f"do {'destino' if carro else 'início'} (mais na última página)") if postos else "nenhum posto conhecido na área"
+    resumo["combustivel"] = t("sheet.sum.fuel_car" if carro else "sheet.sum.fuel", name=postos[0]["nome"],
+                              km=f"{dist_km(ref, (postos[0]['lon'], postos[0]['lat'])):.1f}") if postos else t("sheet.sum.no_fuel")
     meio = ref if carro else coords[len(coords) // 2]
     resumo["dec"] = declinacao(meio[1], meio[0], np.nanmean(alt) if not np.isnan(alt).all() else 0.0)
     if not resumo["dec"]:
-        print("AVISO: declinação magnética indisponível (instale pygeomag: scripts/setup.sh)")
+        print(t("warn") + t("sheet.msg.no_declination"))
     arq_b = work / "base.txt"   # idade do mapa base, escrita por gerar_roteiro.sh
     b = dict(l.split(": ", 1) for l in arq_b.read_text().splitlines() if ": " in l) if arq_b.exists() else {}
     if b.get("base_mes"):
         velho = int(b.get("base_idade_dias", 0)) > int(b.get("base_max_dias", 90))
         # a geração não sabe se a base já está no aparelho: diz quando foi gerada e como instalar
-        pais_ = os.environ.get("PACOTE", "br")
-        resumo["base"] = (f"gerado em {b['base_mes']}" + (" (desatualizado: considere atualizar)" if velho else "")
-                          + "; confira se está no aparelho (scripts/instalar.sh base" + ("" if pais_ in ("", "br") else f" --pais {pais_}") + ")")
+        pais_ = os.environ.get("PACOTE") or "br"
+        resumo["base"] = (t("sheet.sum.base", month=b["base_mes"]) + (t("sheet.sum.base_old") if velho else "")
+                          + t("sheet.sum.base_check", cmd="scripts/instalar.sh base" + ("" if pais_ in ("", "br") else f" --pais {pais_}")))
     pl_arq = work / "poligono.txt"   # roteiro.py poligono: quanto do traçado é ligação reta
     m_reta = re.search(r"tracado_reta_km: ([\d.]+)", pl_arq.read_text(encoding="utf-8")) if pl_arq.exists() else None
     resumo["reta_km"] = float(m_reta.group(1)) if m_reta else 0.0
@@ -1477,16 +1532,14 @@ def main(d, work, hgt_dir, contatos=None):
     if not carro:
         resumo["saidas"] = json.loads(sai_arq.read_text(encoding="utf-8")) if sai_arq.exists() else []
         n = len(resumo["saidas"])
-        resumo["fuga"] = (f"{n} saída{'s' if n > 1 else ''} da trilha para estrada no OSM (" + ("S1" if n == 1 else f"S1…S{n}") + " no mapa da trilha e na lista)"
-                          if n else "nenhuma saída da trilha para estrada no OSM: volte ou siga até o fim")
+        resumo["fuga"] = (tn("sheet.sum.escape", n, ids="S1" if n == 1 else f"S1…S{n}") if n else t("sheet.sum.no_escape"))
     arq_m = work / "mapas.txt"     # nomes dos mapas no aparelho, escritos por gerar_roteiro.sh
     m = dict(l.split(": ", 1) for l in arq_m.read_text(encoding="utf-8").splitlines() if ": " in l) if arq_m.exists() else {}
     if m.get("roteiro_mapa"):
         base = m.get("base_mapa", "").strip()
-        resumo["aparelho"] = (f"ative '{m['roteiro_mapa']}', '{m['curvas_mapa']}'" + (f" e '{base}'" if base else
-                              " e um mapa de ruas para a estrada até aqui (o do roteiro só cobre a área da atividade; a base do país, com"
-                              " as ruas do caminho, sai de scripts/gerar_base.sh" + (f" --pais {os.environ['PACOTE']}" if os.environ.get("PACOTE", "br") != "br" else "")
-                              + " e não foi gerada)") + " em Configurar > Mapa > Informações do mapa")
+        cmd_b = "scripts/gerar_base.sh" + (f" --pais {os.environ['PACOTE']}" if os.environ.get("PACOTE") not in (None, "", "br") else "")
+        resumo["aparelho"] = t("sheet.sum.device", trip=m["roteiro_mapa"], contours=m["curvas_mapa"],
+                               base=t("sheet.sum.device_base", base=base) if base else t("sheet.sum.device_no_base", cmd=cmd_b))
     # A base oficial de saúde só vai ao rodapé se deu algum ponto (GPX) ou alimentou a ida e volta
     global FONTE_SAUDE
     pt_arq = work / "pontos.txt"
@@ -1502,21 +1555,22 @@ def main(d, work, hgt_dir, contatos=None):
     if iv_arq.exists():
         iv = json.loads(iv_arq.read_text(encoding="utf-8")); resumo["iv"] = iv
         hm = lambda mi: "{}h{:02d}".format(*divmod(int(mi), 60))
-        de = "de casa" if iv["partida"] == "casa" else f"de {iv['partida']}"
-        para = "casa" if iv["partida"] == "casa" else iv["partida"]
+        casa = iv["partida"] == "casa"
+        de = t("sheet.sum.from_home") if casa else t("sheet.sum.from_place", place=iv["partida"])
+        para = t("sheet.sum.home") if casa else iv["partida"]
         vv = iv.get("volta")
-        txt = f"{iv['km']:.0f} km de carro {de}" + (" ao início da trilha" if vv else "") + \
-              f", ~{hm(iv['min'])}" + ("" if vv else " cada sentido")
+        txt = t("sheet.sum.drive", km=f"{iv['km']:.0f}", frm=de) + (t("sheet.sum.to_trailhead") if vv else "") + \
+              f", ~{hm(iv['min'])}" + ("" if vv else t("sheet.sum.each_way"))
         if iv.get("ultimo_posto"):
             u = iv["ultimo_posto"]
-            txt += (f"; último posto: {u['nome'][:24]} (km {u['km']:.0f}" +
-                    (", antes da terra)" if iv.get("primeiro_sem_asfalto_km") is not None else ")"))
+            txt += t("sheet.sum.last_fuel_dirt" if iv.get("primeiro_sem_asfalto_km") is not None else "sheet.sum.last_fuel",
+                     name=u["nome"][:24], km=f"{u['km']:.0f}")
         resumo["ida_volta"] = txt
         if vv:
-            t2 = f"{vv['km']:.0f} km de carro do fim da trilha ({vv['de'][:28]}) até {para}, ~{hm(vv['min'])}"
+            t2 = t("sheet.sum.back", km=f"{vv['km']:.0f}", frm=vv["de"][:28], to=para, time=hm(vv["min"]))
             if vv.get("primeiro_posto"):
                 u = vv["primeiro_posto"]
-                t2 += f"; primeiro posto: {u['nome'][:24]} (km {u['km']:.0f})"
+                t2 += t("sheet.sum.first_fuel", name=u["nome"][:24], km=f"{u['km']:.0f}")
             resumo["volta"] = t2
     saida = d / "saida" / f"{nome}_ficha.pdf"
     with PdfPages(saida) as pdf:
@@ -1528,13 +1582,13 @@ def main(d, work, hgt_dir, contatos=None):
                                        trilha=None if carro else [tuple(c) for c in coords]))
         pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo)
         n_pag = pdf.get_pagecount()
-        info = pdf.infodict(); info["Title"] = f"Ficha de emergência: {r['nome']}"; info["Author"] = ""
+        info = pdf.infodict(); info["Title"] = t("sheet.pdf_title", name=r["nome"]); info["Author"] = ""
     os.chmod(saida, 0o600)  # tem dados pessoais
     n_cont = sum(1 for i in range(1, 10) if env.get(f"CONTATO{i}_TELEFONE"))
-    dec = f", declinação {resumo['dec'][0]:+.1f}°" if resumo.get("dec") else ""
-    print(f"ficha: {saida} ({saida.stat().st_size // 1024} KB, {n_pag} páginas, {n_cont} contatos com telefone{dec})")
+    dec = t("sheet.msg.dec", deg=f"{resumo['dec'][0]:+.1f}") if resumo.get("dec") else ""
+    print(t("sheet.msg.done", file=saida, kb=saida.stat().st_size // 1024, pages=n_pag, n=n_cont, dec=dec))
     if not n_cont:
-        print("AVISO: nenhum contato de confiança preenchido em", contatos)
+        print(t("warn") + t("sheet.msg.no_contacts", file=contatos))
 
 
 if __name__ == "__main__":

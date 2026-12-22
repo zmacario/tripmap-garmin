@@ -9,15 +9,15 @@ source "$(dirname "$0")/lib.sh"
 D="$DATA/osm"; mkdir -p "$D"
 arquivos=()
 for URL in "$@"; do
-  case "$URL" in https://download.geofabrik.de/*.osm.pbf) ;; *) falha "URL de extrato inesperada: $URL";; esac
+  case "$URL" in https://download.geofabrik.de/*.osm.pbf) ;; *) falha "$(msg sh.bad_url url="$URL")";; esac
   rel="${URL#https://download.geofabrik.de/}"; F="$D/${rel//\//_}"
   if [ -s "$F" ] && [ -n "$(find "$F" -mtime -"$OSM_MAX_DIAS")" ]; then
-    log "OSM já atualizado (menos de $OSM_MAX_DIAS dias): $rel"
+    log "$(msg sh.osm_fresh days="$OSM_MAX_DIAS" file="$rel")"
   else
-    log "baixando $URL"
-    curl -fL --retry 3 -o "$F.tmp" "$URL" || { rm -f "$F.tmp"; falha "download falhou: $URL (sem internet?)"; }
-    curl -fsL --retry 3 -o "$F.md5" "$URL.md5" || falha "não consegui baixar o MD5 de $URL"
-    [ "$(md5_de "$F.tmp")" = "$(cut -d' ' -f1 "$F.md5")" ] || { rm -f "$F.tmp"; falha "MD5 não confere; download corrompido"; }
+    log "$(msg sh.downloading what="$URL")"
+    curl -fL --retry 3 -o "$F.tmp" "$URL" || { rm -f "$F.tmp"; falha "$(msg sh.download_failed url="$URL")"; }
+    curl -fsL --retry 3 -o "$F.md5" "$URL.md5" || falha "$(msg sh.no_md5 url="$URL")"
+    [ "$(md5_de "$F.tmp")" = "$(cut -d' ' -f1 "$F.md5")" ] || { rm -f "$F.tmp"; falha "$(msg sh.bad_md5)"; }
     mv "$F.tmp" "$F"
     log "OSM $rel: $(osmium fileinfo -g header.option.osmosis_replication_timestamp "$F" 2>/dev/null || echo 'baixado')"
   fi
@@ -29,7 +29,7 @@ chave=$(printf '%s\n' "${arquivos[@]}" | cksum | cut -d' ' -f1); C="$D/combinado
 refazer=0; [ -s "$C" ] || refazer=1
 for f in "${arquivos[@]}"; do [ "$f" -nt "$C" ] && refazer=1; done
 if [ "$refazer" = 1 ]; then
-  log "juntando ${#arquivos[@]} extratos"
+  log "$(msg sh.merging n="${#arquivos[@]}")"
   osmium merge --overwrite -o "$C" "${arquivos[@]}"
 fi
 echo "$C"

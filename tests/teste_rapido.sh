@@ -10,6 +10,8 @@ export WORK="$T/work"
 export BASE_DIR="$T/base"
 # Índice fictício da Geofabrik: a escolha da região roda de verdade, sem internet
 export INDICE_GEOFABRIK="$ROOT/tests/indice-teste.json"
+# As conferências abaixo procuram textos em português; a ficha em inglês e em espanhol é conferida no fim
+export TRIPMAP_LANG=pt-BR
 antes=$(cd "$ROOT/base" && shasum -a 256 brasil-base_*.img 2>/dev/null || true)
 osmium sort --overwrite -o "$T/amostra.osm.pbf" "$ROOT/tests/amostra.osm"
 PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
@@ -23,6 +25,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_saude_longe.py"
 "$PY" -I "$ROOT/tests/teste_fronteira.py"
 "$PY" -I "$ROOT/tests/teste_fontes.py"
+"$PY" -I "$ROOT/tests/teste_idiomas.py"
 "$ROOT/tests/teste_privacidade.sh"
 "$ROOT/scripts/gerar_base.sh" --entrada "$T/amostra.osm.pbf" --sem-cnes
 img=$(ls -1 "$BASE_DIR"/brasil-base_*.img | tail -1)
@@ -169,4 +172,13 @@ ls "$T/aparelho/Garmin"/brasil-base_*.img >/dev/null || { echo "FALHA: mapa base
 depois=$(cd "$ROOT/base" && shasum -a 256 brasil-base_*.img 2>/dev/null || true)
 [ "$antes" = "$depois" ] || { echo "FALHA: o teste alterou o mapa base real em base/"; exit 1; }
 "$ROOT/tests/teste_tsbrasil.sh"
+# Ficha nos outros idiomas, gerada de novo sozinha sobre o roteiro já pronto (sem as variáveis da geração):
+# sai inteira e repete a parte de emergência no idioma do pacote (br: português)
+for L_ in en es; do
+  TRIPMAP_LANG=$L_ MPLCONFIGDIR="$T/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$R" "$WORK/roteiros/2026-01-01_morro-teste" "$T/hgt" "$T/contatos.env" \
+    > "$T/ficha_$L_.log" 2>&1 || { cat "$T/ficha_$L_.log"; echo "FALHA: ficha em $L_"; exit 1; }
+  [ "$(head -c 4 "$F")" = "%PDF" ] || { echo "FALHA: ficha em $L_ inválida"; exit 1; }
+done
+grep -q "1 contacts with a phone number" "$T/ficha_en.log" || { echo "FALHA: mensagem da ficha em inglês"; cat "$T/ficha_en.log"; exit 1; }
+grep -q "1 contactos con teléfono" "$T/ficha_es.log" || { echo "FALHA: mensagem da ficha em espanhol"; cat "$T/ficha_es.log"; exit 1; }
 echo "TESTE OK"
