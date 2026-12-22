@@ -74,10 +74,10 @@ try:
     assert p.returncode == 0 and "Hospital Local" in g and "Hospital Perto" not in g, p.stderr
     assert "pontos_fonte_oficial_saude: 0" in (w / "pontos.txt").read_text()
     # siglas bolivianas: C.S.I. (centro de salud integral) e P.S. (puesto de salud) não são hospital
-sys.path.insert(0, str(RAIZ / "scripts")); import roteiro as rt   # noqa: E402
-assert not rt.e_forte({"amenity": "hospital", "name": "C.S.I. Apostol Santiago"})
-assert not rt.e_forte({"amenity": "hospital", "name": "P.S. Tambo Kasa"})
-assert rt.e_forte({"amenity": "hospital", "name": "Hospital Daniel Bracamonte"})
-print("teste_saude_longe ok")
+    sys.path.insert(0, str(RAIZ / "scripts")); import roteiro as rt   # noqa: E402
+    assert not rt.e_forte({"amenity": "hospital", "name": "C.S.I. Apostol Santiago"})
+    assert not rt.e_forte({"amenity": "hospital", "name": "P.S. Tambo Kasa"})
+    assert rt.e_forte({"amenity": "hospital", "name": "Hospital Daniel Bracamonte"})
+    print("teste_saude_longe ok")
 finally:
     shutil.rmtree(tmp)
