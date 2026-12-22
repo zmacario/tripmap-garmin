@@ -55,6 +55,20 @@ TIPO_PREF = {"hospital": "PS", "policia": "POL", "bombeiros": "BOMB", "resgate":
 LINGUA_LOCAL = "en"   # definido em main()
 
 
+def rotulo_saude(ids):
+    """Fonte oficial de saúde do pacote (a primeira que não é o OSM), como no rodapé da geração; "" = só OSM."""
+    for f in ids:
+        if f == "cnes":
+            return "CNES/DataSUS, "
+        if f != "osm":
+            try:
+                import saude_oficial
+                return saude_oficial.FONTES[f]["rotulo"] + ", "
+            except (ImportError, KeyError):
+                continue
+    return ""
+
+
 def ler_pacote_env(work):
     """WORK/pacote.env (regiao.py env, gravado por gerar_roteiro.sh): o pacote do país mesmo quando a ficha é
     gerada de novo sozinha, sem as variáveis de ambiente da geração."""
@@ -1464,6 +1478,8 @@ def main(d, work, hgt_dir, contatos=None):
     global FONTE_SAUDE
     if "FICHA_SAUDE" not in os.environ and "FICHA_SAUDE" in pe:   # ficha gerada de novo sozinha
         FONTE_SAUDE = f"{pe['FICHA_SAUDE']}, " if pe["FICHA_SAUDE"] else ""
+    elif "FICHA_SAUDE" not in os.environ and "FONTES_SAUDE" in pe:   # roteiro gerado antes de o pacote.env guardá-la
+        FONTE_SAUDE = rotulo_saude(pe["FONTES_SAUDE"].split())
     LINGUA_LOCAL = (i18n.normalizar(os.environ.get("LINGUA_LOCAL") or pe.get("LINGUA_LOCAL"))
                     or i18n.lingua_local(os.environ.get("PACOTE")) or "en")
     pts = ler_gpx(trip.saida(d) / f"{nome}_rota.gpx")

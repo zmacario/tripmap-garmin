@@ -7,6 +7,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/scripts"
 PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 msg() { "$PY" -I "$S/i18n.py" "$@" 2>/dev/null || printf '%s\n' "$1"; }
+# Language as the scripts resolve it (command line, home/casa.local.env, config.env, system), once for every command
+TRIPMAP_LANG=$(bash -c 'source "$1/scripts/lib.sh" > /dev/null 2>&1; printf %s "$TRIPMAP_LANG"' _ "$ROOT" || true)
+export TRIPMAP_LANG
 
 # English options -> the scripts' own options
 opcoes() {
@@ -48,12 +51,9 @@ case "$cmd" in
     DIR="$(cd "$DIR" && pwd)"; WORK="${WORK:-$ROOT/work}"
     W="$WORK/trips/$(basename "$DIR")"; [ -d "$W" ] || W="$WORK/roteiros/$(basename "$DIR")"
     [ -d "$W" ] || { msg sh.run_first dir="$DIR" >&2; exit 1; }
-    # same language as the scripts (TRIPMAP_LANG, local settings or system language)
-    TRIPMAP_LANG=$(bash -c 'source "$1/scripts/lib.sh" > /dev/null 2>&1; printf %s "$TRIPMAP_LANG"' _ "$ROOT")
-    export TRIPMAP_LANG
     CONTATOS="${CONTATOS:-$("$PY" -I "$S/trip.py" local "$ROOT" contacts)}"
     MPLCONFIGDIR="$W/mpl" exec "$PY" -I "$S/ficha.py" "$DIR" "$W" "${HGT_DIR:-$ROOT/data/hgt}" "$CONTATOS" ;;
-  lang) bash -c 'source "$1/scripts/lib.sh" > /dev/null 2>&1; printf "%s\n" "$TRIPMAP_LANG"' _ "$ROOT" ;;
+  lang) printf '%s\n' "${TRIPMAP_LANG:-en}" ;;
   help|-h|--help) msg cli.usage ;;
   *) msg cli.usage >&2; exit 2 ;;
 esac
