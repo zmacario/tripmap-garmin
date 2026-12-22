@@ -1076,8 +1076,9 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
                 rot_lim = None                    # uma entrada só na legenda
     if rot_lim:                                   # nenhum limite na janela: o mapa inteiro pode estar dentro da área
         for g_, pr_ in zip(resumo.get("areas_geo") or [], resumo.get("areas") or []):
-            if g_ and forma_(g_).contains(vis_):
-                ax.plot([], [], " ", label=f"tudo dentro de: {pr_.get('nome', 'área protegida')}"[:48])
+            if g_ and forma_(g_).contains(vis_):   # aviso sob o título, fora da legenda (lá parecia um item solto)
+                texto(fig, 0.06, 0.956, f"Toda a área deste mapa fica dentro da área protegida {pr_.get('nome', '')}"
+                      + " (o limite está fora do quadro).", fontsize=8, color="#2e7d32")
                 break
     # Rosa e declinação no canto de cima com menos traçado (direita, se empatar)
     no_canto = lambda dir_: sum(1 for c in coords if y0 + (y1 - y0) * 0.66 <= c[1] <= y1 and
@@ -1090,6 +1091,15 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     dentro_ = lambda p: x0 <= p["lon"] <= x1 and y0 <= p["lat"] <= y1
     cumes = [p for p in pts if p["pref"] == "CUME" and dentro_(p)]
     ax._rotulos.linha(coords)                     # rótulos evitam ficar sobre a trilha (ou a estrada)
+    # Caminho de cada saída de fuga, do traçado até a estrada (saidas.json, roteiro.py saidas), tracejado verde
+    rot_cam = "caminho de fuga até a estrada"
+    for sa in resumo.get("saidas") or []:
+        cam = sa.get("caminho") or []
+        if len(cam) > 1 and sa.get("ate_estrada_km", 0) >= 0.1:
+            ax.plot([c[0] for c in cam], [c[1] for c in cam], color="#2e7d32", linewidth=1.8, linestyle=(0, (4, 2)),
+                    zorder=3.5, label=rot_cam)
+            rot_cam = None
+            ax._rotulos.linha(cam)
     # Marcadores vizinhos demais se afastam: início, destino, postos da estrada e cumes ficam no lugar;
     # água, abrigo, combustível e saídas se afastam um do outro (e de um cume embaixo) só o necessário
     saidas = [(i, sa) for i, sa in enumerate(resumo.get("saidas") or [], 1) if dentro_(sa)]
@@ -1108,7 +1118,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     for xy, t_, kw in adiados:
         rotulo_dentro(ax, xy, t_, None, zorder=6, **kw)
     if cumes:
-        ax.plot([p["lon"] for p in cumes], [p["lat"] for p in cumes], "^", color="#7a5230", markersize=4, zorder=2, label="cume")
+        ax.plot([pos[("c", n)][0] for n in range(len(cumes))], [pos[("c", n)][1] for n in range(len(cumes))], "^",
+                color="#7a5230", markersize=7, markeredgecolor="white", zorder=4.5, label="cume (nome do OSM)")
     for g, (grupo, cor, mk, rot) in enumerate(grupos):
         vis = [(n, p) for n, p in enumerate(grupo) if dentro_(p)]
         if vis:
@@ -1124,7 +1135,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         q = pos[("s", i)]
         fio(ax, (sa["lon"], sa["lat"]), q, "#2e7d32")
         ax.plot(*q, "X", color="#2e7d32", markersize=10, markeredgecolor="white", zorder=5,
-                label="rota de fuga" if n == 0 else None)
+                label="saída de fuga (trilha que leva a uma estrada)" if n == 0 else None)
         rotulo_dentro(ax, q, f"S{i}", None, fontsize=8, weight="bold", color="#2e7d32", zorder=6)
     # Postos fora do mapa: seta na borda apontando para eles, com a distância até o início
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -1151,7 +1162,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         rotulo_dentro(ax, (bx - ux * 0.012, by - uy * 0.012 / esc), "\n".join(rots), None, lado="left" if ux < 0 else "right",
                       fontsize=7, weight="bold", color=LARANJA, zorder=6, tol_linha=0)
     for p in cumes:   # nomes de cume por último e só onde couberem
-        rotulo_dentro(ax, (p["lon"], p["lat"]), p["nome"][:22], (x0, x1, y0, y1), fontsize=5, color="#7a5230", opcional=True)
+        rotulo_dentro(ax, (p["lon"], p["lat"]), p["nome"][:22], (x0, x1, y0, y1), fontsize=6.5, color="#7a5230", opcional=True)
     # Escala gráfica no canto inferior esquerdo
     larg_km = (x1 - x0) * 111.32 / esc
     passo = next(v for v in (0.5, 1, 2, 5, 10, 20) if v >= larg_km / 6)
@@ -1464,7 +1475,8 @@ def main(d, work, hgt_dir, contatos=None):
     if m.get("roteiro_mapa"):
         base = m.get("base_mapa", "").strip()
         resumo["aparelho"] = (f"ative '{m['roteiro_mapa']}', '{m['curvas_mapa']}'" + (f" e '{base}'" if base else
-                              " e um mapa de ruas da região") + " em Configurar > Mapa > Informações do mapa")
+                              " e um mapa de ruas seu para a estrada até aqui (o tripmap não gera mapa base fora do Brasil; o do roteiro"
+                              " só cobre a área da atividade)") + " em Configurar > Mapa > Informações do mapa")
     # A base oficial de saúde só vai ao rodapé se deu algum ponto (GPX) ou alimentou a ida e volta
     global FONTE_SAUDE
     pt_arq = work / "pontos.txt"

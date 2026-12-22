@@ -687,7 +687,7 @@ def cmd_saidas(d, work, arq_feicoes):
             for c, q in zip(geo["coordinates"], pts):
                 estrada[ch(c)] = (rot, q)
     # Busca a partir das estradas: distância a pé de cada nó de trilha até a estrada mais próxima
-    dist, origem, fila = {}, {}, []
+    dist, origem, ante, fila = {}, {}, {}, []      # ante: o nó seguinte rumo à estrada (para refazer o caminho)
     for k, (rot, q) in estrada.items():
         if True:
             dist[k] = 0.0; origem[k] = k; fila.append((0.0, k))
@@ -698,7 +698,7 @@ def cmd_saidas(d, work, arq_feicoes):
             continue
         for v, w in viz.get(u, []):
             if dd + w < dist.get(v, 1e18):
-                dist[v] = dd + w; origem[v] = origem[u]; heapq.heappush(fila, (dd + w, v))
+                dist[v] = dd + w; origem[v] = origem[u]; ante[v] = u; heapq.heappush(fila, (dd + w, v))
     # Entradas no traçado: nós de trilha (ou de estrada) a até 30 m dele, longe do início e do fim
     cand = []
     for k, dd in dist.items():
@@ -710,8 +710,12 @@ def cmd_saidas(d, work, arq_feicoes):
             continue
         rot, qe = estrada[origem[k]]
         lon, lat = volta(*q); elon, elat = volta(*qe)
+        cam, u = [k], k                            # o caminho a pé, do traçado até a estrada (para a ficha desenhar)
+        while u in ante and len(cam) < 5000:
+            u = ante[u]; cam.append(u)
         cand.append({"km": round(km, 1), "lat": round(lat, 5), "lon": round(lon, 5), "ate_estrada_km": round(dd, 1),
-                     "estrada": rot, "estrada_lat": round(elat, 5), "estrada_lon": round(elon, 5)})
+                     "estrada": rot, "estrada_lat": round(elat, 5), "estrada_lon": round(elon, 5),
+                     "caminho": [[c[0], c[1]] for c in cam]})
     saidas = []
     for ini in range(0, int(total) + 2, 2):
         trecho = [c for c in cand if ini <= c["km"] < ini + 2]
