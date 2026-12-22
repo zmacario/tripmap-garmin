@@ -388,7 +388,8 @@ REFS_OFICIAIS = ("ref:CNES", "ref:DEIS", "ref:REFES", "ref:IPRESS", "ref:ASSE")
 
 
 POSTO_SAUDE = re.compile(r"\b(puesto|posta|postos?|centros? de salud|centros? de saude|ubs|usf|unidade basica|"
-                         r"policlinica|consultorio|dispensario|caps|cesfam|cecosf)\b")
+                         r"policlinica|consultorio|dispensario|caps|cesfam|cecosf)\b"
+                         r"|(?<![\w.])(c\.\s?s\.(\s?i\.)?|p\.\s?s\.)")   # siglas: C.S. / C.S.I. (centro de salud), P.S. (puesto)
 
 
 def e_forte(t):
@@ -572,7 +573,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
             for chave, rot in (("tipo_oficial", "tipo"), ("phone", "tel"), ("opening_hours", "horário"), ("fee", "taxa"), ("drinking_water", "potável"), ("ele", "altitude m")):
                 if t.get(chave):
                     desc.append(f"{rot}: {t[chave]}")
-            gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=pt.y, longitude=pt.x, name=nome, symbol=sym,
+            gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(latitude=round(pt.y, 6), longitude=round(pt.x, 6), name=nome, symbol=sym,
                                                        description="; ".join(desc), type=cat))
     # Parques cadastrados à mão (regions/br/dados/parques.yaml): portarias dentro do polígono entram como PORT,
     # e o parque vai para WORK/parques.json (a ficha mostra contatos, regras, fonte e data da verificação)

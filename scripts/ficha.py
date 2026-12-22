@@ -320,6 +320,10 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
               fontsize=9, weight="bold", color=VERMELHO); y -= 0.024
         port = sorted([p for p in pts if p["pref"] == "PORT"], key=lambda p: p["km"] or 99)
         grupos = [("Portarias e guarda-parques", port)] if port else []
+    else:   # guarda-parque junto da trilha (ex.: Torotoro, no início) também é apoio: rádio, primeiros socorros
+        port = sorted([p for p in pts if p["pref"] == "PORT" and (p["km"] or 99) <= 2], key=lambda p: p["km"] or 99)
+        if port:
+            grupos.append(("Portarias e guarda-parques", port))
     por = next((n for n in (3, 2, 1) if y - 0.045 - len(grupos) * (0.023 + n * 0.016) > 0), 1)
     for titulo, grupo in grupos:
         if y - 0.018 - 0.016 < 0.045:             # não cabe mais nada acima do rodapé
@@ -1148,7 +1152,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         bx, by = cx + dx * t, cy + dy * t / esc
         ux, uy = dx / math.hypot(dx, dy), dy / math.hypot(dx, dy)
         d0 = dist_km(ref, (p["lon"], p["lat"]))
-        rot = f"C{p['id'][1:]} {p['nome'][:16]} · {d0:.1f} km"
+        nome_ = re.sub(r"(?i)^estaci[oó]n de servicios?\s*", "E.S. ", p["nome"]).strip()   # "E.S. Mizque" cabe inteiro
+        rot = f"C{p['id'][1:]} {nome_[:20]} · {d0:.1f} km"
         junto = next((s_ for s_ in setas if abs(s_[0] - bx) < (x1 - x0) * 0.08 and abs(s_[1] - by) < (y1 - y0) * 0.08), None)
         if junto:
             junto[4].append(rot)
