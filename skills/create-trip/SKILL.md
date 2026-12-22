@@ -46,7 +46,8 @@ that already has `saida/` keeps writing there.
 1. Understand the trip: place, trailhead, destination/summit, out-and-back or traverse, days.
 2. Find the coordinates in the local OSM, without internet:
    `bin/tripmap search "text (regex, no accents)" LAT LON [RADIUS_KM]`.
-3. Write `trips/YYYY-MM-DD_short-name/trip.yaml` (template: `tests/trip-car/trip.yaml`). Fields (the
+3. Write `trips/YYYY-MM-DD_short-name/trip.yaml` (day unknown: `trips/YYYY-MM_short-name`, or no date at all; do
+   not invent a day) (template: `tests/trip-car/trip.yaml`). Fields (the
    Portuguese name in brackets also works):
    - `name` [nome], `short_name` [nome_curto] (used for the file names), optional `map_name` [nome_mapa]
      (≤ 20 ASCII characters; default: readable form of `short_name`), `type: trekking` or `type: car` [tipo:
@@ -75,8 +76,9 @@ that already has `saida/` keeps writing there.
 ## 2. Base map
 `bin/tripmap trip` warns if the base map of the trip's country does not exist or is older than `BASE_MAX_DIAS`
 (90) days. If it warns, tell the user and ask whether to generate it (`bin/tripmap base`, Brazil, ~40 min;
-another country: `bin/tripmap base --country pe`). Do not generate it on your own. Without the base map, the
-device has no streets on the way to the area. The base map is transparent (draw priority 26) so it does not hide
+another country: `bin/tripmap base --country pe`). Do not generate it on your own: it is a separate, long job, so
+ask it as its own question, and a plain "go ahead" to the trip is not a yes to the base map. Without it
+the trip is still generated, but the device has no streets on the way to the area. The base map is transparent (draw priority 26) so it does not hide
 TS-Brasil (opaque, 25); `bin/tripmap test` requires this.
 
 ## 3. Generate
@@ -84,6 +86,10 @@ TS-Brasil (opaque, 25); `bin/tripmap test` requires this.
 bin/tripmap test                         # first, if you changed scripts
 bin/tripmap trip trips/YYYY-MM-DD_short-name
 ```
+Run `trip` and `base` outside the sandbox **from the first try** (ask for the user's approval as usual): inside it, the
+official sources (health, protected areas, borders) are blocked and the map comes out with fallbacks. If a source
+failed with 403 or a proxy error, that was the sandbox, not the source: say so and offer to generate again outside
+it; do not report the source as broken. If the user does not approve, give them the command to run themselves.
 Run it in the background (it can take 2 to 30 min) and wait for it to finish before answering. Options: `--no-cnes`, `--no-contours`, `--no-drive`,
 `--input FILE.osm.pbf`. Output in `trips/DIR/output/` (`saida/` in an older trip): `<name>_mapa.img`, `<name>_curvas.img`,
 `<name>_rota.gpx`, `<name>_ida_volta.gpx`, `<name>_ficha.pdf` (emergency sheet), `relatorio.txt` (report). Read

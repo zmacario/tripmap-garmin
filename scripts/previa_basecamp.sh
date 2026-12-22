@@ -35,9 +35,9 @@ gmapi() {  # gmapi "Nome exibido" entrada.osm.pbf family-id estilo [opções do 
   local nome="$1" pbf="$2" fid="$3" est="$4"; shift 4
   local c="$WORK/previa/$fid"; rm -rf "${c:?}"; mkdir -p "$c/tiles" "$c/out"
   log "$(msg sh.preview name="$nome")"
-  "$JAVA" -Xmx"$JAVA_MEM" -jar "$SPLITTER" --output-dir="$c/tiles" --max-nodes=800000 --mapid="${fid}0001" "$pbf" \
+  "$JAVA" -Djava.io.tmpdir="$JAVA_TMP" -Xmx"$JAVA_MEM" -jar "$SPLITTER" --output-dir="$c/tiles" --max-nodes=800000 --mapid="${fid}0001" "$pbf" \
     > "$c/splitter.log" 2>&1 || { tail -20 "$c/splitter.log"; falha "$(msg sh.tool_failed tool=splitter name="$nome")"; }
-  "$JAVA" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
+  "$JAVA" -Djava.io.tmpdir="$JAVA_TMP" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
     --series-name="$nome" --family-name="$nome" --description="$nome $(date +%Y-%m-%d)" --copyright-message="${COPYRIGHT_MAPA:-$COPYRIGHT_OSM}" \
     --overview-mapname="f${fid}" --overview-mapnumber="${fid}0000" \
     --country-name="${PAIS_NOME:-Brasil}" --country-abbr="${PAIS_ABREV:-BRA}" --latin1 --gmapi --output-dir="$c/out" \

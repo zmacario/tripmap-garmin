@@ -26,6 +26,8 @@ supported: copy by hand) or a volume that is not mounted.
   GPX files or sheets.
 
 ## Trip or base map
+First `bin/tripmap doctor`: it only reads, and its last lines say whether a Garmin is connected and where its volumes
+are mounted. No Garmin: tell the user to connect it by USB and wait for the volumes; do not try to install.
 ```
 bin/tripmap install trip trips/YYYY-MM-DD_short-name "/Volumes/GARMIN SD"   # an older roteiros/DIR works too
 bin/tripmap install base "/Volumes/GARMIN SD"                 # latest Brazil base map in base/

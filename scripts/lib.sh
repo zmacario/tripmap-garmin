@@ -72,6 +72,9 @@ tamanho_mb() { echo $(( $(wc -c < "$1") / 1048576 )); }
 # Atribuição gravada em cada .img (exigência da ODbL do OpenStreetMap); as curvas usam COPYRIGHT_MAPA=$COPYRIGHT_RELEVO
 COPYRIGHT_OSM="(c) OpenStreetMap contributors, ODbL 1.0 - openstreetmap.org/copyright"
 COPYRIGHT_RELEVO="Relevo: Viewfinder Panoramas / NASA SRTM"
+# Temporários do Java dentro de work/: no macOS ele ignora TMPDIR e usa /var/folders, que o sandbox do Claude Code
+# não deixa gravar (o mkgmap parava com erro ao criar arquivo temporário)
+JAVA_TMP="$WORK/tmp/java"; mkdir -p "$JAVA_TMP"
 # compilar NOME ENTRADA.pbf FAMILY_ID ESTILO_DIR SAIDA.img [opções extras do mkgmap...]
 # Divide (splitter), compila (mkgmap) e grava SAIDA.img + SAIDA.txt (relatório de peso).
 # Nome exibido no aparelho: "$NOME_MAPA NOME", ou ROTULO_MAPA se definido (ex.: "Serra Fina - Roteiro").
@@ -81,10 +84,10 @@ compilar() {
   local t="$WORK/compilar/$nome/tiles" o="$WORK/compilar/$nome/img"
   rm -rf "${t:?}" "${o:?}"; mkdir -p "$t" "$o"
   log "splitter: $nome"
-  "$JAVA" -Xmx"$JAVA_MEM" -jar "$SPLITTER" --output-dir="$t" --max-nodes=800000 \
+  "$JAVA" -Djava.io.tmpdir="$JAVA_TMP" -Xmx"$JAVA_MEM" -jar "$SPLITTER" --output-dir="$t" --max-nodes=800000 \
     --mapid="${fid}0001" "$pbf" > "$t/splitter.log" 2>&1 || { tail -20 "$t/splitter.log"; falha "$(msg sh.tool_failed tool=splitter name="$nome")"; }
   log "mkgmap: $nome"
-  "$JAVA" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
+  "$JAVA" -Djava.io.tmpdir="$JAVA_TMP" -Xmx"$JAVA_MEM" -jar "$MKGMAP" --style-file="$est" --family-id="$fid" --product-id=1 \
     --series-name="$rotulo" --family-name="$rotulo" \
     --description="$rotulo $(date +%Y-%m-%d)" \
     --copyright-message="${COPYRIGHT_MAPA:-$COPYRIGHT_OSM}" \
