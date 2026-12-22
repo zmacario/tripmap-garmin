@@ -7,6 +7,8 @@ source "$ROOT/scripts/platform.sh"
 T="$ROOT/work/teste"; rm -rf "${T:?}"; mkdir -p "$T/aparelho/Garmin"
 # Pasta de trabalho própria: nunca sobrescreve work/base, work/estilos nem work/roteiros reais
 export WORK="$T/work"
+# Nunca a casa nem os contatos reais (casa.local.env, contatos.local.env): cada geração abaixo passa os fictícios
+export CASA="$T/sem-casa.env" CONTATOS="$T/sem-contatos.env"
 # O teste usa pasta própria e nunca toca no mapa base real em base/
 export BASE_DIR="$T/base"
 # Índice fictício da Geofabrik: a escolha da região roda de verdade, sem internet
