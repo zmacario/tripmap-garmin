@@ -102,7 +102,7 @@ contar_pois() {
 # Prefixo do arquivo do mapa base de um país (pacote): br -> brasil-base (nome de sempre), pe -> pe-base
 prefixo_base() { case "${1:-br}" in br|"") echo brasil-base;; *) echo "$1-base";; esac; }
 # Mapa base mais recente de um país em BASE_DIR (ou nada)
-base_mais_recente() { ls -1 "$BASE_DIR/$(prefixo_base "${1:-br}")"_*.img 2>/dev/null | sort | tail -1; }
+base_mais_recente() { { ls -1 "$BASE_DIR/$(prefixo_base "${1:-br}")"_*.img 2>/dev/null || true; } | sort | tail -1; }   # nada = sem base
 # Idade do mapa base mais recente do país $1 (padrão br) em BASE_DIR. Imprime "dias mes" (mes = MM/AAAA) ou nada.
 # Usa a data "gerado:" do .txt ao lado; sem ela, o mtime do .img (stat do macOS ou do Linux).
 idade_base() {

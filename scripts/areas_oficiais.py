@@ -126,7 +126,7 @@ def anp_pe(bbox):
 
 
 def ler_shapefile(shp, dbf, cod="latin-1"):
-    """[(atributos, anéis)] de um shapefile de polígonos (tipo 5), sem bibliotecas externas."""
+    """[(atributos, anéis)] de um shapefile de polígonos (tipo 5, ou 15/25 com Z/M), sem bibliotecas externas."""
     n_reg, tam_cab, tam_reg = struct.unpack("<IHH", dbf[4:12])
     campos, pos = [], 32
     while dbf[pos] != 0x0D:
@@ -148,8 +148,8 @@ def ler_shapefile(shp, dbf, cod="latin-1"):
     while pos + 8 <= len(shp):
         _, tam = struct.unpack(">ii", shp[pos:pos + 8]); conteudo = shp[pos + 8: pos + 8 + tam * 2]; pos += 8 + tam * 2
         at = regs[k] if k < len(regs) else None; k += 1
-        if at is None or struct.unpack("<i", conteudo[:4])[0] != 5:
-            continue
+        if at is None or struct.unpack("<i", conteudo[:4])[0] not in (5, 15, 25):
+            continue                             # 15/25 = PolygonZ/PolygonM (MapBiomas): o XY vem igual, o Z/M depois
         n_partes, n_pts = struct.unpack("<ii", conteudo[36:44])
         partes = list(struct.unpack(f"<{n_partes}i", conteudo[44:44 + 4 * n_partes])) + [n_pts]
         base = 44 + 4 * n_partes

@@ -142,6 +142,18 @@ with tempfile.TemporaryDirectory() as t:
     longe = [(-68.0, -14.0), (-68.0, -13.0), (-67.0, -13.0), (-67.0, -14.0), (-68.0, -14.0)]
     shp, dbf = shp_dbf([({"Nombre": "Toro Toro", "Categoria": "Parque Nacional"}, tt),
                         ({"Nombre": "Madidi", "Categoria": "Área Natural de Manejo Integrado"}, longe)], campos_bo, "utf-8")
+    # a MapBiomas grava PolygonZ (tipo 15): mesmo XY, com Z e M depois dos pontos
+    def para_z(shp):
+        out, pos = bytearray(shp[:100]), 100
+        out[32:36] = struct.pack("<i", 15)
+        while pos + 8 <= len(shp):
+            n_, tam = struct.unpack(">ii", shp[pos:pos + 8]); c = bytearray(shp[pos + 8: pos + 8 + tam * 2]); pos += 8 + tam * 2
+            n_pts = struct.unpack("<i", c[40:44])[0]
+            c[0:4] = struct.pack("<i", 15); c += struct.pack("<2d", 0, 0) + b"\0" * 8 * n_pts + struct.pack("<2d", 0, 0) + b"\0" * 8 * n_pts
+            out += struct.pack(">ii", n_, len(c) // 2) + c
+        out[24:28] = struct.pack(">i", len(out) // 2)
+        return bytes(out)
+    shp = para_z(shp)
     zbuf = io.BytesIO()
     with zipfile.ZipFile(zbuf, "w") as z:
         z.writestr("04_PROTECTED_AREAS_NATIONAL.shp", shp); z.writestr("04_PROTECTED_AREAS_NATIONAL.dbf", dbf)
