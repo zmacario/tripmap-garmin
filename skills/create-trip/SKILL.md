@@ -1,6 +1,6 @@
 ---
 name: create-trip
-description: Generates the Garmin maps (GPSMAP 64s) for a new trip from the user's description, a hike/trek/traverse or a road trip, with contour lines, life-support points, an emergency sheet (PDF) and GPX, and prepares the BaseCamp preview. Use it when the user describes an outing, trail, traverse or trip and wants maps for the Garmin, in any language (e.g. "Serra Fina traverse", "travessia da Serra Fina", "trekking a la Laguna 69", "road trip to Pedra Dourada"). It does not install on the device (for that, install-trip).
+description: Generates the Garmin maps (GPSMAP 64s) for a new trip from the user's description, a hike/trek/traverse or a road trip, with contour lines, life-support points, an emergency sheet (PDF) and GPX, and prepares the preview (BaseCamp or QMapShack). Use it when the user describes an outing, trail, traverse or trip and wants maps for the Garmin, in any language (e.g. "Serra Fina traverse", "travessia da Serra Fina", "trekking a la Laguna 69", "road trip to Pedra Dourada"). It does not install on the device (for that, install-trip).
 license: MIT
 ---
 
@@ -16,8 +16,10 @@ whoever comes to help.
 
 Repository: the local clone of github.com/zmacario/tripmap-garmin (`TRIPMAP_HOME` if set; otherwise ask the user
 where the clone is). Run everything from it with `bin/tripmap` (`bin/tripmap help` lists the commands); trips
-go in `trips/`. Python always as `tools/venv/bin/python3 -I`. mkgmap/Java, `open` and access to `/Volumes` must
-run outside the sandbox.
+go in `trips/`. Python always as `tools/venv/bin/python3 -I`. mkgmap/Java, `bin/tripmap open` and access to the
+device (`/Volumes` on macOS, `/media` or `/run/media` on Linux) must run outside the sandbox.
+It runs on macOS and Linux. On a new computer, or when a tool is missing, run `bin/tripmap doctor`: it says what is
+missing and the install command. `bin/tripmap setup` installs the rest; on Linux, commands with `sudo` are for the user to run.
 Older names still work, so do not rename a user's existing files: `roteiros/DIR/roteiro.yaml` with Portuguese
 fields (`nome`, `pontos`, `trilha`...), output in `saida/`, `casa.local.env` and `contatos.local.env`. A trip
 that already has `saida/` keeps writing there.
@@ -95,7 +97,9 @@ without asking.
   `~/Library/Application Support/Garmin/Maps/`). If BaseCamp is open, ask the user to quit it with Cmd+Q (do not
   quit it by script) and reopen it; the maps appear in the map selector, and the GPX is imported in
   My Collection.
-- Sheet: open the PDF for the user (`open`); you may only inspect it from page 3 on, or a sheet generated with
+- QMapShack (Linux, or macOS without BaseCamp): the same command copies the maps to a folder and prints the steps;
+  pass them on to the user. With neither program, it stops and prints how to install one: do not skip the preview.
+- Sheet: open the PDF for the user (`bin/tripmap open FILE`); you may only inspect it from page 3 on, or a sheet generated with
   fictitious contacts.
 
 Then, to take it to the device, use the install-trip skill.

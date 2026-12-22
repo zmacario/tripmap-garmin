@@ -3,6 +3,8 @@
 # Compatível com o bash 3.2 do macOS.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Tudo que depende do sistema (macOS ou Linux) fica em platform.sh
+source "$ROOT/scripts/platform.sh"
 BASE_DIR="${BASE_DIR:-$ROOT/base}"   # onde fica o mapa base (o teste rápido usa outra pasta)
 source "$ROOT/config.env"
 # Configurações locais (fora do Git): home.local.env, ou o nome antigo casa.local.env; o novo vence se houver os dois
@@ -30,25 +32,37 @@ TRIPMAP_LANG="$(TRIPMAP_LANG="${TRIPMAP_LANG:-}" "$PY" -I "$ROOT/scripts/i18n.py
 # msg CHAVE [campo=valor ...]: mensagem no idioma do usuário (locales/*.yaml); sem Python, a própria chave
 msg() { "$PY" -I "$ROOT/scripts/i18n.py" "$@" 2>/dev/null || printf '%s\n' "$1"; }
 
-# Java: o do sistema; senão o JDK Temurin baixado pelo setup.sh em tools/;
-# por último o openjdk do Homebrew (que não fica no PATH e não tem mais suporte em Mac Intel)
+# Java (11 ou mais novo): JAVA do ambiente; senão o do sistema; senão o JDK Temurin baixado pelo setup.sh em
+# tools/ (macOS ou Linux); por último o openjdk do Homebrew (que não fica no PATH e não tem mais suporte em Mac Intel)
 if [ -z "${JAVA:-}" ]; then
-  JAVA=java
-  if ! java -version >/dev/null 2>&1; then
-    for j in "$TOOLS"/jdk*/Contents/Home/bin/java; do
-      [ -x "$j" ] && JAVA="$j"
-    done
-    if [ "$JAVA" = java ] && command -v brew >/dev/null; then
+  if plat_java_ok java; then JAVA=java
+  else
+    JAVA="$(plat_tools_java "$TOOLS")"
+    if [ -z "$JAVA" ] && command -v brew >/dev/null 2>&1 && [ -x "$(brew --prefix)/opt/openjdk/bin/java" ]; then
       JAVA="$(brew --prefix)/opt/openjdk/bin/java"
     fi
+    [ -n "$JAVA" ] || JAVA=java
   fi
 fi
 
+# Windows e outros: para já, com mensagem clara (só macOS e Linux são suportados)
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
 falha() { log "$(msg error)$*"; exit 1; }
 
-md5_de() { if command -v md5 >/dev/null; then md5 -q "$1"; else md5sum "$1" | cut -d' ' -f1; fi; }
-sha_de() { if command -v shasum >/dev/null; then shasum -a 256 < "$1" | cut -d' ' -f1; else sha256sum < "$1" | cut -d' ' -f1; fi; }
+[ "$(plat_os)" != other ] || falha "$(msg cli.unsupported_os sys="$(plat_describe)")"
+
+# baixar_arquivo URL DESTINO: retoma um download interrompido (DESTINO parcial de antes) e devolve erro se não der.
+# O chamador confere a soma (SHA-256 ou MD5) antes de usar o arquivo.
+baixar_arquivo() {
+  local rc=0 tinha=0; [ -s "$2" ] && tinha=1
+  curl -fL --retry 3 -C - -o "$2" "$1" || rc=$?
+  # 22/33/36: o servidor recusou continuar do ponto em que estava; começa do zero, uma vez
+  if [ "$tinha" = 1 ]; then case "$rc" in 22|33|36) rm -f "$2"; rc=0; curl -fL --retry 3 -o "$2" "$1" || rc=$?;; esac; fi
+  return "$rc"
+}
+
+md5_de() { plat_md5 "$1"; }
+sha_de() { plat_sha256 "$1"; }
 tamanho_mb() { echo $(( $(wc -c < "$1") / 1048576 )); }
 
 # Atribuição gravada em cada .img (exigência da ODbL do OpenStreetMap); as curvas usam COPYRIGHT_MAPA=$COPYRIGHT_RELEVO
@@ -113,15 +127,15 @@ prefixo_base() { case "${1:-br}" in br|"") echo brasil-base;; *) echo "$1-base";
 # Mapa base mais recente de um país em BASE_DIR (ou nada)
 base_mais_recente() { { ls -1 "$BASE_DIR/$(prefixo_base "${1:-br}")"_*.img 2>/dev/null || true; } | sort | tail -1; }   # nada = sem base
 # Idade do mapa base mais recente do país $1 (padrão br) em BASE_DIR. Imprime "dias mes" (mes = MM/AAAA) ou nada.
-# Usa a data "gerado:" do .txt ao lado; sem ela, o mtime do .img (stat do macOS ou do Linux).
+# Usa a data "gerado:" do .txt ao lado; sem ela, o mtime do .img.
 idade_base() {
   local img; img=$(base_mais_recente "${1:-br}")
   [ -n "$img" ] || return 0
   local ts=""
   local g; g=$(sed -n 's/^gerado: //p' "${img%.img}.txt" 2>/dev/null | head -1)
-  [ -n "$g" ] && ts=$(date -j -f "%Y-%m-%d %H:%M" "$g" +%s 2>/dev/null || date -d "$g" +%s 2>/dev/null || true)
-  [ -n "$ts" ] || ts=$(stat -c %Y "$img" 2>/dev/null || stat -f %m "$img")   # GNU (Linux) primeiro: lá "stat -f" é outra coisa
-  echo "$(( ( $(date +%s) - ts ) / 86400 )) $(date -r "$ts" +%m/%Y 2>/dev/null || date -d "@$ts" +%m/%Y)"
+  [ -n "$g" ] && ts=$(plat_date_to_epoch "$g")
+  [ -n "$ts" ] || ts=$(plat_mtime "$img")
+  echo "$(( ( $(date +%s) - ts ) / 86400 )) $(plat_epoch_fmt "$ts" %m/%Y)"
 }
 # Avisa (sem atualizar nada) se não há mapa base do país $1 ou se ele passou de BASE_MAX_DIAS
 aviso_base() {

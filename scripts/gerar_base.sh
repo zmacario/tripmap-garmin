@@ -11,6 +11,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --entrada) ENTRADA="$2"; shift 2;; --sem-cnes) SEM_CNES=1; shift;; --pais) PAIS_B=$(printf '%s' "$2" | tr 'A-Z' 'a-z'); shift 2;;
   *) falha "$(msg sh.unknown_option opt="$1")";; esac; done
 [ -f "$ROOT/regions/$PAIS_B/region.yaml" ] || falha "$(msg sh.no_package_dir pkg="$PAIS_B")"
+"$ROOT/scripts/doctor.sh" --quick
 mkdir -p "$WORK"; "$PY" -I "$ROOT/scripts/regiao.py" env "$PAIS_B" > "$WORK/base_pacote.env" || falha "$(msg sh.bad_package pkg="$PAIS_B")"
 source "$WORK/base_pacote.env"
 FID="${FAMILIA_BASE:-$FAMILY_ID_BASE}"; [ "$PAIS_B" = br ] && FID="$FAMILY_ID_BASE"

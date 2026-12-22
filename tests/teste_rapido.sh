@@ -3,6 +3,7 @@
 # de um relevo sintético) a partir de uma amostra, e confere a instalação num "aparelho" falso. Uso: tests/teste_rapido.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/scripts/platform.sh"
 T="$ROOT/work/teste"; rm -rf "${T:?}"; mkdir -p "$T/aparelho/Garmin"
 # Pasta de trabalho própria: nunca sobrescreve work/base, work/estilos nem work/roteiros reais
 export WORK="$T/work"
@@ -12,7 +13,7 @@ export BASE_DIR="$T/base"
 export INDICE_GEOFABRIK="$ROOT/tests/indice-teste.json"
 # As conferências abaixo procuram textos em português; a ficha em inglês e em espanhol é conferida no fim
 export TRIPMAP_LANG=pt-BR
-antes=$(cd "$ROOT/base" && shasum -a 256 brasil-base_*.img 2>/dev/null || true)
+antes=$(cd "$ROOT/base" && cksum brasil-base_*.img 2>/dev/null || true)
 osmium sort --overwrite -o "$T/amostra.osm.pbf" "$ROOT/tests/amostra.osm"
 PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" "$ROOT/tests/teste_pontos.py"
@@ -26,6 +27,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_fronteira.py"
 "$PY" -I "$ROOT/tests/teste_fontes.py"
 "$PY" -I "$ROOT/tests/teste_idiomas.py"
+"$ROOT/tests/teste_plataforma.sh"
 "$ROOT/tests/teste_privacidade.sh"
 "$ROOT/scripts/gerar_base.sh" --entrada "$T/amostra.osm.pbf" --sem-cnes
 img=$(ls -1 "$BASE_DIR"/brasil-base_*.img | tail -1)
@@ -113,7 +115,7 @@ grep -q "<trkpt" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: GPX sem trilh
 # Ficha de emergência: PDF válido, só para o dono, e sem dados pessoais no log
 F="$R/saida/morro-teste_ficha.pdf"
 [ "$(head -c 4 "$F" 2>/dev/null)" = "%PDF" ] || { echo "FALHA: ficha PDF ausente ou inválida"; exit 1; }
-[ "$(stat -c %a "$F" 2>/dev/null || stat -f %Lp "$F")" = 600 ] || { echo "FALHA: ficha sem chmod 600"; exit 1; }
+[ "$(plat_mode "$F")" = 600 ] || { echo "FALHA: ficha sem chmod 600"; exit 1; }
 grep -q "Ficticio" "$T/roteiro.log" && { echo "FALHA: dado de contato apareceu no log"; exit 1; }
 # Declinação magnética (WMM2025) na área da amostra, no RJ: entre −26° e −20°
 "$PY" -I -c "import sys; sys.path.insert(0, sys.argv[1]); from ficha import declinacao; d = declinacao(-22.47, -43.03)
@@ -180,7 +182,7 @@ R2="$T/roteiros/2026-01-02_outro"; mkdir -p "$R2/saida"; cp "$R/saida/morro-test
 ls "$T/aparelho/Garmin"/brasil-base_*.img >/dev/null || { echo "FALHA: mapa base sumiu"; exit 1; }
 [ -f "$T/aparelho/Garmin/mapa_de_terceiro.img" ] || { echo "FALHA: arquivo de terceiro sumiu"; exit 1; }
 
-depois=$(cd "$ROOT/base" && shasum -a 256 brasil-base_*.img 2>/dev/null || true)
+depois=$(cd "$ROOT/base" && cksum brasil-base_*.img 2>/dev/null || true)
 [ "$antes" = "$depois" ] || { echo "FALHA: o teste alterou o mapa base real em base/"; exit 1; }
 "$ROOT/tests/teste_tsbrasil.sh"
 # Ficha nos outros idiomas, gerada de novo sozinha sobre o roteiro já pronto (sem as variáveis da geração):

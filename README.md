@@ -44,13 +44,14 @@ trips/YYYY-MM-DD_short-name/
 
 ## Usage
 ```
-bin/tripmap setup                # installs Java, osmium, mkgmap, splitter and Python (Homebrew)
+bin/tripmap setup                # installs Java, mkgmap, splitter and the Python libraries (see Systems)
+bin/tripmap doctor               # checks this computer: what is missing and the command that installs it
 bin/tripmap test                 # smoke test, no internet (tests/teste_rapido.sh)
 bin/tripmap base                 # downloads the Brazil OSM extract and builds base/brasil-base_YYYY-MM.img
 bin/tripmap base --country pe    # base map of another country with a package (regions/pe): base/pe-base_YYYY-MM.img
 bin/tripmap trip trips/YYYY-MM-DD_short-name   # maps, contours, GPX and emergency sheet of a trip
 bin/tripmap sheet trips/YYYY-MM-DD_short-name  # only the emergency sheet again (a few seconds)
-bin/tripmap preview trips/YYYY-MM-DD_short-name   # preview in BaseCamp (Mac)
+bin/tripmap preview trips/YYYY-MM-DD_short-name   # preview in BaseCamp (Mac) or QMapShack
 bin/tripmap install base         # copies to the device (USB, mass storage), checks SHA-256
 bin/tripmap install base --country pe   # each country has its own; installing one keeps the others
 bin/tripmap install trip trips/YYYY-MM-DD_short-name
@@ -59,6 +60,20 @@ bin/tripmap search "text" LAT LON [RADIUS_KM]  # places and trails by name in OS
 The installer only removes from the device files it installed itself (`Garmin/tripmap-garmin.manifest`; the older `roteiro-garmin.manifest` is renamed on the next install), and
 only after checking the new copy. Maps from other sources are never touched. With Claude Code, the
 `create-trip` and `install-trip` skills (in `skills/`) do all of this from a conversation, in your language.
+
+### Systems
+macOS (Intel and Apple Silicon) and Linux; Windows is not supported.
+
+| | macOS | Linux |
+|---|---|---|
+| osmium, Python | `setup` installs them with Homebrew | `setup` prints the `apt`, `dnf`, `pacman` or `zypper` command (it never uses sudo) |
+| Java 11+ | the system's; otherwise Temurin 21 in `tools/` | same |
+| Device | `/Volumes/GARMIN` | `/media/$USER`, `/run/media/$USER`, `/media` or `/mnt` |
+| Preview | BaseCamp; without it, QMapShack | QMapShack |
+
+Downloaded tools have fixed versions and SHA-256 in `scripts/tools.lock`. Tested on macOS Intel and on Ubuntu 24.04
+(x64). **Not yet tested on a real machine:** Apple Silicon, Linux on ARM and other distributions; reports are welcome.
+Devices that connect by MTP (GPSMAP 66/67, Fenix, eTrex Touch) are detected but not supported by the installer.
 
 ### Transparent base map
 The base map is a transparent layer (draw priority 26, in `config.env`): it sits on top of TS-Brasil (opaque,

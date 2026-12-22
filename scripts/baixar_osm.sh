@@ -15,7 +15,11 @@ for URL in "$@"; do
     log "$(msg sh.osm_fresh days="$OSM_MAX_DIAS" file="$rel")"
   else
     log "$(msg sh.downloading what="$URL")"
-    curl -fL --retry 3 -o "$F.tmp" "$URL" || { rm -f "$F.tmp"; falha "$(msg sh.download_failed url="$URL")"; }
+    if ! baixar_arquivo "$URL" "$F.tmp"; then   # o pedaço baixado fica em .tmp: a próxima vez continua dali
+      [ -s "$F" ] || falha "$(msg sh.download_failed url="$URL")"
+      log "$(msg warn)$(msg sh.osm_old_cache file="$rel" date="$(plat_epoch_fmt "$(plat_mtime "$F")" %Y-%m-%d)")"
+      arquivos+=("$F"); continue
+    fi
     curl -fsL --retry 3 -o "$F.md5" "$URL.md5" || falha "$(msg sh.no_md5 url="$URL")"
     [ "$(md5_de "$F.tmp")" = "$(cut -d' ' -f1 "$F.md5")" ] || { rm -f "$F.tmp"; falha "$(msg sh.bad_md5)"; }
     mv "$F.tmp" "$F"

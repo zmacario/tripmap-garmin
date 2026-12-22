@@ -45,7 +45,7 @@ print(" ".join([m.group(1), m.group(2), t.group(1) if t else "?"]) if m else "")
 }
 
 if [ -z "$VOL" ]; then
-  for v in /Volumes/*; do [ -f "$v/Garmin/gmapsupp.img" ] && { VOL="$v"; break; }; done
+  while IFS= read -r v; do [ -f "$v/Garmin/gmapsupp.img" ] && { VOL="$v"; break; }; done < <(plat_garmin_volumes)
 fi
 ATUAL="${VOL:+$VOL/Garmin/gmapsupp.img}"
 if [ -n "$ATUAL" ] && [ -f "$ATUAL" ]; then
@@ -91,7 +91,7 @@ SHA_NOVO=$(sha_de "$NOVO")
 log "$(msg cli.ts_new_file desc="$DESC_NOVO" v="$V_NOVO" mb="$(tamanho_mb "$NOVO")" sha="$SHA_NOVO")"
 case "$DESC_NOVO" in *[Bb]rasil*|*[Tt]racksource*) ;; *) log "$(msg warn)$(msg cli.ts_desc_odd)";; esac
 
-livre=$(df -k "$VOL" | tail -1 | awk '{print $4}'); precisa=$(( $(wc -c < "$NOVO") / 1024 ))
+livre=$(plat_free_kb "$VOL"); precisa=$(( $(wc -c < "$NOVO") / 1024 ))
 [ "$livre" -gt $(( precisa - $(wc -c < "$ATUAL") / 1024 + 1024 )) ] || falha "$(msg cli.ts_no_space)"
 
 # Backup só quando ainda não há, em qualquer pasta de backup, uma cópia com o mesmo SHA-256 do arquivo do
@@ -118,9 +118,9 @@ if [ "${TSBRASIL_SIM:-}" != 1 ]; then
   read -r resp < /dev/tty || resp=""
   case "$resp" in s|S|sim|SIM|y|Y|yes|YES|si|SI|sí|SÍ) ;; *) log "$(msg cli.ts_kept dir="$BK")"; exit 0;; esac
 fi
-cp -X "$NOVO" "$ATUAL.tmp" 2>/dev/null || cp "$NOVO" "$ATUAL.tmp"
+plat_copy "$NOVO" "$ATUAL.tmp"
 [ "$(sha_de "$ATUAL.tmp")" = "$SHA_NOVO" ] || { rm -f "$ATUAL.tmp"; falha "$(msg cli.ts_copy_bad)"; }
-mv "$ATUAL.tmp" "$ATUAL"; rm -f "$(dirname "$ATUAL")/._gmapsupp.img"; sync
+mv "$ATUAL.tmp" "$ATUAL"; plat_device_cleanup "$(dirname "$ATUAL")" gmapsupp.img; sync
 [ "$(sha_de "$ATUAL")" = "$SHA_NOVO" ] || falha "$(msg cli.ts_after_bad dir="$BK")"
 log "$(msg cli.ts_done v="$V_NOVO" sha="$SHA_NOVO" old="$V_ATUAL" dir="$BK")"
-log "$(msg cli.ts_eject)"
+log "$(msg "$(plat_eject_key)")"

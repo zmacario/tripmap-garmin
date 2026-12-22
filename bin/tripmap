@@ -39,6 +39,10 @@ rodar() {  # rodar SCRIPT ARGS...: runs a script with the options translated
 cmd="${1:-help}"; shift || true
 case "$cmd" in
   setup) rodar "$S/setup.sh" "$@" ;;
+  doctor) rodar "$S/doctor.sh" "$@" ;;
+  open)   # open a file (sheet, GPX) with the system's default app
+    [ -e "${1:-}" ] || { msg cli.usage >&2; exit 2; }
+    source "$S/platform.sh"; plat_open "$1" || { msg cli.no_opener file="$1" >&2; exit 1; } ;;
   test) rodar "$ROOT/tests/teste_rapido.sh" "$@" ;;
   base) rodar "$S/gerar_base.sh" "$@" ;;
   trip|generate) rodar "$S/gerar_roteiro.sh" "$@" ;;

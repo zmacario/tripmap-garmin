@@ -1,0 +1,13 @@
+# Versions of the downloaded tools and the SHA-256 of each file (checked by scripts/setup.sh).
+# To update one: change the version and its checksum together, then run bin/tripmap test.
+# https://www.mkgmap.org.uk/download/ (the site publishes no checksum: computed from the file on 2026-12-22)
+MKGMAP_V=r4924
+MKGMAP_SHA256=b2170799b61a95d4fc258e8e4fb4e21396809e0390789178f94c77109f8e0d84
+SPLITTER_V=r654
+SPLITTER_SHA256=87b0ca0e827bef556341f66ec8dd7f48eea2a479d1ff3659caa5d6f0e9a9b68c
+# Eclipse Temurin JDK 21 (checksums published by Adoptium: api.adoptium.net/v3/assets/latest/21/hotspot)
+TEMURIN_V=21.0.13.1+2
+TEMURIN_SHA256_mac_x64=1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d
+TEMURIN_SHA256_mac_aarch64=48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14
+TEMURIN_SHA256_linux_x64=bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e
+TEMURIN_SHA256_linux_aarch64=8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1

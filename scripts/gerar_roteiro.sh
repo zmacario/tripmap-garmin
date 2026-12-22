@@ -24,6 +24,7 @@ PASSO=$(campo curvas.passo); [ -n "$PASSO" ] || PASSO="$CURVAS_PASSO"
 W="$WORK/trips/$(basename "$DIR")"; rm -rf "${W:?}"; S="$(trip_py output "$DIR")"; mkdir -p "$W" "$S"
  rm -f "${S:?}"/*.img "${S:?}"/*.gpx "${S:?}"/*.txt
 T0=$(date +%s)
+"$ROOT/scripts/doctor.sh" --quick   # falta alguma ferramenta, disco ou memória? para aqui, com o comando de instalação
 
 # Região: país do roteiro, pacote regional (regions/<país>) e extrato(s) da Geofabrik que cobrem a área de busca
 # e o caminho até a partida. A partida entra no cálculo, mas nunca é impressa.

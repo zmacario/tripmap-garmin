@@ -11,7 +11,7 @@ Shell:   scripts/i18n.py KEY [name=value ...]     scripts/i18n.py --lang   (reso
          scripts/i18n.py --lang-local XX          (language of a country package, e.g. pe -> es)
 A missing key falls back to English, then to the key itself: a message is never lost.
 """
-import os, platform, subprocess, sys
+import json, os, platform, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,11 +73,41 @@ def _achatar(d, pre=""):
     return out
 
 
+def ler_simples(texto):
+    """The subset of YAML the catalogs use (nested keys, one-line scalars, plain or quoted), without pyyaml.
+    tests/teste_idiomas.py checks that it reads every catalog exactly like pyyaml."""
+    raiz = {}
+    pilha = [(-1, raiz)]
+    for linha in texto.splitlines():
+        if not linha.strip() or linha.lstrip().startswith("#"):
+            continue
+        recuo = len(linha) - len(linha.lstrip())
+        chave, _, valor = linha.strip().partition(":")
+        chave, valor = chave.strip("\"'"), valor.strip()
+        while pilha[-1][0] >= recuo:
+            pilha.pop()
+        if not valor:
+            pilha[-1][1][chave] = {}
+            pilha.append((recuo, pilha[-1][1][chave]))
+        elif valor.startswith('"'):
+            pilha[-1][1][chave] = json.JSONDecoder(strict=False).raw_decode(valor)[0]
+        elif valor.startswith("'"):
+            pilha[-1][1][chave] = valor[1:valor.rindex("'")].replace("''", "'")
+        else:
+            pilha[-1][1][chave] = valor.split(" #")[0].rstrip()
+    return raiz
+
+
 def catalogo(lang):
     if lang not in _cache:
-        import yaml   # só aqui: --lang funciona antes do setup.sh instalar o pyyaml
         arq = LOCALES / f"{lang}.yaml"
-        _cache[lang] = _achatar(yaml.safe_load(arq.read_text(encoding="utf-8")) or {}) if arq.exists() else {}
+        texto = arq.read_text(encoding="utf-8") if arq.exists() else ""
+        try:
+            import yaml
+            d = yaml.safe_load(texto) or {}
+        except ImportError:   # antes do setup (tripmap setup, tripmap doctor) ainda não há pyyaml
+            d = ler_simples(texto)
+        _cache[lang] = _achatar(d)
     return _cache[lang]
 
 

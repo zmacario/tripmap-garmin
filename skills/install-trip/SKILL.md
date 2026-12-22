@@ -11,7 +11,10 @@ license: MIT
 
 Run from the local clone of the repository (`TRIPMAP_HOME` if set; otherwise ask the user where it is). Write to
 the device only with the user's **written order** for that installation, with the Garmin connected (volumes
-`/Volumes/GARMIN` and `/Volumes/GARMIN SD`). Everything here runs outside the sandbox (access to `/Volumes`).
+`/Volumes/GARMIN` and `/Volumes/GARMIN SD`). On Linux they are
+under `/media/$USER/` or `/run/media/$USER/`: use that path instead of `/Volumes` below. Everything here runs outside
+the sandbox (access to the device). "Garmin connected by USB, but no volume" means a model that uses MTP (not
+supported: copy by hand) or a volume that is not mounted.
 
 ## Rules
 - Never touch third-party files on the device: `gmapsupp.img` (TS-Brasil) only through `bin/tripmap install tsbrasil`,

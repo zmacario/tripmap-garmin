@@ -15,6 +15,12 @@ for l, c in cats.items():
     if not c:
         falhas.append(f"locales/{l}.yaml vazio ou ausente")
 base = cats[i18n.PADRAO]
+# Leitor sem pyyaml (usado antes do setup): tem de dar o mesmo resultado
+for l in i18n.IDIOMAS:
+    simples = i18n._achatar(i18n.ler_simples((i18n.LOCALES / f"{l}.yaml").read_text(encoding="utf-8")))
+    if {k: str(v) for k, v in simples.items()} != {k: str(v) for k, v in cats[l].items()}:
+        dif = [k for k in set(simples) | set(cats[l]) if str(simples.get(k)) != str(cats[l].get(k))]
+        falhas.append(f"{l}: leitura sem pyyaml difere em {sorted(dif)[:5]}")
 campos = lambda v: sorted(set(re.findall(r"\{(\w+)", v if isinstance(v, str) else " ".join(map(str, v.values())))))
 for l, c in cats.items():
     for k in sorted(set(base) - set(c)):

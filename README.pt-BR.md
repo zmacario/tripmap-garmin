@@ -4,7 +4,7 @@
 
 Mapas Garmin para o **GPSMAP 64s** gerados por **roteiro** (ex.: "trekking ao Morro do Açu"), com foco em
 aventura outdoor e confiabilidade em situação de sobrevivência: pontos de suporte à vida, trilhas com
-dificuldade, curvas de nível, portarias de parques e estacionamentos. Tudo roda no Mac.
+dificuldade, curvas de nível, portarias de parques e estacionamentos. Tudo roda no seu computador (macOS ou Linux).
 
 ## Idioma
 As mensagens dos scripts, a ficha de emergência e os nomes que vão para o aparelho (PS/HOSP, AGUA/WATER...) saem
@@ -42,13 +42,14 @@ trips/AAAA-MM-DD_nome-curto/
 
 ## Uso
 ```
-bin/tripmap setup                # instala Java, osmium, mkgmap, splitter e Python (Homebrew)
+bin/tripmap setup                # instala Java, mkgmap, splitter e as bibliotecas Python (ver Sistemas)
+bin/tripmap doctor               # confere este computador: o que falta e o comando que instala
 bin/tripmap test                 # teste de fumaça, sem internet (tests/teste_rapido.sh)
 bin/tripmap base                 # baixa o OSM do Brasil e gera base/brasil-base_AAAA-MM.img
 bin/tripmap base --country pe    # base de outro país com pacote (regions/pe): base/pe-base_AAAA-MM.img
 bin/tripmap trip trips/AAAA-MM-DD_nome-curto    # mapas, curvas, GPX e ficha de emergência de um roteiro
 bin/tripmap sheet trips/AAAA-MM-DD_nome-curto   # só a ficha de novo (poucos segundos)
-bin/tripmap preview trips/AAAA-MM-DD_nome-curto # prévia no BaseCamp (Mac)
+bin/tripmap preview trips/AAAA-MM-DD_nome-curto # prévia no BaseCamp (Mac) ou no QMapShack
 bin/tripmap install base         # copia para o 64s (USB, armazenamento em massa), confere SHA-256
 bin/tripmap install base --country pe   # cada país tem a sua; instalar uma não tira a outra
 bin/tripmap install trip trips/AAAA-MM-DD_nome-curto
@@ -56,6 +57,20 @@ bin/tripmap search "texto" LAT LON [RAIO_KM]    # lugares e trilhas pelo nome no
 ```
 O instalador só remove do aparelho arquivos que ele mesmo instalou (`Garmin/tripmap-garmin.manifest`; o antigo `roteiro-garmin.manifest` é renomeado na próxima instalação) e só
 depois de conferir a cópia nova. Mapas de outras origens não são tocados.
+
+### Sistemas
+macOS (Intel e Apple Silicon) e Linux; Windows não é suportado.
+
+| | macOS | Linux |
+|---|---|---|
+| osmium, Python | o `setup` instala pelo Homebrew | o `setup` mostra o comando do `apt`, `dnf`, `pacman` ou `zypper` (nunca usa sudo) |
+| Java 11+ | o do sistema; senão, Temurin 21 em `tools/` | igual |
+| Aparelho | `/Volumes/GARMIN` | `/media/$USER`, `/run/media/$USER`, `/media` ou `/mnt` |
+| Prévia | BaseCamp; sem ele, QMapShack | QMapShack |
+
+As ferramentas baixadas têm versão e SHA-256 fixos em `scripts/tools.lock`. Testado em macOS Intel e no Ubuntu 24.04
+(x64). **Ainda sem teste em máquina real:** Apple Silicon, Linux em ARM e outras distribuições; relatos são bem-vindos.
+Aparelhos que conectam por MTP (GPSMAP 66/67, Fenix, eTrex Touch) são detectados, mas o instalador não os suporta.
 
 ### Mapa base transparente
 O mapa base é uma camada transparente (prioridade de desenho 26, em `config.env`): fica por cima do TS-Brasil

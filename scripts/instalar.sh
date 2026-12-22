@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala mapas no GPSMAP 64s (USB em modo armazenamento em massa) ou no microSD.
+# Instala mapas no GPSMAP 64s (USB em modo armazenamento em massa) ou no microSD, no macOS ou no Linux.
 #   scripts/instalar.sh base [--pais XX] [VOLUME]  -> mapa base mais recente do país (padrão br) de base/
 #   scripts/instalar.sh trip DIR [VOLUME] -> mapas e GPX de DIR/output/ (ou DIR/saida/); "roteiro" também vale
 #   scripts/instalar.sh tsbrasil [--arquivo ZIP] [VOLUME] -> atualiza o TS-Brasil (atualizar_tsbrasil.sh)
@@ -22,8 +22,13 @@ esac
 
 dest="${1:-}"
 if [ -z "$dest" ]; then
-  achados=(); for v in /Volumes/*; do [ -d "$v/Garmin" ] && achados+=("$v"); done
-  [ ${#achados[@]} -eq 0 ] && falha "$(msg sh.no_device)"
+  # Volumes montados com Garmin/ (macOS: /Volumes; Linux: /media/$USER, /run/media/$USER, /media, /mnt)
+  achados=(); while IFS= read -r v; do [ -n "$v" ] && achados+=("$v"); done < <(plat_garmin_volumes)
+  if [ ${#achados[@]} -eq 0 ]; then
+    # Garmin no USB sem volume: modelo com MTP (66/67, Fenix...) ou volume ainda não montado
+    plat_garmin_usb && falha "$(msg sh.device_usb_only)"
+    falha "$(msg sh.no_device)"
+  fi
   [ ${#achados[@]} -gt 1 ] && falha "$(msg sh.many_devices vols="${achados[*]}")"
   dest="${achados[0]}"
 fi
@@ -33,14 +38,14 @@ M="$G/tripmap-garmin.manifest"
 [ -f "$G/roteiro-garmin.manifest" ] && [ ! -f "$M" ] && mv "$G/roteiro-garmin.manifest" "$M"
 touch "$M"
 
-precisa=$(du -ck "${arqs[@]}" | tail -1 | cut -f1); livre=$(df -k "$dest" | tail -1 | awk '{print $4}')
+precisa=$(du -ck "${arqs[@]}" | tail -1 | cut -f1); livre=$(plat_free_kb "$dest")
 [ "$livre" -gt "$precisa" ] || falha "$(msg sh.no_space dest="$dest" need="$precisa" free="$livre")"
 
 novos=()
 for f in "${arqs[@]}"; do
   b=$(basename "$f")
   case "$b" in *.gpx) mkdir -p "$G/GPX"; alvo="$G/GPX/$b"; rel="GPX/$b";; *) alvo="$G/$b"; rel="$b";; esac
-  cp -X "$f" "$alvo.tmp" 2>/dev/null || cp "$f" "$alvo.tmp"
+  plat_copy "$f" "$alvo.tmp"
   [ "$(sha_de "$f")" = "$(sha_de "$alvo.tmp")" ] || { rm -f "$alvo.tmp"; falha "$(msg sh.copy_mismatch file="$b")"; }
   mv "$alvo.tmp" "$alvo"; novos+=("$tipo $rel"); log "OK $rel"
 done
@@ -55,9 +60,9 @@ while read -r t rel; do
 done <<< "$antigos"
 { grep -v "^$tipo " "$M" || true; cat "$M.novos"; } > "$M.tmp" && mv "$M.tmp" "$M"; rm -f "$M.novos"
 
-# Remove só os arquivos ocultos "._" que o macOS possa ter criado para os NOSSOS arquivos
-for n in "${novos[@]}"; do rel="${n#* }"; d=$(dirname "$G/$rel"); b=$(basename "$rel"); rm -f "$d/._$b"; done
-rm -f "$G/._tripmap-garmin.manifest" "$G/._roteiro-garmin.manifest"
+# Remove só os arquivos ocultos "._" que o macOS possa ter criado para os NOSSOS arquivos (no Linux, nada)
+rels=(tripmap-garmin.manifest roteiro-garmin.manifest); for n in "${novos[@]}"; do rels+=("${n#* }"); done
+plat_device_cleanup "$G" "${rels[@]}"
 sync
 nomes="'$NOME_MAPA Base'"
 if [ "${tipo%%-*}" = base ] && [ -f "${arqs[0]%.img}.txt" ]; then   # nome gravado ao lado da base (ex.: "Tripmap Base Peru")
@@ -67,4 +72,4 @@ if [ "$tipo" = roteiro ] && [ -f "$S/relatorio.txt" ]; then
   nomes=$(sed -n "s/^nome_no_aparelho: *//p" "$S/relatorio.txt" | sed "s/.*/'&'/" | paste -sd, - | sed 's/,/ e /g')
 fi
 log "$(msg sh.installed dest="$dest" maps="${nomes:-$(msg sh.the_trip_maps)}")"
-log "$(msg sh.eject)"
+log "$(msg "$(plat_eject_key)")"
