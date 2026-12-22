@@ -23,7 +23,8 @@ case "$(plat_os)-$(plat_arch)" in macos-x64|macos-aarch64|linux-x64|linux-aarch6
 # Processador: os nomes do uname de cada sistema viram os da Adoptium, e há SHA-256 fixado para cada combinação
 for par in "Darwin x86_64 mac_x64" "Darwin arm64 mac_aarch64" "Linux x86_64 linux_x64" "Linux aarch64 linux_aarch64"; do
   read -r s m chave <<< "$par"
-  r=$(uname() { case "$1" in -s) echo "$s";; *) echo "$m";; esac; }; echo "$(plat_adoptium_os)_$(plat_arch)")
+  uname() { if [ "$1" = -s ]; then echo "$s"; else echo "$m"; fi; }   # sem case dentro de $( ): o bash 3.2 não lê
+  r="$(plat_adoptium_os)_$(plat_arch)"; unset -f uname
   igual "$r" "$chave" "uname $s $m"
   grep -qE "^TEMURIN_SHA256_$chave=[0-9a-f]{64}$" "$ROOT/scripts/tools.lock" || f "tools.lock sem Temurin $chave"
 done
