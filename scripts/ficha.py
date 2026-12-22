@@ -1453,7 +1453,10 @@ def main(d, work, hgt_dir, contatos=None):
     b = dict(l.split(": ", 1) for l in arq_b.read_text().splitlines() if ": " in l) if arq_b.exists() else {}
     if b.get("base_mes"):
         velho = int(b.get("base_idade_dias", 0)) > int(b.get("base_max_dias", 90))
-        resumo["base"] = f"de {b['base_mes']} no aparelho" + (" (desatualizado: considere atualizar)" if velho else "")
+        # a geração não sabe se a base já está no aparelho: diz quando foi gerada e como instalar
+        pais_ = os.environ.get("PACOTE", "br")
+        resumo["base"] = (f"gerado em {b['base_mes']}" + (" (desatualizado: considere atualizar)" if velho else "")
+                          + "; confira se está no aparelho (scripts/instalar.sh base" + ("" if pais_ in ("", "br") else f" --pais {pais_}") + ")")
     pl_arq = work / "poligono.txt"   # roteiro.py poligono: quanto do traçado é ligação reta
     m_reta = re.search(r"tracado_reta_km: ([\d.]+)", pl_arq.read_text(encoding="utf-8")) if pl_arq.exists() else None
     resumo["reta_km"] = float(m_reta.group(1)) if m_reta else 0.0
