@@ -120,6 +120,8 @@ iv:
   done: "{txt}; graph {n} nodes; {file} {kb} KB; computed in {s} s"
 
 sources:
+  area_anp_pe: "SERNANP (2023 copy, World Bank ArcGIS Online)"
+  area_osm_fallback: "OpenStreetMap (official source unavailable)"
   header: "ATTENTION: the map was generated, but these official sources failed and need a review:"
   item: "- {name} [{id}, package {pkg}]"
   url: "address: {url}"
@@ -382,7 +384,9 @@ sheet:
   msg:
     no_declination: "magnetic declination unavailable (install pygeomag: scripts/setup.sh)"
     dec: ", declination {deg}°"
-    done: "sheet: {file} ({kb} KB, {pages} pages, {n} contacts with a phone number{dec})"
+    done:
+      one: "sheet: {file} ({kb} KB, {pages} pages, {n} contact with a phone number{dec})"
+      other: "sheet: {file} ({kb} KB, {pages} pages, {n} contacts with a phone number{dec})"
     no_contacts: "no emergency contact filled in {file}"
 
 sh:

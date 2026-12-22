@@ -114,7 +114,7 @@ grep -q "Ficticio" "$T/roteiro.log" && { echo "FALHA: dado de contato apareceu n
 # Declinação magnética (WMM2025) na área da amostra, no RJ: entre −26° e −20°
 "$PY" -I -c "import sys; sys.path.insert(0, sys.argv[1]); from ficha import declinacao; d = declinacao(-22.47, -43.03)
 assert d and -26 < d[0] < -20 and d[2] == 'WMM-2025', d" "$ROOT/scripts" || { echo "FALHA: declinação magnética fora do esperado"; exit 1; }
-grep -q "1 contatos com telefone" "$T/roteiro.log" || { echo "FALHA: ficha não leu os contatos fictícios"; exit 1; }
+grep -q "1 contato com telefone" "$T/roteiro.log" || { echo "FALHA: ficha não leu os contatos fictícios"; exit 1; }
 # Ida e volta: trajeto pelas vias sintéticas, CASA, posto da estrada; coordenadas da casa fora do log
 IV="$R/saida/morro-teste_ida_volta.gpx"
 [ -s "$IV" ] || { echo "FALHA: sem GPX de ida e volta"; exit 1; }
@@ -179,6 +179,6 @@ for L_ in en es; do
     > "$T/ficha_$L_.log" 2>&1 || { cat "$T/ficha_$L_.log"; echo "FALHA: ficha em $L_"; exit 1; }
   [ "$(head -c 4 "$F")" = "%PDF" ] || { echo "FALHA: ficha em $L_ inválida"; exit 1; }
 done
-grep -q "1 contacts with a phone number" "$T/ficha_en.log" || { echo "FALHA: mensagem da ficha em inglês"; cat "$T/ficha_en.log"; exit 1; }
-grep -q "1 contactos con teléfono" "$T/ficha_es.log" || { echo "FALHA: mensagem da ficha em espanhol"; cat "$T/ficha_es.log"; exit 1; }
+grep -q "1 contact with a phone number" "$T/ficha_en.log" || { echo "FALHA: mensagem da ficha em inglês"; cat "$T/ficha_en.log"; exit 1; }
+grep -q "1 contacto con teléfono" "$T/ficha_es.log" || { echo "FALHA: mensagem da ficha em espanhol"; cat "$T/ficha_es.log"; exit 1; }
 echo "TESTE OK"

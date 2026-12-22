@@ -32,12 +32,13 @@ from shapely.ops import unary_union
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 from nomes import nome_proprio  # noqa: E402
 import fontes  # noqa: E402
+from i18n import t  # noqa: E402
 
 UA = {"User-Agent": "tripmap-garmin/0.2"}
 SMA = fontes.url("snaspe_cl")   # endereços em scripts/fontes.py
 IGN = fontes.url("ign_ar")
 FONTES = {"snaspe_cl": "SNASPE/CONAF (IDE SMA, Chile)", "ign_ar": "IGN Argentina (áreas protegidas)",
-          "anp_pe": "SERNANP (cópia de 2023, ArcGIS Online do Banco Mundial)", "snap_uy": "SNAP, Ministerio de Ambiente (Uruguay)",
+          "anp_pe": t("sources.area_anp_pe"), "snap_uy": "SNAP, Ministerio de Ambiente (Uruguay)",
           "siam_py": "SIAM/MADES (Paraguay)", "sernap_bo": "SERNAP (Bolivia), via MapBiomas Bolivia, CC BY 4.0",
           "osm": "OpenStreetMap"}
 
@@ -45,7 +46,7 @@ FONTES = {"snaspe_cl": "SNASPE/CONAF (IDE SMA, Chile)", "ign_ar": "IGN Argentina
 def rotulo_fonte(fonte):
     """OSM como reserva de uma fonte oficial que falhou (AREAS_RESERVA=1) leva o aviso na ficha."""
     if fonte == "osm" and os.environ.get("AREAS_RESERVA", "1") == "1":
-        return "OpenStreetMap (fonte oficial indisponível)"
+        return t("sources.area_osm_fallback")
     return FONTES[fonte]
 
 

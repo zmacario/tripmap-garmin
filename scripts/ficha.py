@@ -23,6 +23,11 @@ import fontes  # noqa: E402
 import i18n  # noqa: E402
 from i18n import t, tn  # noqa: E402
 
+
+def D(v, casas=1):
+    """Distance/number with the user's decimal mark."""
+    return i18n.decimal(v, casas)
+
 NS = {"g": "http://www.topografix.com/GPX/1/1"}
 A4 = (8.27, 11.69)
 VERMELHO = "#b00020"
@@ -322,8 +327,8 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     ] if carro else [
         (L_("start"), f"{resumo['ini_nome']}  ({coord(*resumo['ini'])})"),
         (L_("destination"), f"{resumo['fim_nome']}  ({coord(*resumo['fim'])})"),
-        (L_("distance"), f"{resumo['km']:.1f} km" + (t("sheet.p1.traverse") if resumo.get("volta") else t("sheet.p1.one_way"))
-         + (t("sheet.p1.straight", km=f"{resumo['reta_km']:.1f}") if resumo.get("reta_km", 0) >= 0.1 else "")),
+        (L_("distance"), f"{D(resumo['km'])} km" + (t("sheet.p1.traverse") if resumo.get("volta") else t("sheet.p1.one_way"))
+         + (t("sheet.p1.straight", km=f"{D(resumo['reta_km'])}") if resumo.get("reta_km", 0) >= 0.1 else "")),
         (L_("altitude"), resumo["altitude"]),
         (L_("water"), resumo["agua"]),
         (L_("fuel"), resumo["combustivel"]),
@@ -380,7 +385,7 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
             break
         texto(fig, 0.08, y, titulo, fontsize=9.5, weight="bold", color=VERMELHO); y -= 0.018
         for p in grupo[:por]:
-            km = f"{p['km']:.1f} km" if p["km"] is not None else ""
+            km = f"{D(p['km'])} km" if p["km"] is not None else ""
             if p.get("tipo"):   # o tipo oficial ajuda a decidir para onde ir (hospital ou só posto)
                 # o nome vem primeiro (até 24 letras sempre); o tipo, abreviado, ocupa o que sobrar até a coluna do km
                 n_ = p["nome"][:44]
@@ -1008,7 +1013,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     for h in hosp[:min(14, cabem)]:
         texto(fig, 0.07, y, h["id"], fontsize=9, weight="bold", color="#c0392b")
         texto(fig, 0.12, y, h["nome"][:42], fontsize=8.5)
-        texto(fig, 0.50, y, f"{t('sheet.p2.leg_' + h['perna'])} {h['km']:.0f} · {h['dist_m'] / 1000:.1f}", fontsize=8.5)
+        texto(fig, 0.50, y, f"{t('sheet.p2.leg_' + h['perna'])} {h['km']:.0f} · {D(h['dist_m'] / 1000)}", fontsize=8.5)
         texto(fig, 0.65, y, (h["tel"] or "-")[:17], fontsize=8)
         texto(fig, 0.82, y, coord(h["lat"], h["lon"]), fontsize=7.5, color=CINZA)
         y -= 0.017
@@ -1204,7 +1209,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         ux, uy = dx / math.hypot(dx, dy), dy / math.hypot(dx, dy)
         d0 = dist_km(ref, (p["lon"], p["lat"]))
         nome_ = re.sub(r"(?i)^estaci[oó]n de servicios?\s*", "E.S. ", p["nome"]).strip()   # "E.S. Mizque" cabe inteiro
-        rot = f"C{p['id'][1:]} {nome_[:20]} · {d0:.1f} km"
+        rot = f"C{p['id'][1:]} {nome_[:20]} · {D(d0)} km"
         junto = next((s_ for s_ in setas if abs(s_[0] - bx) < (x1 - x0) * 0.08 and abs(s_[1] - by) < (y1 - y0) * 0.08), None)
         if junto:
             junto[4].append(rot)
@@ -1276,14 +1281,14 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     ax2.set_xlabel(t("sheet.p3.x_car") if carro else t("sheet.p3.x_trail"), fontsize=7, labelpad=1); ax2.set_ylabel("m", fontsize=7)
     ax2.tick_params(labelsize=7); ax2.grid(True, linewidth=0.4, alpha=0.6)
     ax2.set_title(t("sheet.p3.profile") + resumo["altitude"], fontsize=7, loc="left")
-    lista = " · ".join(f"{p['id']}: km {p['ao_longo']:.1f}" + (t("sheet.p3.last_mark") if p.get("ultima") else "")
+    lista = " · ".join(f"{p['id']}: km {D(p['ao_longo'])}" + (t("sheet.p3.last_mark") if p.get("ultima") else "")
                        for p in agua if p["dist"] <= 1.0)
     if carro:
         texto(fig, 0.06, 0.075, t("sheet.p3.car_note"), fontsize=9, weight="bold", color=LARANJA)
     else:
         if not lista:
             texto(fig, 0.06, 0.075, t("sheet.p3.no_water") + (
-                t("sheet.p3.nearest_water", km=f"{min(p['dist'] for p in agua):.1f}") if agua else ""),
+                t("sheet.p3.nearest_water", km=f"{D(min(p['dist'] for p in agua))}") if agua else ""),
                 fontsize=9, weight="bold", color=AZUL)
         else:   # cabe na largura da página: quebra em até 2 linhas e, se ainda sobrar, manda para a tabela
             cab_ = t("sheet.p3.water_on_trail")
@@ -1334,8 +1339,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             if y - 0.045 < 0.05:   # não cabe: continua na página seguinte, com o cabeçalho
                 y = cabecalho(quebra(y, 1.0) - 0.01)
             nome = t("sheet.p4.unnamed_spring") if e_nascente(p["nome"]) else p["nome"]
-            onde = (t("sheet.p4.at_km", km=f"{p['ao_longo']:.1f}", m=f"{p['dist'] * 1000:.0f}") if p["dist"] <= 1.0
-                    else t("sheet.p4.off_trail", km=f"{p['dist']:.1f}"))
+            onde = (t("sheet.p4.at_km", km=f"{D(p['ao_longo'])}", m=f"{p['dist'] * 1000:.0f}") if p["dist"] <= 1.0
+                    else t("sheet.p4.off_trail", km=f"{D(p['dist'])}"))
             altura = "" if math.isnan(p["alt"]) else f"{p['alt']:.0f} m"
             texto(fig, 0.07, y, p["id"], fontsize=10, weight="bold", color=AZUL)
             texto(fig, 0.12, y, nome[:30], fontsize=10 if p.get("ultima") else 9.5,
@@ -1343,7 +1348,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             texto(fig, 0.37, y, onde, fontsize=9)
             if p.get("proxima") is not None:
                 seco = p["proxima"] > SECO_KM
-                texto(fig, 0.56, y, (t("sheet.p4.end") if p.get("ultima") else "") + f"{p['proxima']:.1f} km" + (" ⚠" if seco else ""),
+                texto(fig, 0.56, y, (t("sheet.p4.end") if p.get("ultima") else "") + f"{D(p['proxima'])} km" + (" ⚠" if seco else ""),
                       fontsize=8.5, weight="bold" if seco else "normal", color=VERMELHO if seco else "black")
             texto(fig, 0.69, y, altura, fontsize=9)
             texto(fig, 0.78, y, coord(p["lat"], p["lon"]), fontsize=8.5, family="DejaVu Sans Mono")
@@ -1361,7 +1366,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
               weight="bold", color=VERMELHO); y -= 0.019
         for a_, b_, de, ate in secos:
             y = quebra(y, 0.025)
-            texto(fig, 0.09, y, t("sheet.p4.dry_item", a=f"{a_:.1f}", b=f"{b_:.1f}", len=f"{b_ - a_:.1f}", frm=de[:30], to=ate[:30]), fontsize=9,
+            texto(fig, 0.09, y, t("sheet.p4.dry_item", a=f"{D(a_)}", b=f"{D(b_)}", len=f"{D(b_ - a_)}", frm=de[:30], to=ate[:30]), fontsize=9,
                   color=VERMELHO); y -= 0.018
         y -= 0.006
     if abrigos:
@@ -1370,8 +1375,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
               fontsize=9, weight="bold", color=MARROM); y -= 0.019
         for p in abrigos[:8]:
             y = quebra(y, 0.025)
-            onde = (t("sheet.p4.at_km", km=f"{p['ao_longo']:.1f}", m=f"{p['dist'] * 1000:.0f}") if p["dist"] <= 1.0
-                    else t("sheet.p4.off_trail", km=f"{p['dist']:.1f}"))
+            onde = (t("sheet.p4.at_km", km=f"{D(p['ao_longo'])}", m=f"{p['dist'] * 1000:.0f}") if p["dist"] <= 1.0
+                    else t("sheet.p4.off_trail", km=f"{D(p['dist'])}"))
             altura = "" if math.isnan(p["alt"]) else f"{p['alt']:.0f} m"
             texto(fig, 0.07, y, p["id"], fontsize=9.5, weight="bold", color=MARROM)
             texto(fig, 0.12, y, p["nome"][:28], fontsize=9.5)
@@ -1394,8 +1399,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             y -= 0.018
             for i, sa in enumerate(sai[:10], 1):
                 texto(fig, 0.07, y, f"S{i}", fontsize=10, weight="bold", color="#2e7d32")
-                texto(fig, 0.12, y, f"km {sa['km']:.1f}", fontsize=9.5)
-                texto(fig, 0.34, y, f"{sa['ate_estrada_km']:.1f} km" if sa["ate_estrada_km"] >= 0.1
+                texto(fig, 0.12, y, f"km {D(sa['km'])}", fontsize=9.5)
+                texto(fig, 0.34, y, f"{D(sa['ate_estrada_km'])} km" if sa["ate_estrada_km"] >= 0.1
                       else t("sheet.p4.crosses"), fontsize=9.5)
                 texto(fig, 0.53, y, sa["estrada"][:28], fontsize=9)
                 texto(fig, 0.78, y, coord(sa["lat"], sa["lon"]), fontsize=8.5, family="DejaVu Sans Mono")
@@ -1422,7 +1427,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         for i, p in enumerate(postos, 1):
             texto(fig, 0.07, y, p["id"], fontsize=10, weight="bold", color=LARANJA)
             texto(fig, 0.12, y, p["nome"][:30], fontsize=10)
-            texto(fig, 0.40, y, t("sheet.p4.straight_km", km=f"{dist_km(ref, (p['lon'], p['lat'])):.1f}"), fontsize=9.5)
+            texto(fig, 0.40, y, t("sheet.p4.straight_km", km=f"{D(dist_km(ref, (p['lon'], p['lat'])))}"), fontsize=9.5)
             texto(fig, 0.62, y, p["tel"] or "-", fontsize=9.5)
             texto(fig, 0.77, y, coord(p["lat"], p["lon"]), fontsize=9, family="DejaVu Sans Mono")
             y -= 0.021
@@ -1441,7 +1446,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             peso = "bold" if e_ult else "normal"
             texto(fig, 0.065, y, f"km {p['km']:.0f}", fontsize=8.5, weight="bold", color=LARANJA)
             texto(fig, 0.135, y, ((t("sheet.p4.last") + p["nome"])[:26] if e_ult else p["nome"][:28]), fontsize=9.5, weight=peso)
-            texto(fig, 0.40, y, t("sheet.p4.from_end", km=f"{iv['km'] - p['km']:.1f}"), fontsize=9)
+            texto(fig, 0.40, y, t("sheet.p4.from_end", km=f"{D(iv['km'] - p['km'])}"), fontsize=9)
             texto(fig, 0.62, y, p.get("tel") or "-", fontsize=9)
             texto(fig, 0.77, y, coord(p["lat"], p["lon"]), fontsize=9, family="DejaVu Sans Mono")
             y -= 0.019
@@ -1498,14 +1503,14 @@ def main(d, work, hgt_dir, contatos=None):
         n_agua = [p for p in pts if p["pref"] == "AGUA" and na_trilha(p, coords, km)[1] <= 1.0]
         longe_ = [na_trilha(p, coords, km)[1] for p in pts if p["pref"] == "AGUA"]
         resumo["agua"] = (tn("sheet.sum.water", len(n_agua)) if n_agua
-                          else t("sheet.sum.no_water") + (t("sheet.sum.nearest_water", km=f"{min(longe_):.1f}") if longe_ else ""))
+                          else t("sheet.sum.no_water") + (t("sheet.sum.nearest_water", km=f"{D(min(longe_))}") if longe_ else ""))
         marcos = sorted([0.0, km[-1]] + [na_trilha(p, coords, km)[0] for p in n_agua])
         maior = max((b - a for a, b in zip(marcos, marcos[1:])), default=0)
         if n_agua and maior > SECO_KM:
-            resumo["agua"] += t("sheet.sum.longest_dry", km=f"{maior:.1f}")
+            resumo["agua"] += t("sheet.sum.longest_dry", km=f"{D(maior)}")
     postos = sorted([p for p in pts if p["pref"] == "POSTO"], key=lambda p: dist_km(ref, (p["lon"], p["lat"])))
     resumo["combustivel"] = t("sheet.sum.fuel_car" if carro else "sheet.sum.fuel", name=postos[0]["nome"],
-                              km=f"{dist_km(ref, (postos[0]['lon'], postos[0]['lat'])):.1f}") if postos else t("sheet.sum.no_fuel")
+                              km=f"{D(dist_km(ref, (postos[0]['lon'], postos[0]['lat'])))}") if postos else t("sheet.sum.no_fuel")
     meio = ref if carro else coords[len(coords) // 2]
     resumo["dec"] = declinacao(meio[1], meio[0], np.nanmean(alt) if not np.isnan(alt).all() else 0.0)
     if not resumo["dec"]:
@@ -1585,8 +1590,8 @@ def main(d, work, hgt_dir, contatos=None):
         info = pdf.infodict(); info["Title"] = t("sheet.pdf_title", name=r["nome"]); info["Author"] = ""
     os.chmod(saida, 0o600)  # tem dados pessoais
     n_cont = sum(1 for i in range(1, 10) if env.get(f"CONTATO{i}_TELEFONE"))
-    dec = t("sheet.msg.dec", deg=f"{resumo['dec'][0]:+.1f}") if resumo.get("dec") else ""
-    print(t("sheet.msg.done", file=saida, kb=saida.stat().st_size // 1024, pages=n_pag, n=n_cont, dec=dec))
+    dec = t("sheet.msg.dec", deg=("+" if resumo["dec"][0] >= 0 else "-") + D(abs(resumo["dec"][0]))) if resumo.get("dec") else ""
+    print(tn("sheet.msg.done", n_cont, file=saida, kb=saida.stat().st_size // 1024, pages=n_pag, dec=dec))
     if not n_cont:
         print(t("warn") + t("sheet.msg.no_contacts", file=contatos))
 

@@ -120,6 +120,8 @@ iv:
   done: "{txt}; grafo {n} nós; {file} {kb} KB; cálculo {s} s"
 
 sources:
+  area_anp_pe: "SERNANP (cópia de 2023, ArcGIS Online do Banco Mundial)"
+  area_osm_fallback: "OpenStreetMap (fonte oficial indisponível)"
   header: "ATENÇÃO: o mapa foi gerado, mas estas fontes oficiais falharam e precisam de revisão:"
   item: "- {name} [{id}, pacote {pkg}]"
   url: "endereço: {url}"
@@ -382,7 +384,9 @@ sheet:
   msg:
     no_declination: "declinação magnética indisponível (instale pygeomag: scripts/setup.sh)"
     dec: ", declinação {deg}°"
-    done: "ficha: {file} ({kb} KB, {pages} páginas, {n} contatos com telefone{dec})"
+    done:
+      one: "ficha: {file} ({kb} KB, {pages} páginas, {n} contato com telefone{dec})"
+      other: "ficha: {file} ({kb} KB, {pages} páginas, {n} contatos com telefone{dec})"
     no_contacts: "nenhum contato de confiança preenchido em {file}"
 
 sh:
