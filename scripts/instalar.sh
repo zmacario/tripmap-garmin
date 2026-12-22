@@ -55,7 +55,10 @@ done <<< "$antigos"
 for n in "${novos[@]}"; do rel="${n#* }"; d=$(dirname "$G/$rel"); b=$(basename "$rel"); rm -f "$d/._$b"; done
 rm -f "$G/._roteiro-garmin.manifest"
 sync
-nomes="'$(sed -n 's/^nome_no_aparelho: *//p' "${arqs[0]%.img}.txt" 2>/dev/null | head -1)'"; [ "$nomes" = "''" ] && nomes="'$NOME_MAPA Base'"
+nomes="'$NOME_MAPA Base'"
+if [ "${tipo%%-*}" = base ] && [ -f "${arqs[0]%.img}.txt" ]; then   # nome gravado ao lado da base (ex.: "Tripmap Base Peru")
+  n_=$(sed -n 's/^nome_no_aparelho: *//p' "${arqs[0]%.img}.txt" | head -1 || true); [ -n "$n_" ] && nomes="'$n_'"
+fi
 if [ "$tipo" = roteiro ] && [ -f "$dir/saida/relatorio.txt" ]; then
   nomes=$(sed -n "s/^nome_no_aparelho: *//p" "$dir/saida/relatorio.txt" | sed "s/.*/'&'/" | paste -sd, - | sed 's/,/ e /g')
 fi
