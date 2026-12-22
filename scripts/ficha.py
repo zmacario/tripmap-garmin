@@ -982,8 +982,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     carro = resumo.get("carro")
     ref = resumo["ref"]                     # início da trilha, ou o destino na viagem de carro
     fig = plt.figure(figsize=A4)
-    texto(fig, 0.06, 0.975, f"{r['nome']}: " + ("mapa do destino e perfil da viagem" if carro else "mapa da trilha e perfil"),
-          fontsize=12, weight="bold")
+    texto(fig, 0.06, 0.982, f"{r['nome']}: " + ("mapa do destino e perfil da viagem" if carro else "mapa da trilha e perfil"),
+          fontsize=12, weight="bold")   # um pouco acima das outras páginas: cabe uma linha de aviso sobre a moldura
 
     # Água: posição ao longo da trilha
     agua = []
@@ -1077,8 +1077,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     if rot_lim:                                   # nenhum limite na janela: o mapa inteiro pode estar dentro da área
         for g_, pr_ in zip(resumo.get("areas_geo") or [], resumo.get("areas") or []):
             if g_ and forma_(g_).contains(vis_):   # aviso sob o título, fora da legenda (lá parecia um item solto)
-                texto(fig, 0.06, 0.956, f"Toda a área deste mapa fica dentro da área protegida {pr_.get('nome', '')}"
-                      + " (o limite está fora do quadro).", fontsize=8, color="#2e7d32")
+                texto(fig, 0.06, 0.953, va="bottom", s=f"Toda a área deste mapa fica dentro da área protegida {pr_.get('nome', '')}"
+                      + " (o limite está fora do quadro).", fontsize=7.5, color="#2e7d32")   # logo acima da moldura (0,95)
                 break
     # Rosa e declinação no canto de cima com menos traçado (direita, se empatar)
     no_canto = lambda dir_: sum(1 for c in coords if y0 + (y1 - y0) * 0.66 <= c[1] <= y1 and
