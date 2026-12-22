@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Recusa arquivos que nunca podem ir para o Git (dados pessoais, GPX de terceiros, mapas gerados, arquivos grandes).
+# Recusa arquivos que nunca podem ir para o Git (os modelos *.example podem, com os campos vazios) (dados pessoais, GPX de terceiros, mapas gerados, arquivos grandes).
 # Uso: tests/teste_privacidade.sh            (todos os arquivos versionados)
 #      tests/teste_privacidade.sh --staged   (só o que está no índice; usado pelo pre-commit)
 set -euo pipefail
@@ -19,7 +19,7 @@ while IFS= read -r f; do
   if [[ -f "$f" ]]; then
     tam=$(wc -c < "$f")
     if (( tam > 1048576 )); then echo "BLOQUEADO (acima de 1 MB): $f"; falhas=$((falhas+1)); fi
-    if grep -qE '^[[:space:]]*(CASA_LAT|CASA_LON|CASA_CEP|TITULAR_[A-Z_]+|CONTATO[0-9]_[A-Z_]+|SRTM_SENHA)=[^[:space:]]' "$f" \
+    if grep -qE '^[[:space:]]*(CASA_LAT|CASA_LON|CASA_CEP|TITULAR_[A-Z_]+|CONTATO[0-9]_[A-Z_]+|HOME_LAT|HOME_LON|HOLDER_[A-Z_]+|CONTACT[0-9]_[A-Z_]+|SRTM_SENHA)=("[^"]|'"'"'[^'"'"']|[^[:space:]"'"'"'])' "$f" \
        && [[ "$f" != tests/* ]]; then
       echo "BLOQUEADO (variável pessoal com valor): $f"; falhas=$((falhas+1))
     fi

@@ -30,7 +30,8 @@ writing there), `gpx-origem/`, `casa.local.env` (`CASA_LAT`/`CASA_LON`) and `con
 ```
 config.env            general settings (versioned)
 home.local.env        starting point (HOME_LAT, HOME_LON), passwords and your own settings (local, outside Git)
-contacts.local.env    emergency contacts and medical data for the sheet (local, outside Git)
+contacts.local.env    emergency contacts and medical data (blood type...) for the sheet (local, outside Git)
+*.local.env.example   empty templates of the two files above: copy and fill in
 bin/tripmap           the command for everything (bin/tripmap help)
 scripts/              tools (bash + Python)
 locales/              messages in each language

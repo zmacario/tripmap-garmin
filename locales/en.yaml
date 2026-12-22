@@ -425,7 +425,7 @@ sh:
   no_escapes: escape routes not computed
   no_border: country outline unavailable; distant fuel stations and hospitals may be on the other side of the border
   no_drive: drive there and back not generated
-  no_contacts_file: "{file} does not exist; the sheet will have no emergency contacts"
+  no_contacts_file: "{file} does not exist; the sheet will have no emergency contacts (copy contacts.local.env.example and fill it in)"
   no_sheet: the emergency sheet was not generated
   sources_failed: "{n} official source(s) failed; the map was generated with fallbacks. Details and a link to report it at the end of the report above."
   no_output: "trip without output/ (or saida/): {dir}"

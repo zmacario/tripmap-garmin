@@ -294,7 +294,10 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     for rot, chave in medicos:
         if env.get(chave):
             texto(fig, 0.08, y, t(f"sheet.p1.{rot}") + ":", fontsize=10, weight="bold")
-            texto(fig, 0.31, y, env[chave][:70], fontsize=10)
+            if rot == "blood":   # o que quem socorre mais precisa ver: maior, em vermelho
+                texto(fig, 0.31, y, env[chave][:30], fontsize=13, weight="bold", color=VERMELHO)
+            else:
+                texto(fig, 0.31, y, env[chave][:70], fontsize=10)
             if dup:   # o rótulo no idioma de quem socorre, logo abaixo, menor
                 texto(fig, 0.08, y - 0.0145, dup(f"sheet.p1.{rot}"), fontsize=8, style="italic", color=CINZA)
                 y -= 0.011

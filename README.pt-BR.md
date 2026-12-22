@@ -30,7 +30,8 @@ que já tem essa pasta continua gravando nela), `gpx-origem/`, `casa.local.env` 
 ```
 config.env            configuração geral (versionada)
 home.local.env        ponto de partida (HOME_LAT, HOME_LON), senhas e ajustes seus (local, fora do Git)
-contacts.local.env    contatos de confiança e dados médicos da ficha (local, fora do Git)
+contacts.local.env    contatos de confiança e dados médicos (tipo sanguíneo...) da ficha (local, fora do Git)
+*.local.env.example   modelos vazios dos dois arquivos acima: copie e preencha
 bin/tripmap           o comando para tudo (bin/tripmap help)
 scripts/              ferramentas (bash + Python)
 style/base            regras "Brasil Vida" inseridas no estilo default do mkgmap

@@ -425,7 +425,7 @@ sh:
   no_escapes: rotas de fuga não calculadas
   no_border: contorno do país indisponível; postos e hospitais distantes podem ficar do outro lado da fronteira
   no_drive: ida e volta não gerada
-  no_contacts_file: "{file} não existe; a ficha sai sem contatos de confiança"
+  no_contacts_file: "{file} não existe; a ficha sai sem contatos de confiança (copie contacts.local.env.example e preencha)"
   no_sheet: ficha de emergência não foi gerada
   sources_failed: "{n} fonte(s) oficial(is) falharam; o mapa foi gerado com reservas. Detalhes e link para avisar no fim do relatório acima."
   no_output: "roteiro sem output/ (nem saida/): {dir}"

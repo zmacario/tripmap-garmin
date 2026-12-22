@@ -81,6 +81,11 @@ Run it in the background (it can take 2 to 30 min). Options: `--no-cnes`, `--no-
 `relatorio.txt` (counts, warnings, names on the device and families) and report only numbers and warnings,
 never coordinates of the start.
 
+If the report or the sheet says there are no contacts (or no holder name), tell the user once: copy
+`contacts.local.env.example` to `contacts.local.env` and fill it in themselves (name, blood type, allergies,
+contacts); never ask for these data in the chat and never fill the file for them. Same for `home.local.env.example`
+when there is no start and no home.
+
 To regenerate only the sheet (e.g. in another language), on a trip already generated:
 `TRIPMAP_LANG=en bin/tripmap sheet trips/DIR` (a few seconds).
 
