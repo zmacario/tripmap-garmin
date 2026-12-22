@@ -1,0 +1,18 @@
+# Piloto: subida ao Morro do Açu pela sede Petrópolis (Bonfim) do PARNASO.
+# Traçado provisório: trilha do OpenStreetMap. Quando houver GPX do Wikiloc, coloque em gpx-origem/:
+# ele passa a ser o traçado principal.
+nome: Morro do Açu (PARNASO, via Bonfim)
+nome_curto: morro-do-acu
+tipo: trekking
+ufs: [RJ]
+margem_km: 5        # faixa de detalhe em volta do traçado
+busca_km: 30        # raio para hospitais, polícia e postos de apoio
+trilha:
+  # nomes (regex, sem acento) de trilhas ou relações de rota do OSM perto dos pontos abaixo
+  nomes: ["petropolis.*teresopolis", "travessia petro", "acu", "bonfim"]
+pontos:   # coordenadas do OpenStreetMap (busca de 2026-12-11)
+  - {nome: Bonfim (acesso sede Petropolis), lat: -22.46002, lon: -43.09945}
+  - {nome: Abrigo do Acu / Castelos do Acu, lat: -22.48532, lon: -43.06162}
+  - {nome: Morro Acu (cume), lat: -22.48511, lon: -43.06201}
+curvas:
+  passo: 10
