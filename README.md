@@ -76,7 +76,7 @@ e avisa. O texto de crédito do relevo usado vai para o mapa de curvas e para a 
   com a fonte, a data da verificação e a confiabilidade.
 - Chile, Argentina, Peru e Uruguai: estabelecimentos de saúde oficiais (`scripts/saude_oficial.py`: DEIS/MINSAL em datos.gob.cl,
   REFES/SISA, IPRESS/SUSALUD e ASSE), em cache mensal em `data/saude/<fonte>/AAAAMM/`, somados aos do OSM. Áreas protegidas oficiais
-  (`scripts/areas_oficiais.py`: SNASPE, IGN Argentina, SERNANP, SNAP do Uruguai e SIAM do Paraguai) aparecem no
+  (`scripts/areas_oficiais.py`: SNASPE, IGN Argentina, SERNANP, SNAP do Uruguai, SIAM do Paraguai e SERNAP da Bolívia) aparecem no
   resumo da ficha quando o traçado passa por elas. Fonte fora do ar não para a geração: o roteiro segue só com o OSM e avisa.
 - Sem hospital ou posto na área de busca, entram os mais próximos do extrato (até 250 km), de preferência da base
   oficial e do mesmo país do roteiro (contorno do Natural Earth, `scripts/fronteira.py`, cache em `data/fronteiras/`):

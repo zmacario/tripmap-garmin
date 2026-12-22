@@ -86,8 +86,7 @@ with tempfile.TemporaryDirectory() as t:
 
     # Uruguai: shapefile c531 montado aqui (um polígono ingresado e uma proposta em círculo)
     import struct
-    def shp_dbf(regs):
-        campos = [("estadoavan", 40), ("nombre", 60), ("categoria", 30)]
+    def shp_dbf(regs, campos=(("estadoavan", 40), ("nombre", 60), ("categoria", 30)), cod="latin-1"):
         cab = 32 + 32 * len(campos) + 1; tam = 1 + sum(c[1] for c in campos)
         dbf = bytearray(struct.pack("<B3BIHH20x", 3, 126, 12, 21, len(regs), cab, tam))
         for n, l in campos:
@@ -95,7 +94,7 @@ with tempfile.TemporaryDirectory() as t:
         dbf += b"\r"
         corpo = b""
         for i, (at, anel) in enumerate(regs, 1):
-            dbf += b" " + b"".join(at[n].encode("latin-1").ljust(l) for n, l in campos)
+            dbf += b" " + b"".join(at[n].encode(cod).ljust(l) for n, l in campos)
             pts = b"".join(struct.pack("<dd", x, y) for x, y in anel)
             c = struct.pack("<i4dii", 5, 0, 0, 0, 0, 1, len(anel)) + struct.pack("<i", 0) + pts
             corpo += struct.pack(">ii", i, len(c) // 2) + c
@@ -136,4 +135,27 @@ with tempfile.TemporaryDirectory() as t:
     fs = json.loads((t / "py.geojson").read_text())["features"]
     assert [(f["properties"]["nome"], f["properties"]["categoria"]) for f in fs] == [("Ybycuí", "Parque Nacional")], fs
     assert (Path(os.environ["AREAS_CACHE"]) / "siam_py" / "nacional.json").exists()
+
+    # Bolívia: shapefile da MapBiomas (UTF-8, Nombre/Categoria); área com duas categorias vem em duas partes
+    campos_bo = (("Nombre", 60), ("Categoria", 60))
+    tt = [(-65.87, -18.17), (-65.87, -18.03), (-65.67, -18.03), (-65.67, -18.17), (-65.87, -18.17)]
+    longe = [(-68.0, -14.0), (-68.0, -13.0), (-67.0, -13.0), (-67.0, -14.0), (-68.0, -14.0)]
+    shp, dbf = shp_dbf([({"Nombre": "Toro Toro", "Categoria": "Parque Nacional"}, tt),
+                        ({"Nombre": "Madidi", "Categoria": "Área Natural de Manejo Integrado"}, longe)], campos_bo, "utf-8")
+    zbuf = io.BytesIO()
+    with zipfile.ZipFile(zbuf, "w") as z:
+        z.writestr("04_PROTECTED_AREAS_NATIONAL.shp", shp); z.writestr("04_PROTECTED_AREAS_NATIONAL.dbf", dbf)
+        z.writestr("04_PROTECTED_AREAS_NATIONAL.cpg", "UTF-8")
+    ao.pegar_bytes = lambda url, timeout=60: zbuf.getvalue()
+    trac.write_text(json.dumps({"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-65.7655, -18.1217], [-65.7723, -18.1140]]}}))
+    ao.main("sernap_bo", trac, t / "bo.geojson")
+    fs = json.loads((t / "bo.geojson").read_text())["features"]
+    assert [(f["properties"]["nome"], f["properties"]["categoria"]) for f in fs] == [("Parque Nacional Toro Toro", "Parque Nacional")], fs
+    assert "MapBiomas" in fs[0]["properties"]["fonte"], fs
+    # o Google Drive devolveu HTML (aviso de vírus, cota): falha clara, e o gerar_roteiro cai no OSM
+    ao.pegar_bytes = lambda url, timeout=60: b"<html>Google Drive</html>"
+    try:
+        ao.sernap_bo((-65.8, -18.2, -65.7, -18.1)); raise AssertionError("aceitou HTML no lugar do zip")
+    except RuntimeError:
+        pass
 print("teste_areas ok")

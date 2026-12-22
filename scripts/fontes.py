@@ -66,6 +66,10 @@ FONTES = {
     "siam_py": {"nome": "SIAM/MADES, áreas silvestres protegidas (Paraguay)", "categoria": "areas_protegidas", "pais": "PY",
                 "url": "https://apps.mades.gov.py/siam/portal/indicadores/biodiversidad",
                 "script": "scripts/areas_oficiais.py"},
+    "sernap_bo": {"nome": "SERNAP, áreas protegidas nacionais (Bolivia), cópia da MapBiomas Bolivia", "categoria": "areas_protegidas",
+                  "pais": "BO",
+                  "url": "https://drive.google.com/uc?export=download&id=1vioHwxZu1rNhuhhNabrTUI4NtCm45U0v",
+                  "script": "scripts/areas_oficiais.py"},
     # --- relevo ---
     "anadem": {"nome": "ANADEM v1 (ANA/UFRGS)", "categoria": "relevo", "pais": "",
                "url": "https://metadados.snirh.gov.br/files/anadem_v1_tiles/",

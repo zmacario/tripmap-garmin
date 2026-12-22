@@ -24,6 +24,7 @@ Fontes de dados usadas na hora de gerar os mapas (baixadas pelo usuário, nunca 
   ASSE (Uruguay)                  datos abiertos, catalogodatos.gub.uy (unidades asistenciales)
   SNAP / Ministerio de Ambiente   ambiente.gub.uy/geoservicios (áreas protegidas do Uruguai)
   SIAM / MADES (Paraguay)         apps.mades.gov.py/siam (áreas silvestres protegidas; licença não declarada)
+  SERNAP (Bolivia) / MapBiomas    áreas protegidas nacionais do SERNAP, cópia da MapBiomas Bolivia, CC BY 4.0 (bolivia.mapbiomas.org)
   Viewfinder Panoramas            uso livre com atribuição, http://viewfinderpanoramas.org/
   ANADEM v1 (ANA/UFRGS)           dados abertos, https://hge-iph.github.io/anadem/ (Laipelt et al. 2024, doi:10.3390/rs16132321)
   Copernicus DEM GLO-30           licença Copernicus DEM (uso livre com atribuição), https://registry.opendata.aws/copernicus-dem/

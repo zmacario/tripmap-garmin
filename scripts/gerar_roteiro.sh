@@ -83,7 +83,7 @@ rm -f "$W/areas_oficiais.geojson"
 ALVO="$W/tracado.geojson"; [ -s "$ALVO" ] || ALVO="$W/poligono.geojson"
 TENTOU_AREAS=0
 for FA in $FONTES_AREAS; do
-  case "$FA" in snaspe_cl|ign_ar|anp_pe|snap_uy|siam_py) ;; *) continue;; esac
+  case "$FA" in snaspe_cl|ign_ar|anp_pe|snap_uy|siam_py|sernap_bo) ;; *) continue;; esac
   TENTOU_AREAS=1
   if "$PY" -I "$ROOT/scripts/areas_oficiais.py" "$FA" "$ALVO" "$W/areas_oficiais.geojson"; then break; fi
   log "AVISO: limites oficiais ($FA) indisponíveis"; rm -f "$W/areas_oficiais.geojson"

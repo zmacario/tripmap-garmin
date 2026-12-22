@@ -47,6 +47,7 @@ Regras que o validador confere (`scripts/validar_pacote.py`):
 | `anp_pe` | ANP do SERNANP, cópia de 2023 no ArcGIS Online do Banco Mundial (o WFS do SERNANP estava fora do ar) | PE |
 | `snap_uy` | SNAP, Ministerio de Ambiente (shapefile nacional c531) | UY |
 | `siam_py` | SIAM/MADES, áreas silvestres protegidas (página de cada área; país inteiro em cache por 180 dias) | PY |
+| `sernap_bo` | SERNAP, áreas protegidas nacionais, cópia da MapBiomas Bolivia (CC BY 4.0, shapefile nacional) | BO |
 | `anadem` | ANADEM v1, terreno sem vegetação, 30 m | América do Sul |
 | `copernicus` | Copernicus DEM GLO-30 | mundo |
 | `view1`, `view3` | Viewfinder Panoramas (pyhgtmap) | mundo |

@@ -12,6 +12,8 @@ Fontes (pacote regional, fontes.areas_protegidas):
   siam_py:   Paraguai, áreas silvestres protegidas do SIAM/MADES: não há consulta por retângulo; lê a lista e a
              página de cada área (~140, uns 10 min, uma requisição por vez) e guarda o país inteiro por
              AREAS_NACIONAL_DIAS dias (180)
+  sernap_bo: Bolívia, áreas protegidas nacionais do SERNAP na cópia da MapBiomas Bolivia (CC BY 4.0): shapefile
+             nacional pequeno (~1,4 MB, Google Drive); o GeoBolivia (WFS) não responde e o SERNAP não publica vetores
   osm:       reserva quando a fonte oficial falha: áreas do próprio extrato (boundary=national_park/protected_area,
              leisure=nature_reserve); uso: areas_oficiais.py osm TRACADO SAIDA FEICOES.geojsonseq
 
@@ -36,7 +38,8 @@ SMA = fontes.url("snaspe_cl")   # endereços em scripts/fontes.py
 IGN = fontes.url("ign_ar")
 FONTES = {"snaspe_cl": "SNASPE/CONAF (IDE SMA, Chile)", "ign_ar": "IGN Argentina (áreas protegidas)",
           "anp_pe": "SERNANP (cópia de 2023, ArcGIS Online do Banco Mundial)", "snap_uy": "SNAP, Ministerio de Ambiente (Uruguay)",
-          "siam_py": "SIAM/MADES (Paraguay)", "osm": "OpenStreetMap"}
+          "siam_py": "SIAM/MADES (Paraguay)", "sernap_bo": "SERNAP (Bolivia), via MapBiomas Bolivia, CC BY 4.0",
+          "osm": "OpenStreetMap"}
 
 
 def rotulo_fonte(fonte):
@@ -174,6 +177,28 @@ def snap_uy(bbox):
     return out
 
 
+def sernap_bo(bbox):
+    dados = pegar_bytes(fontes.url("sernap_bo"), timeout=90)
+    if not dados.startswith(b"PK"):            # o Google Drive às vezes devolve uma página HTML em vez do arquivo
+        raise RuntimeError("o link da MapBiomas não devolveu o zip das áreas protegidas")
+    with zipfile.ZipFile(io.BytesIO(dados)) as z:
+        nomes_z = z.namelist()
+        ler = lambda ext: z.read(next(n for n in nomes_z if n.lower().endswith(ext)))
+        cpg = next((n for n in nomes_z if n.lower().endswith((".cpg", ".cst"))), None)
+        cod = z.read(cpg).decode("ascii", "ignore").strip() if cpg else "utf-8"
+        regs = ler_shapefile(ler(".shp"), ler(".dbf"), cod or "utf-8")
+    caixa = Polygon([(bbox[0], bbox[1]), (bbox[2], bbox[1]), (bbox[2], bbox[3]), (bbox[0], bbox[3])])
+    out = []
+    for at, aneis in regs:
+        g = esri_para_shapely({"rings": [list(a) for a in aneis]})
+        nome = at.get("Nombre") or at.get("NAME_STD") or ""
+        if g is not None and nome and g.intersects(caixa):
+            cat = at.get("Categoria", "")       # "Toro Toro" -> "Parque Nacional Toro Toro", como no Peru
+            nome_c = nome if not cat or nome.lower().startswith(cat.lower()) else f"{cat} {nome}"
+            out.append((nome_c, cat, g))      # área com duas categorias vem em duas partes (ex.: Madidi PN e ANMI)
+    return out
+
+
 SIAM_BASE = "https://apps.mades.gov.py"
 
 
@@ -283,7 +308,8 @@ def consultar(fonte, bbox):
     if areas is not None and idade <= float(os.environ.get("AREAS_DIAS", "30")):
         return areas, f"cache de {idade:.0f} dia(s)"
     try:
-        novas = {"snaspe_cl": snaspe_cl, "ign_ar": ign_ar, "anp_pe": anp_pe, "snap_uy": snap_uy, "siam_py": siam_py}[fonte](bbox)
+        novas = {"snaspe_cl": snaspe_cl, "ign_ar": ign_ar, "anp_pe": anp_pe, "snap_uy": snap_uy, "siam_py": siam_py,
+                 "sernap_bo": sernap_bo}[fonte](bbox)
     except Exception as e:   # servidor fora, resposta de erro ou JSON inválido
         if areas is None:
             raise

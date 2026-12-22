@@ -1,0 +1,25 @@
+# Pacote regional da Bolívia. Diretriz: fontes oficiais bolivianas primeiro; OSM e fontes globais como reserva.
+# Mantenedor: zmacario. Números conferidos em policia.bo (rodapé e bloco "Números de emergencia") e na
+# "Norma Nacional de Caracterización del Sistema Nacional de Emergencias en Salud" (MinSalud, 2017), 2026-12-22.
+nome: Bolivia
+iso: BO
+mapa:
+  pais_nome: Bolivia
+  pais_abrev: BOL
+  mao: right
+  tags_nome: name,name:es,int_name
+  familia_base: 6336                     # família Garmin do mapa base do país (gerar_base.sh --pais bo)
+emergencia:                                # nome como aparece na ficha: número
+  Policía (Radio Patrullas): "110"
+  Bomberos: "119"                          # da Polícia Boliviana; também atende resgate
+  Tránsito: "111"
+  Ambulancia La Paz (SEMA): "165"
+  Ambulancia El Alto (SUMA): "161"
+  Ambulancia Santa Cruz (SISME): "160"
+fontes:
+  saude: [osm]                             # SNIS/MinSalud sem resposta, datos.gob.bo 403 e GeoBolivia sem DNS em dez/2026: só OSM por ora
+  areas_protegidas: [sernap_bo, osm]       # SERNAP (nacionais), cópia da MapBiomas Bolivia, CC BY 4.0
+  relevo: [anadem, copernicus, view1, view3]   # ANADEM cobre a América do Sul inteira
+# Não há número nacional único de ambulância (a própria norma do MinSalud diz isso): só os serviços municipais.
+# O 118 aparece em listas estrangeiras, sem fonte oficial boliviana; o 168 (OPS, 2021) não está confirmado.
+# Defensa Civil (defensacivil.gob.bo) estava atrás de Cloudflare: sem número conferido.
