@@ -35,8 +35,8 @@ r = json.load(sys.stdin)[0]
 assert r["transparencia"] and set(r["transparencia"]) == {"transparente"}, ("base opaco", r)
 assert set(r["prioridade"]) == {"26"}, ("prioridade do base", r)' || { echo "FALHA: mapa base não é transparente"; exit 1; }
 # A rua residencial não deve entrar no mapa base; a estrada principal sim
-osmium tags-count "$WORK/base/entrada.osm.pbf" highway=residential | grep -q . && { echo "FALHA: rua residencial na base"; exit 1; }
-osmium tags-count "$WORK/base/entrada.osm.pbf" highway=primary | grep -q . || { echo "FALHA: estrada principal ausente"; exit 1; }
+osmium tags-count "$WORK/base/br/entrada.osm.pbf" highway=residential | grep -q . && { echo "FALHA: rua residencial na base"; exit 1; }
+osmium tags-count "$WORK/base/br/entrada.osm.pbf" highway=primary | grep -q . || { echo "FALHA: estrada principal ausente"; exit 1; }
 # Regras Brasil Vida inseridas no estilo
 grep -q "Brasil Vida" "$WORK/estilos/base/points"
 grep -q "resolution 21]" "$WORK/estilos/base/lines"
