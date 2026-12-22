@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala mapas no GPSMAP 64s (USB em modo armazenamento em massa) ou no microSD.
-#   scripts/instalar.sh base    [VOLUME]          -> mapa base mais recente de base/
+#   scripts/instalar.sh base [--pais XX] [VOLUME]  -> mapa base mais recente do país (padrão br) de base/
 #   scripts/instalar.sh roteiro DIR_ROTEIRO [VOLUME] -> mapas e GPX de roteiros/DIR/saida/
 #   scripts/instalar.sh tsbrasil [--arquivo ZIP] [VOLUME] -> atualiza o TS-Brasil (atualizar_tsbrasil.sh)
 # Cada arquivo é conferido por SHA-256 depois da cópia. Só remove do aparelho arquivos que o próprio
@@ -9,7 +9,10 @@ source "$(dirname "$0")/lib.sh"
 tipo="${1:-}"; shift || true
 [ "$tipo" = tsbrasil ] && exec "$(dirname "$0")/atualizar_tsbrasil.sh" "$@"
 case "$tipo" in
-  base) arqs=("$(ls -1 "$BASE_DIR"/brasil-base_*.img 2>/dev/null | sort | tail -1)") ;;
+  base) PAIS_B=br; [ "${1:-}" = --pais ] && { PAIS_B=$(printf '%s' "${2:-}" | tr 'A-Z' 'a-z'); shift 2; }
+        arqs=("$(base_mais_recente "$PAIS_B")")
+        # cada país tem a sua base no aparelho: a do Peru não tira a do Brasil (o manifesto separa por tipo)
+        [ "$PAIS_B" = br ] || tipo="base-$PAIS_B" ;;
   roteiro) dir="${1:-}"; shift || true; [ -d "$dir/saida" ] || falha "roteiro sem saida/: $dir"
            arqs=(); for f in "$dir"/saida/*.img "$dir"/saida/*.gpx; do [ -e "$f" ] && arqs+=("$f"); done ;;
   *) falha "uso: instalar.sh base|roteiro|tsbrasil [DIR_ROTEIRO] [VOLUME]";;
@@ -52,7 +55,7 @@ done <<< "$antigos"
 for n in "${novos[@]}"; do rel="${n#* }"; d=$(dirname "$G/$rel"); b=$(basename "$rel"); rm -f "$d/._$b"; done
 rm -f "$G/._roteiro-garmin.manifest"
 sync
-nomes="'$NOME_MAPA Base'"
+nomes="'$(sed -n 's/^nome_no_aparelho: *//p' "${arqs[0]%.img}.txt" 2>/dev/null | head -1)'"; [ "$nomes" = "''" ] && nomes="'$NOME_MAPA Base'"
 if [ "$tipo" = roteiro ] && [ -f "$dir/saida/relatorio.txt" ]; then
   nomes=$(sed -n "s/^nome_no_aparelho: *//p" "$dir/saida/relatorio.txt" | sed "s/.*/'&'/" | paste -sd, - | sed 's/,/ e /g')
 fi

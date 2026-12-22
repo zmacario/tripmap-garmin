@@ -23,7 +23,8 @@ import fontes  # noqa: E402
 RAIZ = Path(__file__).resolve().parent.parent
 REGIOES = RAIZ / "regions"
 CHAVES = {"nome", "iso", "mapa", "emergencia", "fontes", "parques", "terceiros"}
-CHAVES_MAPA = {"pais_nome", "pais_abrev", "mao", "tags_nome"}
+CHAVES_MAPA = {"pais_nome", "pais_abrev", "mao", "tags_nome", "familia_base"}
+OPCIONAIS_MAPA = {"familia_base"}
 NUMERO = re.compile(r"^\+?[0-9][0-9 -]{1,14}$")
 
 
@@ -59,10 +60,13 @@ def validar(arq, global_=False):
     for k in sorted(set(mapa) - CHAVES_MAPA):
         erros.append(f"mapa: chave desconhecida '{k}'")
     if not global_:
-        for k in sorted(CHAVES_MAPA - set(mapa)):
+        for k in sorted(CHAVES_MAPA - OPCIONAIS_MAPA - set(mapa)):
             erros.append(f"mapa: falta '{k}'")
         if mapa.get("pais_abrev") and not re.fullmatch(r"[A-Z]{3}", str(mapa["pais_abrev"])):
             erros.append("mapa.pais_abrev deve ter 3 letras maiúsculas (ISO 3166-1 alfa-3, ex.: CHL)")
+    fb = mapa.get("familia_base")
+    if fb is not None and not (isinstance(fb, int) and 6300 <= fb <= 6399):
+        erros.append("mapa.familia_base: número de 6300 a 6399, diferente dos outros pacotes (família Garmin do mapa base)")
     if mapa.get("mao") not in (None, "right", "left"):
         erros.append("mapa.mao deve ser right ou left (mão de direção)")
     if "tags_nome" in mapa and not re.fullmatch(r"[a-z_:]+(,[a-z_:]+)*", str(mapa["tags_nome"])):
@@ -182,7 +186,7 @@ def main(args):
         alvos = [(REGIOES / n / "region.yaml", False) for n in nomes]
     else:
         alvos = [(REGIOES / "_global.yaml", True)] + [(a, False) for a in sorted(REGIOES.glob("*/region.yaml"))]
-    total_erros, usadas = 0, set()
+    total_erros, usadas, familias = 0, set(), {}
     for arq, glob in alvos:
         nome = "_global" if glob else arq.parent.name
         if not arq.is_file():
@@ -197,6 +201,12 @@ def main(args):
         p = yaml.safe_load(arq.read_text(encoding="utf-8")) or {}
         for lista in (p.get("fontes") or {}).values():
             usadas |= set(lista or [])
+        fb = (p.get("mapa") or {}).get("familia_base")
+        if fb is not None:
+            familias.setdefault(fb, []).append(nome)
+    for fb, quem in sorted(familias.items()):
+        if len(quem) > 1:   # duas bases com a mesma família: o aparelho mostraria só uma
+            print(f"ERRO: mapa.familia_base {fb} repetida em {', '.join(quem)}"); total_erros += 1
     if total_erros:
         return 1
     if rede:

@@ -7,6 +7,7 @@ mapa:
   pais_abrev: URY
   mao: right
   tags_nome: name,name:es,int_name
+  familia_base: 6334                     # família Garmin do mapa base do país (gerar_base.sh --pais uy)
 emergencia:                                # nome como aparece na ficha: número
   Emergencias: "911"                       # polícia, bombeiros e ambulância (Centro de Comando Unificado)
   Bomberos: "104"

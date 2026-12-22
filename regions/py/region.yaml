@@ -7,6 +7,7 @@ mapa:
   pais_abrev: PRY
   mao: right
   tags_nome: name,name:es,int_name
+  familia_base: 6335                     # família Garmin do mapa base do país (gerar_base.sh --pais py)
 emergencia:                                # nome como aparece na ficha: número
   Policía: "911"
   Bomberos: "132"                          # Cuerpo de Bomberos Voluntarios

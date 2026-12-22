@@ -21,7 +21,9 @@ roteiros/AAAA-MM-DD_nome-curto/
 scripts/setup.sh                 # instala Java, osmium, mkgmap, splitter e Python (Homebrew)
 tests/teste_rapido.sh            # teste de fumaça, sem internet (inclui tests/teste_tsbrasil.sh)
 scripts/gerar_base.sh            # baixa o OSM do Brasil e gera base/brasil-base_AAAA-MM.img
+scripts/gerar_base.sh --pais pe  # base de outro país com pacote (regions/pe): base/pe-base_AAAA-MM.img
 scripts/instalar.sh base         # copia para o 64s (USB, armazenamento em massa), confere SHA-256
+scripts/instalar.sh base --pais pe   # cada país tem a sua; instalar uma não tira a outra
 ```
 O instalador só remove do aparelho arquivos que ele mesmo instalou (`Garmin/roteiro-garmin.manifest`) e só
 depois de conferir a cópia nova. Mapas de outras origens não são tocados.

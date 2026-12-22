@@ -83,4 +83,11 @@ for iso, nome, num in (("ar", "Argentina", "911"), ("cl", "Chile", "131")):
     e = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "regiao.py"), "env", iso], capture_output=True, text=True).stdout
     assert f"PAIS_NOME={nome}" in e and num in e and "112" not in e and "name:es" in e, e
     assert "FONTES_RELEVO=anadem,copernicus" in e and "PARQUES_PACOTE=''" in e, e
+    assert "FAMILIA_BASE=633" in e, e
+# Mapa base por país: o extrato do país inteiro (não o de uma sub-região) e a caixa dele
+p_ = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "regiao.py"), "pais", "br", str(IDX)], capture_output=True, text=True)
+assert p_.returncode == 0 and "url=" in p_.stdout and "brazil-latest" in p_.stdout and "sudeste" not in p_.stdout, p_.stdout + p_.stderr
+assert len(p_.stdout.split("bbox=")[1].split()) == 4, p_.stdout
+assert subprocess.run([PY, "-I", str(RAIZ / "scripts" / "regiao.py"), "pais", "zz", str(IDX)], capture_output=True).returncode != 0
+assert "FAMILIA_BASE=6320" in env_br, env_br
 print("teste_regiao ok")

@@ -1475,8 +1475,9 @@ def main(d, work, hgt_dir, contatos=None):
     if m.get("roteiro_mapa"):
         base = m.get("base_mapa", "").strip()
         resumo["aparelho"] = (f"ative '{m['roteiro_mapa']}', '{m['curvas_mapa']}'" + (f" e '{base}'" if base else
-                              " e um mapa de ruas seu para a estrada até aqui (o tripmap não gera mapa base fora do Brasil; o do roteiro"
-                              " só cobre a área da atividade)") + " em Configurar > Mapa > Informações do mapa")
+                              " e um mapa de ruas para a estrada até aqui (o do roteiro só cobre a área da atividade; a base do país, com"
+                              " as ruas do caminho, sai de scripts/gerar_base.sh" + (f" --pais {os.environ['PACOTE']}" if os.environ.get("PACOTE", "br") != "br" else "")
+                              + " e não foi gerada)") + " em Configurar > Mapa > Informações do mapa")
     # A base oficial de saúde só vai ao rodapé se deu algum ponto (GPX) ou alimentou a ida e volta
     global FONTE_SAUDE
     pt_arq = work / "pontos.txt"

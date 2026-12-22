@@ -7,6 +7,7 @@ mapa:
   pais_abrev: PER
   mao: right
   tags_nome: name,name:es,int_name
+  familia_base: 6333                     # família Garmin do mapa base do país (gerar_base.sh --pais pe)
 emergencia:                                # nome como aparece na ficha: número
   Policía: "105"
   Bomberos: "116"

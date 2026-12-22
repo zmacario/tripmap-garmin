@@ -6,6 +6,7 @@ Uso:
   regiao.py escolher DIR_ROTEIRO INDICE.json [CASA.env]  -> linhas chave=valor (regioes, urls, pais, pacote, ...)
   regiao.py ponto LAT LON INDICE.json                    -> mesma saída, para um ponto só (procurar.sh)
   regiao.py env PACOTE                                   -> atribuições de shell com as opções do pacote
+  regiao.py pais ISO INDICE.json                         -> url= e bbox= do extrato do país inteiro (mapa base)
 
 INDICE.json é o índice da Geofabrik (https://download.geofabrik.de/index-v1.json), com os polígonos de cada
 extrato. Privacidade: a partida (casa) entra no cálculo da cobertura, mas nunca é impressa.
@@ -166,6 +167,16 @@ def cmd_ponto(lat, lon, indice):
     imprimir(lista, fora, pais_de(regs, pt), n_fora)
 
 
+def cmd_pais(iso, indice):
+    """Extrato do país inteiro (o maior com aquele código ISO, abaixo do continente), para o mapa base."""
+    regs = [r for r in ler_indice(indice) if r["pai"] and iso.upper() in r["iso"]]
+    if not regs:
+        sys.exit(f"nenhum extrato da Geofabrik para o país {iso.upper()}")
+    r = max(regs, key=lambda r: r["area"])
+    print(f"url={r['url']}")
+    print("bbox=" + " ".join(f"{v:.4f}" for v in r["geo"].bounds))
+
+
 def ler_pacote(pacote):
     """Opções do pacote regional, sobre as do núcleo global (regions/_global.yaml)."""
     base = yaml.safe_load((REGIOES / "_global.yaml").read_text(encoding="utf-8"))
@@ -200,6 +211,7 @@ def cmd_env(pacote):
         "FONTES_AREAS": " ".join(fontes.get("areas_protegidas", [])),
         "FONTES_RELEVO": ",".join(fontes.get("relevo", [])),
         "PARQUES_PACOTE": str(dir_pacote / p["parques"]) if dir_pacote and p.get("parques") else "",
+        "FAMILIA_BASE": mapa.get("familia_base", ""),   # família Garmin do mapa base do país (gerar_base.sh)
     }
     for k, v in vals.items():
         print(f"{k}={shlex.quote(str(v))}")
@@ -210,4 +222,4 @@ if __name__ == "__main__":
     if not a:
         sys.exit(__doc__)
     cmd, args = a[0], a[1:]
-    {"escolher": cmd_escolher, "ponto": cmd_ponto, "env": cmd_env}.get(cmd, lambda *_: sys.exit(__doc__))(*args)
+    {"escolher": cmd_escolher, "ponto": cmd_ponto, "env": cmd_env, "pais": cmd_pais}.get(cmd, lambda *_: sys.exit(__doc__))(*args)

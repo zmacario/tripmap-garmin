@@ -44,8 +44,9 @@ Repositório: o clone local de github.com/zmacario/tripmap-garmin (neste Mac, `~
 4. **Mostre a proposta ao usuário e espere a confirmação** antes de gerar (pontos, trecho, tipo, raios).
 
 ## 2. Mapa base
-`gerar_roteiro.sh` avisa se o base tem mais de `BASE_MAX_DIAS` (90) dias. Se avisar, conte ao usuário e
-pergunte se quer regerar (`scripts/gerar_base.sh`, baixa o OSM do Brasil, ~40 min) — não regere sozinho.
+`gerar_roteiro.sh` avisa se o base do país do roteiro não existe ou tem mais de `BASE_MAX_DIAS` (90) dias. Se
+avisar, conte ao usuário e pergunte se quer gerar (`scripts/gerar_base.sh`, Brasil, ~40 min; outro país:
+`scripts/gerar_base.sh --pais pe`) — não gere sozinho. Sem a base, o aparelho fica sem ruas no caminho até a área.
 O base é transparente (prioridade 26) para não esconder o TS-Brasil (opaco, 25); `tests/teste_rapido.sh` exige isso.
 
 ## 3. Gerar

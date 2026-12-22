@@ -55,8 +55,11 @@ printf 'PAIS_NOME=%q\nPAIS_ABREV=%q\n' "$PAIS_NOME" "$PAIS_ABREV" >> "$W/pacote.
 export PARQUES="${PARQUES:-$PARQUES_PACOTE}"
 [ -n "$ENTRADA" ] || ENTRADA=$("$ROOT/scripts/baixar_osm.sh" $(rv urls) | tail -1)
 # Idade do mapa base: só avisa; a atualização é sob demanda (scripts/gerar_base.sh)
-aviso_base
-read -r BASE_DIAS BASE_MES <<<"$(idade_base)" || true
+BASE_DIAS=""; BASE_MES=""
+if [ -n "${PACOTE:-}" ]; then
+  aviso_base "$PACOTE"
+  read -r BASE_DIAS BASE_MES <<<"$(idade_base "$PACOTE")" || true
+fi
 { [ -n "${BASE_DIAS:-}" ] && printf 'base_idade_dias: %s\nbase_mes: %s\nbase_max_dias: %s\n' "$BASE_DIAS" "$BASE_MES" "$BASE_MAX_DIAS"; } > "$W/base.txt" || true
 
 read -r X1 Y1 X2 Y2 <<<"$("$PY" -I "$RT" bbox "$DIR")"
@@ -142,8 +145,12 @@ EST=$("$ROOT/scripts/montar_estilo.sh" | tail -1)
 # Nome e famílias do roteiro no aparelho (ex.: "Serra Fina - Roteiro" e "Serra Fina - Curvas")
 NOME_MAPA_R=$(nome_mapa_roteiro "$DIR"); F0=$(familia_roteiro "$DIR")
 FAMILY_ID_ROTEIRO=$F0; FAMILY_ID_CURVAS=$(( F0 + 1 ))
-# O mapa base (gerar_base.sh) só cobre o Brasil: fora dele a ficha não manda ativá-lo
-BASE_ROTULO=""; [ "${PACOTE:-}" = br ] && BASE_ROTULO="$NOME_MAPA Base"
+# Mapa base do país (gerar_base.sh --pais): a ficha manda ativá-lo só se ele já foi gerado
+BASE_ROTULO=""; BASE_IMG=""; [ -n "${PACOTE:-}" ] && BASE_IMG=$(base_mais_recente "$PACOTE")
+if [ -n "$BASE_IMG" ]; then
+  BASE_ROTULO=$(sed -n 's/^nome_no_aparelho: *//p' "${BASE_IMG%.img}.txt" 2>/dev/null | head -1)
+  [ -n "$BASE_ROTULO" ] || BASE_ROTULO="$NOME_MAPA Base"
+fi
 printf 'roteiro_mapa: %s - Roteiro\ncurvas_mapa: %s - Curvas\nbase_mapa: %s\nfamilia_roteiro: %s\n' \
   "$NOME_MAPA_R" "$NOME_MAPA_R" "$BASE_ROTULO" "$F0" > "$W/mapas.txt"
 ROTULO_MAPA="$NOME_MAPA_R - Roteiro" compilar "Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" "$S/${NOME}_mapa.img" \

@@ -99,22 +99,29 @@ contar_pois() {
     | awk -F'\t' '{gsub(/"/,""); printf "pois_%s=%s: %s\n", $2, $3, $1}'
 }
 
-# Idade do mapa base mais recente em BASE_DIR. Imprime "dias mes" (mes = MM/AAAA) ou nada se não houver base.
+# Prefixo do arquivo do mapa base de um país (pacote): br -> brasil-base (nome de sempre), pe -> pe-base
+prefixo_base() { case "${1:-br}" in br|"") echo brasil-base;; *) echo "$1-base";; esac; }
+# Mapa base mais recente de um país em BASE_DIR (ou nada)
+base_mais_recente() { ls -1 "$BASE_DIR/$(prefixo_base "${1:-br}")"_*.img 2>/dev/null | sort | tail -1; }
+# Idade do mapa base mais recente do país $1 (padrão br) em BASE_DIR. Imprime "dias mes" (mes = MM/AAAA) ou nada.
 # Usa a data "gerado:" do .txt ao lado; sem ela, o mtime do .img (stat do macOS ou do Linux).
 idade_base() {
-  local img; img=$(ls -1 "$BASE_DIR"/brasil-base_*.img 2>/dev/null | sort | tail -1)
+  local img; img=$(base_mais_recente "${1:-br}")
   [ -n "$img" ] || return 0
   local ts=""
   local g; g=$(sed -n 's/^gerado: //p' "${img%.img}.txt" 2>/dev/null | head -1)
   [ -n "$g" ] && ts=$(date -j -f "%Y-%m-%d %H:%M" "$g" +%s 2>/dev/null || date -d "$g" +%s 2>/dev/null || true)
-  [ -n "$ts" ] || ts=$(stat -f %m "$img" 2>/dev/null || stat -c %Y "$img")
+  [ -n "$ts" ] || ts=$(stat -c %Y "$img" 2>/dev/null || stat -f %m "$img")   # GNU (Linux) primeiro: lá "stat -f" é outra coisa
   echo "$(( ( $(date +%s) - ts ) / 86400 )) $(date -r "$ts" +%m/%Y 2>/dev/null || date -d "@$ts" +%m/%Y)"
 }
-# Avisa (sem atualizar nada) se não há mapa base ou se ele passou de BASE_MAX_DIAS
+# Avisa (sem atualizar nada) se não há mapa base do país $1 ou se ele passou de BASE_MAX_DIAS
 aviso_base() {
-  local i; i=$(idade_base)
-  if [ -z "$i" ]; then log "AVISO: nenhum mapa base em $BASE_DIR. Para gerar: scripts/gerar_base.sh e depois scripts/instalar.sh base"
+  local p="${1:-br}" i; i=$(idade_base "$p")
+  local cmd="scripts/gerar_base.sh"; [ "$p" = br ] || cmd="scripts/gerar_base.sh --pais $p"
+  local ins="scripts/instalar.sh base"; [ "$p" = br ] || ins="scripts/instalar.sh base --pais $p"
+  local r=""; [ "$p" = br ] || r=" ($p)"
+  if [ -z "$i" ]; then log "AVISO: nenhum mapa base$r em $BASE_DIR: sem ele, o aparelho não tem ruas no caminho até a área do roteiro. Para gerar: $cmd e depois $ins"
   elif [ "${i%% *}" -gt "$BASE_MAX_DIAS" ]; then
-    log "AVISO: mapa base com ${i%% *} dias (limite $BASE_MAX_DIAS). Para atualizar: scripts/gerar_base.sh (~25 min) e depois scripts/instalar.sh base"
+    log "AVISO: mapa base$r com ${i%% *} dias (limite $BASE_MAX_DIAS). Para atualizar: $cmd e depois $ins"
   fi
 }
