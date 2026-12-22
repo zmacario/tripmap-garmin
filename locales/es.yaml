@@ -46,6 +46,7 @@ gpx:
     volta: VUELTA
   field:
     type: tipo
+    tel: tel
     hours: horario
     fee: tarifa
     potable: potable
@@ -202,6 +203,7 @@ sheet:
     by_car: en auto
     traverse: " de travesía (termina lejos del inicio)"
     one_way: " solo ida"
+    loop: " circuito (termina en el inicio)"
     straight: "; ATENCIÓN: {km} km en línea recta, sin sendero en OSM (el camino real puede ser otro)"
     source: " · fuente: {src}"
     adm: adm.

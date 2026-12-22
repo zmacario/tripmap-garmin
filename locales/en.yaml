@@ -46,6 +46,7 @@ gpx:
     volta: BACK
   field:
     type: type
+    tel: tel
     hours: hours
     fee: fee
     potable: potable
@@ -202,6 +203,7 @@ sheet:
     by_car: by car
     traverse: " traverse (ends far from the start)"
     one_way: " one way"
+    loop: " loop (ends at the start)"
     straight: "; ATTENTION: {km} km in a straight line, no trail in OSM (the real path may differ)"
     source: " · source: {src}"
     adm: office

@@ -338,7 +338,8 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     ] if carro else [
         (L_("start"), f"{resumo['ini_nome']}  ({coord(*resumo['ini'])})"),
         (L_("destination"), f"{resumo['fim_nome']}  ({coord(*resumo['fim'])})"),
-        (L_("distance"), f"{D(resumo['km'])} km" + (t("sheet.p1.traverse") if resumo.get("volta") else t("sheet.p1.one_way"))
+        (L_("distance"), f"{D(resumo['km'])} km" + (t("sheet.p1.traverse") if resumo.get("volta")
+                                                    else t("sheet.p1.loop") if resumo.get("circuito") else t("sheet.p1.one_way"))
          + (t("sheet.p1.straight", km=f"{D(resumo['reta_km'])}") if resumo.get("reta_km", 0) >= 0.1 else "")),
         (L_("altitude"), resumo["altitude"]),
         (L_("water"), resumo["agua"]),
@@ -1508,6 +1509,10 @@ def main(d, work, hgt_dir, contatos=None):
         "ini_nome": p_ini["nome"], "ini": (coords[0][1], coords[0][0]),
         "fim_nome": p_fim["nome"], "fim": (ref[1], ref[0]) if carro else (coords[-1][1], coords[-1][0]),
     }
+    # Circuito: declarado (route: loop) ou traçado que volta ao ponto de partida
+    resumo["circuito"] = not carro and (r.get("percurso") == "circuito" or (
+        len(coords) > 2 and km[-1] > 0.5 and math.hypot((coords[0][0] - coords[-1][0]) * 111.3 * math.cos(math.radians(coords[0][1])),
+                                                        (coords[0][1] - coords[-1][1]) * 110.6) < 0.3))
     if carro:
         alt_dest = relevo.altura(ref[1], ref[0])
         resumo["altitude"] = (t("sheet.alt.car", min=f"{np.nanmin(alt):.0f}", max=f"{np.nanmax(alt):.0f}")

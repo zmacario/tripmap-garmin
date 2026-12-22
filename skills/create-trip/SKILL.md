@@ -102,7 +102,9 @@ To regenerate only the sheet (e.g. in another language), on a trip already gener
 (`drive there and back not generated`), a drive found only with a wide margin (check the route), a trip treated as
 a traverse (if they come back the same way, add `route: out-and-back` and generate again), nearest hospital far
 away, no escape route. Do not work around a failed step with your own scripts: say what failed and offer a fix in
-the repository.
+the repository. If the result looks wrong (track in pieces, hospitals only across the border...), explain it and
+propose the change; change what the user confirmed (points, segment, radii, route) and generate again only after
+they agree.
 
 **Failed sources:** if the report ends with `fontes_com_falha:` greater than 0, tell the user, prominently,
 which source failed (name, package, address, error) and what was used instead (cache, next source, OSM): the
