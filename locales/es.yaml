@@ -113,6 +113,7 @@ iv:
   on_road_ida: "km {km} de la ida; a {m} m del camino"
   on_road_volta: "km {km} de la vuelta; a {m} m del camino"
   first_fuel_back: PRIMERA ESTACIÓN después del ripio en la vuelta
+  first_fuel_back_any: PRIMERA ESTACIÓN en la vuelta
   last_fuel: ÚLTIMA ESTACIÓN antes del final
   last_fuel_paved: ÚLTIMA ESTACIÓN antes del fin del asfalto
   near_trail: cerca del sendero
@@ -478,7 +479,7 @@ sh:
   no_viewer: "ningún programa para ver la vista previa de los mapas. Instale uno de estos y ejecute de nuevo:{cmds}\nMientras tanto, la ficha de emergencia muestra el mapa y el perfil: {sheet}"
 
 cli:
-  usage: "uso: bin/tripmap COMANDO [argumentos]\n  setup                              instala Java, osmium, mkgmap, splitter y las bibliotecas Python\n  doctor [--network]                 revisa esta computadora: qué falta y cómo instalarlo\n  test                               prueba rápida, sin internet\n  base [--country XX]                genera el mapa base liviano de un país (por defecto br)\n  trip trips/AAAA-MM-DD_nombre [--input ARCH.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     mapas, curvas, GPX y ficha de emergencia de una ruta\n  sheet trips/DIR                    genera de nuevo solo la ficha de emergencia (ej.: TRIPMAP_LANG=en bin/tripmap sheet DIR)\n  preview trips/DIR                  vista previa en BaseCamp (Mac) o QMapShack\n  install base [--country XX] [VOLUMEN] | install trip trips/DIR [VOLUMEN] | install tsbrasil [--file ZIP] [VOLUMEN]\n  search \"texto\" LAT LON [RADIO_KM]  busca lugares y senderos por nombre en OSM\n  check [XX ...] [--network]         verifica los paquetes de país\n  open ARCHIVO                       abre un archivo (ficha, GPX) con el programa del sistema\n  lang                               idioma en uso (en, pt-BR o es)"
+  usage: "uso: bin/tripmap COMANDO [argumentos]\n  setup                              instala Java, osmium, mkgmap, splitter y las bibliotecas Python\n  doctor [--network]                 revisa esta computadora: qué falta y cómo instalarlo\n  test                               prueba rápida, sin internet\n  base [--country XX]                genera el mapa base liviano de un país (por defecto br)\n  trip trips/AAAA-MM-DD_nombre [--input ARCH.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     mapas, curvas, GPX y ficha de emergencia de una ruta\n  sheet trips/DIR                    genera de nuevo solo la ficha de emergencia (ej.: bin/tripmap sheet DIR --lang en)\n  preview trips/DIR                  vista previa en BaseCamp (Mac) o QMapShack\n  install base [--country XX] [VOLUMEN] | install trip trips/DIR [VOLUMEN] | install tsbrasil [--file ZIP] [VOLUMEN]\n  search \"texto\" LAT LON [RADIO_KM]  busca lugares y senderos por nombre en OSM\n  check [XX ...] [--network]         verifica los paquetes de país\n  open ARCHIVO                       abre un archivo (ficha, GPX) con el programa del sistema\n  lang                               idioma en uso (en, pt-BR o es)\n  --lang xx (con cualquier comando)  ese idioma solo esta vez (en, pt-BR, es)"
   bad_index: "índice de Geofabrik vacío o inválido: {file}"
   no_points: "{file}: sin puntos"
   no_extract_country: "ningún extracto de Geofabrik para el país {iso}"

@@ -9,8 +9,9 @@ license: MIT
 **Language:** always answer the user in the language they write in. The scripts choose their own language
 (messages, emergency sheet, names in the GPX) from `TRIPMAP_LANG` (in `config.env` or `home.local.env`: `pt-BR`,
 `es` or `en`) or, if empty, from the system language (on macOS, System Settings > General > Language & Region);
-anything else falls back to English. If the user wants the sheet in another language just this once, run with
-`TRIPMAP_LANG=xx`. The language follows the user, not the country of the trip; the emergency block of the sheet is
+anything else falls back to English. If the user wants the sheet in another language just this once, add `--lang xx`
+(e.g. `bin/tripmap trip trips/DIR --lang pt-BR`); it wins over the settings files. The language follows the
+user, not the country of the trip; the emergency block of the sheet is
 repeated automatically in the language of the country (the `idioma` of `regions/<country>/region.yaml`) for
 whoever comes to help.
 
@@ -68,7 +69,7 @@ that already has `saida/` keeps writing there.
 4. **Show the proposal to the user and wait for confirmation** before generating (points, segment, type, route
    out-and-back/traverse, start of the drive, radii). Also say in which language the sheet and the names on the
    device will come out (`bin/tripmap lang`); if that is not the language the user writes in, offer to generate
-   in theirs (`TRIPMAP_LANG=pt-BR bin/tripmap trip ...`, or `es`/`en`) and tell them how to fix it for good
+   in theirs (`bin/tripmap trip trips/DIR --lang pt-BR`, or `es`/`en`) and tell them how to fix it for good
    (`TRIPMAP_LANG` in `home.local.env`, which they edit themselves).
 
 ## 2. Base map
@@ -95,7 +96,7 @@ contacts); never ask for these data in the chat and never fill the file for them
 when there is no start and no home.
 
 To regenerate only the sheet (e.g. in another language), on a trip already generated:
-`TRIPMAP_LANG=en bin/tripmap sheet trips/DIR` (a few seconds).
+`bin/tripmap sheet trips/DIR --lang en` (a few seconds).
 
 **Warnings in the report** (`aviso:` lines) go to the user in plain words, above all: no drive route
 (`drive there and back not generated`), a drive found only with a wide margin (check the route), a trip treated as

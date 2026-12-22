@@ -1542,6 +1542,10 @@ def main(d, work, hgt_dir, contatos=None):
     pl_arq = work / "poligono.txt"   # roteiro.py poligono: quanto do traçado é ligação reta
     m_reta = re.search(r"tracado_reta_km: ([\d.]+)", pl_arq.read_text(encoding="utf-8")) if pl_arq.exists() else None
     resumo["reta_km"] = float(m_reta.group(1)) if m_reta else 0.0
+    # Traçado em vários pedaços (MultiLineString): o perfil usa o maior, mas a distância é a do traçado inteiro
+    m_tot = re.search(r"tracado_km: ([\d.]+)", pl_arq.read_text(encoding="utf-8")) if pl_arq.exists() else None
+    if m_tot and not carro and g["type"] != "LineString":
+        resumo["km"] = float(m_tot.group(1))
     ar_arq = work / "areas_oficiais.geojson"   # áreas protegidas oficiais que o traçado toca (areas_oficiais.py)
     ar_fs = json.loads(ar_arq.read_text(encoding="utf-8"))["features"] if ar_arq.exists() else []
     resumo["areas"] = [f["properties"] for f in ar_fs]
@@ -1586,7 +1590,8 @@ def main(d, work, hgt_dir, contatos=None):
               f", ~{hm(iv['min'])}" + ("" if vv else t("sheet.sum.each_way"))
         if iv.get("ultimo_posto"):
             u = iv["ultimo_posto"]
-            txt += t("sheet.sum.last_fuel_dirt" if iv.get("primeiro_sem_asfalto_km") is not None else "sheet.sum.last_fuel",
+            p_unp = iv.get("primeiro_sem_asfalto_km")
+            txt += t("sheet.sum.last_fuel_dirt" if p_unp is not None and u["km"] <= p_unp else "sheet.sum.last_fuel",
                      name=u["nome"][:24], km=f"{u['km']:.0f}")
         resumo["ida_volta"] = txt
         if vv:

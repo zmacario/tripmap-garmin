@@ -227,7 +227,7 @@ def main(d, work, entrada, casa_env, cnes=None, margem=MARGENS_KM[0]):
 
     def percorrer(i_a, i_b, volta=False):
         """Menor caminho de carro de i_a a i_b, com postos, hospitais, polícia e cidades ao longo dele.
-        Na volta, o posto de destaque é o primeiro depois da terra (onde se reabastece ao sair)."""
+        Destaque: o último posto da ida e o primeiro da volta."""
         tempos, pred = dijkstra(g, directed=True, indices=i_a, return_predecessors=True)
         if not np.isfinite(tempos[i_b]):
             return None
@@ -302,13 +302,10 @@ def main(d, work, entrada, casa_env, cnes=None, margem=MARGENS_KM[0]):
         if km_terra is not None:
             q = linha_km.interpolate(km_terra / fator)
             terra = {"km": round(km_terra, 1), "lat": q.y / ky, "lon": q.x / kx}
-        if volta:   # primeiro posto já no asfalto, saindo da trilha
-            depois = [p for p in postos if p["km"] >= (ult_unp or 0)]
-            destaque = depois[0] if depois else None
-        else:       # último posto antes da terra (ou do fim)
-            limite = prim_unp if prim_unp is not None else total_km
-            antes = [p for p in postos if p["km"] <= limite]
-            destaque = antes[-1] if antes else None
+        # Destaque: o último posto da ida e o primeiro da volta, em todo o caminho. Num trajeto longo pode haver
+        # trechos de terra no meio (ex.: Patagônia) e postos depois deles: o destaque é a última chance de abastecer.
+        postos.sort(key=lambda p: p["km"])
+        destaque = (postos[0] if volta else postos[-1]) if postos else None
         return {"km": total_km, "min": total_min, "simp": simp, "postos": postos, "hosp": hosp_sel, "pol": pol,
                 "cidades": vias_cid, "percorridas": percorridas, "terra": terra, "destaque": destaque, "prim_unp": prim_unp, "ult_unp": ult_unp}
 
@@ -375,8 +372,12 @@ def main(d, work, entrada, casa_env, cnes=None, margem=MARGENS_KM[0]):
                 if it.get("h24"):
                     desc += "; 24h"
                 if itens is t["postos"] and t["destaque"] is it:
-                    desc += ("; " + T("iv.first_fuel_back") if sentido_ == "volta"
-                             else "; " + (T("iv.last_fuel_paved") if t["prim_unp"] is not None else T("iv.last_fuel")))
+                    if sentido_ == "volta":
+                        desc += "; " + T("iv.first_fuel_back" if t["ult_unp"] is not None and it["km"] >= t["ult_unp"]
+                                         else "iv.first_fuel_back_any")
+                    else:
+                        desc += "; " + T("iv.last_fuel_paved" if t["prim_unp"] is not None and it["km"] <= t["prim_unp"]
+                                         else "iv.last_fuel")
                 wpt(unico(f"{pre} {it['nome']}"), it["lat"], it["lon"], sym, desc)
     for nm, la, lo, sym in finais:
         wpt(unico(nm), la, lo, sym, T("iv.near_trail"))

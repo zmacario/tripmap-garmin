@@ -30,6 +30,9 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_fontes.py"
 "$PY" -I "$ROOT/tests/teste_idiomas.py"
 "$ROOT/tests/teste_plataforma.sh"
+# --lang em qualquer posição vale só nesta execução, acima do idioma das configurações
+[ "$("$ROOT/bin/tripmap" --lang es lang)" = es ] && [ "$("$ROOT/bin/tripmap" lang --lang=en)" = en ] \
+  || { echo "FALHA: bin/tripmap --lang"; exit 1; }
 "$ROOT/tests/teste_privacidade.sh"
 "$ROOT/scripts/gerar_base.sh" --entrada "$T/amostra.osm.pbf" --sem-cnes
 img=$(ls -1 "$BASE_DIR"/brasil-base_*.img | tail -1)

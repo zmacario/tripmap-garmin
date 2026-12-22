@@ -113,6 +113,7 @@ iv:
   on_road_ida: "km {km} of the way out; {m} m from the road"
   on_road_volta: "km {km} of the way back; {m} m from the road"
   first_fuel_back: FIRST FUEL STATION after the dirt road on the way back
+  first_fuel_back_any: FIRST FUEL STATION on the way back
   last_fuel: LAST FUEL STATION before the end
   last_fuel_paved: LAST FUEL STATION before the pavement ends
   near_trail: near the trail
@@ -478,7 +479,7 @@ sh:
   no_viewer: "no program to preview the maps. Install one of these and run it again:{cmds}\nMeanwhile, the emergency sheet shows the map and the profile: {sheet}"
 
 cli:
-  usage: "usage: bin/tripmap COMMAND [arguments]\n  setup                              install Java, osmium, mkgmap, splitter and the Python libraries\n  doctor [--network]                 check this computer: what is missing and how to install it\n  test                               quick test, no internet\n  base [--country XX]                build the light base map of a country (default br)\n  trip trips/YYYY-MM-DD_name [--input FILE.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     maps, contours, GPX and emergency sheet of a trip\n  sheet trips/DIR                    regenerate only the emergency sheet (e.g. TRIPMAP_LANG=es bin/tripmap sheet DIR)\n  preview trips/DIR                  preview in BaseCamp (Mac) or QMapShack\n  install base [--country XX] [VOLUME] | install trip trips/DIR [VOLUME] | install tsbrasil [--file ZIP] [VOLUME]\n  search \"text\" LAT LON [RADIUS_KM]  find places and trails by name in OSM\n  check [XX ...] [--network]         check the country packages\n  open FILE                          open a file (sheet, GPX) with the system's app\n  lang                               language in use (en, pt-BR or es)"
+  usage: "usage: bin/tripmap COMMAND [arguments]\n  setup                              install Java, osmium, mkgmap, splitter and the Python libraries\n  doctor [--network]                 check this computer: what is missing and how to install it\n  test                               quick test, no internet\n  base [--country XX]                build the light base map of a country (default br)\n  trip trips/YYYY-MM-DD_name [--input FILE.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     maps, contours, GPX and emergency sheet of a trip\n  sheet trips/DIR                    regenerate only the emergency sheet (e.g. bin/tripmap sheet DIR --lang es)\n  preview trips/DIR                  preview in BaseCamp (Mac) or QMapShack\n  install base [--country XX] [VOLUME] | install trip trips/DIR [VOLUME] | install tsbrasil [--file ZIP] [VOLUME]\n  search \"text\" LAT LON [RADIUS_KM]  find places and trails by name in OSM\n  check [XX ...] [--network]         check the country packages\n  open FILE                          open a file (sheet, GPX) with the system's app\n  lang                               language in use (en, pt-BR or es)\n  --lang xx (with any command)       that language just this once (en, pt-BR, es)"
   bad_index: "Geofabrik index empty or invalid: {file}"
   no_points: "{file}: no points"
   no_extract_country: "no Geofabrik extract for country {iso}"

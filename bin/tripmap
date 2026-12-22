@@ -7,6 +7,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/scripts"
 PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 msg() { "$PY" -I "$S/i18n.py" "$@" 2>/dev/null || printf '%s\n' "$1"; }
+# --lang xx em qualquer posição (en, pt-BR, es): só nesta execução, acima das configurações
+resto=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --lang) [ $# -ge 2 ] || { msg cli.usage >&2; exit 2; }; export TRIPMAP_LANG="$2"; shift 2 ;;
+    --lang=*) export TRIPMAP_LANG="${1#--lang=}"; shift ;;
+    *) resto+=("$1"); shift ;;
+  esac
+done
+set -- ${resto[@]+"${resto[@]}"}
 # Language as the scripts resolve it (command line, home/casa.local.env, config.env, system), once for every command
 TRIPMAP_LANG=$(bash -c 'source "$1/scripts/lib.sh" > /dev/null 2>&1; printf %s "$TRIPMAP_LANG"' _ "$ROOT" || true)
 export TRIPMAP_LANG

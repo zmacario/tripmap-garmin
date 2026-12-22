@@ -10,7 +10,7 @@ lines, park gates and parking. Everything runs on your own computer (macOS or Li
 Script messages, the emergency sheet and the names that go to the device (HOSP/PS, WATER/AGUA...) come out in
 English, Portuguese or Spanish (`locales/en.yaml`, `locales/pt-BR.yaml`, `locales/es.yaml`):
 - `TRIPMAP_LANG` in `home.local.env` or `config.env` (`en`, `pt-BR` or `es`), or on the command line, just that
-  once: `TRIPMAP_LANG=es bin/tripmap trip trips/...`;
+  once: `bin/tripmap trip trips/... --lang es` (or `TRIPMAP_LANG=es bin/tripmap trip trips/...`);
 - empty: the system language (on macOS, System Settings > General > Language & Region; on Linux, `LANG`); any
   other language falls back to English.
 
@@ -19,7 +19,7 @@ The language follows the user, not the country of the trail. The emergency part 
 `regions/<country>/region.yaml`) for whoever comes to help; without a country package, the copy is in English.
 Names that come from OSM and from official databases stay as they are. To regenerate only the sheet in another
 language:
-`TRIPMAP_LANG=en bin/tripmap sheet trips/DIR`.
+`bin/tripmap sheet trips/DIR --lang en`.
 
 Older Portuguese names keep working, so trips and settings made before still run unchanged: `roteiros/DIR/`
 with `roteiro.yaml` (fields `nome`, `pontos`, `trilha`...), output in `saida/` (a trip that already has it keeps

@@ -10,7 +10,7 @@ dificuldade, curvas de nível, portarias de parques e estacionamentos. Tudo roda
 As mensagens dos scripts, a ficha de emergência e os nomes que vão para o aparelho (PS/HOSP, AGUA/WATER...) saem
 em português, inglês ou espanhol (`locales/pt-BR.yaml`, `locales/en.yaml`, `locales/es.yaml`):
 - `TRIPMAP_LANG` em `home.local.env` ou `config.env` (`pt-BR`, `es` ou `en`), ou na linha de comando, só daquela
-  vez: `TRIPMAP_LANG=es bin/tripmap trip trips/...`;
+  vez: `bin/tripmap trip trips/... --lang es` (ou `TRIPMAP_LANG=es bin/tripmap trip trips/...`);
 - vazio: o idioma do sistema (no macOS, Ajustes do Sistema > Geral > Idioma e Região; no Linux, `LANG`);
   outro idioma cai no inglês.
 
@@ -18,7 +18,7 @@ O idioma segue quem usa, não o país da trilha. A parte de emergência da pági
 inconsciente, ligue para", portador e dados médicos) se repete no idioma do país (`idioma` em
 `regions/<país>/region.yaml`), para quem socorre; sem pacote do país, a cópia sai em inglês. Nomes que vêm do OSM e
 das bases oficiais ficam como estão. Para gerar de novo só a ficha em outro idioma:
-`TRIPMAP_LANG=en bin/tripmap sheet trips/DIR`.
+`bin/tripmap sheet trips/DIR --lang en`.
 
 Os nomes antigos em português continuam valendo, então roteiros e configurações feitos antes rodam sem mudar
 nada: `roteiros/DIR/` com `roteiro.yaml` (campos `nome`, `pontos`, `trilha`...), saída em `saida/` (um roteiro

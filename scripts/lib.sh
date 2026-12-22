@@ -6,10 +6,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Tudo que depende do sistema (macOS ou Linux) fica em platform.sh
 source "$ROOT/scripts/platform.sh"
 BASE_DIR="${BASE_DIR:-$ROOT/base}"   # onde fica o mapa base (o teste rápido usa outra pasta)
+# Idioma já escolhido no ambiente (TRIPMAP_LANG=es bin/tripmap ..., --lang, ou o script que chamou este) vale
+# sobre o dos arquivos de configuração
+_LANG_AMBIENTE="${TRIPMAP_LANG:-}"
 source "$ROOT/config.env"
 # Configurações locais (fora do Git): home.local.env, ou o nome antigo casa.local.env; o novo vence se houver os dois
 [ -f "$ROOT/casa.local.env" ] && source "$ROOT/casa.local.env"
 [ -f "$ROOT/home.local.env" ] && source "$ROOT/home.local.env"
+[ -z "$_LANG_AMBIENTE" ] || TRIPMAP_LANG="$_LANG_AMBIENTE"
 # Nomes em inglês das configurações (home.local.env ou ambiente) valem sobre os nomes internos
 [ -n "${MAP_NAME:-}" ] && NOME_MAPA="$MAP_NAME"
 [ -n "${BASE_PRIORITY:-}" ] && BASE_PRIORIDADE="$BASE_PRIORITY"
