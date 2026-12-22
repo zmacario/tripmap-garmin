@@ -313,15 +313,16 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     texto(fig, 0.06, y, "Apoio mais próximo (distância em linha reta até " + ("o destino)" if carro else "a trilha)"),
           fontsize=12, weight="bold")
     y -= 0.024
-    grupos = [(t, sorted([p for p in pts if p["pref"] == pref], key=lambda p: p["km"] or 99)) for pref, t in GRUPOS_P1]
+    km_ = lambda p: 99 if p["km"] is None else p["km"]   # 0.0 km (na própria trilha) é o mais perto, não "sem distância"
+    grupos = [(t, sorted([p for p in pts if p["pref"] == pref], key=lambda p: km_(p))) for pref, t in GRUPOS_P1]
     grupos = [(t, sem_duplicata_generica(g)) for t, g in grupos if g]
     if not grupos:   # nada no OSM: diga isso e mostre ao menos as portarias/guarda-parques, se houver
         texto(fig, 0.08, y, "Nenhum hospital, polícia, bombeiro ou resgate conhecido perto daqui: ligue para os números acima.",
               fontsize=9, weight="bold", color=VERMELHO); y -= 0.024
-        port = sorted([p for p in pts if p["pref"] == "PORT"], key=lambda p: p["km"] or 99)
+        port = sorted([p for p in pts if p["pref"] == "PORT"], key=lambda p: km_(p))
         grupos = [("Portarias e guarda-parques", port)] if port else []
     else:   # guarda-parque junto da trilha (ex.: Torotoro, no início) também é apoio: rádio, primeiros socorros
-        port = sorted([p for p in pts if p["pref"] == "PORT" and (p["km"] or 99) <= 2], key=lambda p: p["km"] or 99)
+        port = sorted([p for p in pts if p["pref"] == "PORT" and (km_(p)) <= 2], key=lambda p: km_(p))
         if port:
             grupos.append(("Portarias e guarda-parques", port))
     por = next((n for n in (3, 2, 1) if y - 0.045 - len(grupos) * (0.023 + n * 0.016) > 0), 1)

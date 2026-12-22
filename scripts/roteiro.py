@@ -389,18 +389,18 @@ REFS_OFICIAIS = ("ref:CNES", "ref:DEIS", "ref:REFES", "ref:IPRESS", "ref:ASSE")
 
 POSTO_SAUDE = re.compile(r"\b(puesto|posta|postos?|centros? de salud|centros? de saude|ubs|usf|unidade basica|"
                          r"policlinica|consultorio|dispensario|caps|cesfam|cecosf)\b"
-                         r"|(?<![\w.])(c\.\s?s\.(\s?i\.)?|p\.\s?s\.)")   # siglas: C.S. / C.S.I. (centro de salud), P.S. (puesto)
+                         r"|(?<![\w.])(c\.\s?s\.(\s?c\.)?(\s?i\.)?|p\.\s?s\.)")   # siglas: C.S., C.S.I., C.S.C.I. (centro de salud), P.S. (puesto)
+NIVEL_1 = re.compile(r"\b(1er|1o|primer) nivel\b|\bpuestos? de salud\b")   # descrição do OSM (ex.: Bolívia)
 
 
 def e_forte(t):
     """Hospital ou urgência em que dá para confiar numa emergência (não um posto de saúde de horário reduzido)."""
-    if t.get("emergency") == "yes":
-        return True
-    if t.get("amenity") != "hospital":
+    if any(t.get(k) for k in REFS_OFICIAIS):       # base oficial: vale a classificação dela (urgência ou hospital)
+        return t.get("emergency") == "yes" or t.get("amenity") == "hospital"
+    # OSM: nome ou descrição de posto vencem o emergency=yes (ex.: "P.S. Tambo Kasa", "Puesto de Salud de 1er Nivel")
+    if POSTO_SAUDE.search(sem_acento(t.get("name", ""))) or NIVEL_1.search(sem_acento(t.get("description", ""))):
         return False
-    if any(t.get(k) for k in REFS_OFICIAIS):       # base oficial chamou de hospital
-        return True
-    return not POSTO_SAUDE.search(sem_acento(t.get("name", "")))
+    return t.get("emergency") == "yes" or t.get("amenity") == "hospital"
 
 
 def codigos_diferentes(a, b):

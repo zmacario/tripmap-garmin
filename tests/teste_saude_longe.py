@@ -78,6 +78,13 @@ try:
     assert not rt.e_forte({"amenity": "hospital", "name": "C.S.I. Apostol Santiago"})
     assert not rt.e_forte({"amenity": "hospital", "name": "P.S. Tambo Kasa"})
     assert rt.e_forte({"amenity": "hospital", "name": "Hospital Daniel Bracamonte"})
+    # o OSM marca emergency=yes em posto de 1º nível: o nome ou a descrição decidem
+    assert not rt.e_forte({"amenity": "hospital", "emergency": "yes", "name": "P.S. Tambo Kasa"})
+    assert not rt.e_forte({"amenity": "hospital", "emergency": "yes", "name": "Tambo",
+                           "description": "Puesto de Salud de 1er Nivel \nMinsalud CODSNIS 500184"})
+    assert not rt.e_forte({"amenity": "hospital", "name": "C.S.C.I. Tambo Quemado"})
+    assert rt.e_forte({"amenity": "clinic", "emergency": "yes", "name": "UPA 24h Centro"})
+    assert rt.e_forte({"amenity": "clinic", "emergency": "yes", "name": "SAPU Natales", "ref:DEIS": "1"})
     print("teste_saude_longe ok")
 finally:
     shutil.rmtree(tmp)
