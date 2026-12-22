@@ -6,7 +6,7 @@ D="$WORK/estilos"; rm -rf "${D:?}"; mkdir -p "$D/tmp"
 ( cd "$D/tmp" && unzip -q -o "$MKGMAP" 'styles/default/*' )
 mv "$D/tmp/styles/default" "$D/base"; rm -rf "${D:?}/tmp"
 cp "$ROOT/style/base/info" "$ROOT/style/base/version" "$D/base/"
-grep -q "^include 'inc/name';" "$D/base/points" || { echo "estilo default mudou: não achei include 'inc/name'" >&2; exit 1; }
+grep -q "^include 'inc/name';" "$D/base/points" || { msg cli.style_changed >&2; exit 1; }
 awk -v pre="$ROOT/style/base/points.pre" '{print} /^include .inc\/name.;/{while((getline l < pre)>0) print l}' \
   "$D/base/points" > "$D/base/points.new" && mv "$D/base/points.new" "$D/base/points"
 cat "$ROOT/style/base/lines.pre" "$D/base/lines" > "$D/base/lines.new" && mv "$D/base/lines.new" "$D/base/lines"

@@ -3,11 +3,12 @@
 # Gera versões gmapi dos mapas do roteiro e instala em ~/Library/Application Support/Garmin/Maps/:
 #   "<Nome> - Roteiro" e "<Nome> - Curvas" (os mesmos do aparelho) e
 #   "<Nome> - Estrada" (vias de carro do corredor da ida e volta, para ver o trajeto IDA por cima).
-# Reaproveita o que gerar_roteiro.sh deixou em work/roteiros/DIR; não baixa nada.
-# Uso: scripts/previa_basecamp.sh roteiros/AAAA-MM-DD_nome-curto
+# Reaproveita o que gerar_roteiro.sh deixou em work/trips/DIR (ou work/roteiros/DIR); não baixa nada.
+# Uso: bin/tripmap preview trips/AAAA-MM-DD_nome-curto (ou scripts/previa_basecamp.sh DIR)
 source "$(dirname "$0")/lib.sh"
-DIR="${1:-}"; [ -f "$DIR/roteiro.yaml" ] || falha "$(msg sh.usage_preview)"
-DIR="$(cd "$DIR" && pwd)"; W="$WORK/roteiros/$(basename "$DIR")"
+DIR="${1:-}"; [ -n "$DIR" ] && trip_py file "$DIR" > /dev/null 2>&1 || falha "$(msg sh.usage_preview)"
+DIR="$(cd "$DIR" && pwd)"; W="$WORK/trips/$(basename "$DIR")"
+[ -d "$W" ] || W="$WORK/roteiros/$(basename "$DIR")"   # gerado antes da troca de nomes
 [ -s "$W/entrada.osm.pbf" ] || falha "$(msg sh.run_first dir="$DIR")"
 # Opções do pacote regional usadas na geração (país, mão de direção, tags de nome)
 [ -f "$W/pacote.env" ] && source "$W/pacote.env"
@@ -39,30 +40,23 @@ gmapi() {  # gmapi "Nome exibido" entrada.osm.pbf family-id estilo [opções do 
   log "OK $MAPS/$nome.gmap"
 }
 
-gmapi "$NOME - Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" \
+gmapi "$NOME - $(msg cli.label_trip)" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" \
   --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" \
   --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines
 [ -s "$W/relevo.txt" ] && C=$(sed -n 's/^credito: //p' "$W/relevo.txt") && [ -n "$C" ] && COPYRIGHT_RELEVO="$C"
-[ -s "$W/curvas.osm.pbf" ] && COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" gmapi "$NOME - Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" \
+[ -s "$W/curvas.osm.pbf" ] && COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" gmapi "$NOME - $(msg cli.label_contours)" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" \
   --transparent --draw-priority=28
 if [ -s "$W/ida_volta/area.osm.pbf" ]; then
   # Vias de carro e pontos de apoio do corredor da ida e volta (o que o GPX de ida e volta usa)
   osmium tags-filter --overwrite -o "$W/ida_volta/estrada.osm.pbf" "$W/ida_volta/area.osm.pbf" \
     w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential \
     w/route=ferry n/place=city,town,village,suburb w/waterway=river nwr/amenity=hospital,police,fire_station,fuel
-  gmapi "$NOME - Estrada" "$W/ida_volta/estrada.osm.pbf" "$FAMILY_ID_ESTRADA" "$EST/base" \
+  gmapi "$NOME - $(msg cli.label_road)" "$W/ida_volta/estrada.osm.pbf" "$FAMILY_ID_ESTRADA" "$EST/base" \
     --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" --add-pois-to-areas --remove-short-arcs
 else
   log "$(msg warn)$(msg sh.no_corridor dir="$W/ida_volta")"
 fi
 log "$(msg sh.preview_ready s="$(( $(date +%s) - T0 ))")"
-G="$DIR/saida"
-cat <<EOF
-No BaseCamp:
-  1. Abra o BaseCamp (os mapas novos só aparecem num BaseCamp aberto depois desta prévia).
-  2. Na barra lateral, clique em "My Collection" (não no aparelho nem no cartão GARMIN SD).
-  3. File > Import into "My Collection"... e escolha os GPX de $G:
-     $(cd "$G" && ls -1 ./*.gpx 2>/dev/null | sed 's|^\./||' | tr '\n' ' ')
-  4. Na barra de cima, escolha o mapa: "$NOME - Estrada" para a ida e volta,
-     "$NOME - Roteiro" para a trilha; "$NOME - Curvas" fica por cima dos dois.
-EOF
+G="$(trip_py output "$DIR")"
+msg cli.basecamp dir="$G" files="$(cd "$G" && ls -1 ./*.gpx 2>/dev/null | sed 's|^\./||' | tr '\n' ' ')" \
+  road="$NOME - $(msg cli.label_road)" trip="$NOME - $(msg cli.label_trip)" contours="$NOME - $(msg cli.label_contours)"

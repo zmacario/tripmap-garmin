@@ -1,0 +1,101 @@
+---
+name: create-trip
+description: Generates the Garmin maps (GPSMAP 64s) for a new trip from the user's description, a hike/trek/traverse or a road trip, with contour lines, life-support points, an emergency sheet (PDF) and GPX, and prepares the BaseCamp preview. Use it when the user describes an outing, trail, traverse or trip and wants maps for the Garmin, in any language (e.g. "Serra Fina traverse", "travessia da Serra Fina", "trekking a la Laguna 69", "road trip to Pedra Dourada"). It does not install on the device (for that, install-trip).
+license: MIT
+---
+
+# Generate a trip
+
+**Language:** always answer the user in the language they write in. The scripts choose their own language
+(messages, emergency sheet, names in the GPX) from `TRIPMAP_LANG` (in `config.env` or `home.local.env`: `pt-BR`,
+`es` or `en`) or, if empty, from the system language (on macOS, System Settings > General > Language & Region);
+anything else falls back to English. If the user wants the sheet in another language just this once, run with
+`TRIPMAP_LANG=xx`. The language follows the user, not the country of the trip; the emergency block of the sheet is
+repeated automatically in the language of the country (the `idioma` of `regions/<country>/region.yaml`) for
+whoever comes to help.
+
+Repository: the local clone of github.com/zmacario/tripmap-garmin (`TRIPMAP_HOME` if set; otherwise ask the user
+where the clone is). Run everything from it with `bin/tripmap` (`bin/tripmap help` lists the commands); trips
+go in `trips/`. Python always as `tools/venv/bin/python3 -I`. mkgmap/Java, `open` and access to `/Volumes` must
+run outside the sandbox.
+Older names still work, so do not rename a user's existing files: `roteiros/DIR/roteiro.yaml` with Portuguese
+fields (`nome`, `pontos`, `trilha`...), output in `saida/`, `casa.local.env` and `contatos.local.env`. A trip
+that already has `saida/` keeps writing there.
+
+## Rules for every step
+- **Personal data:** never read, print or quote `home.local.env` / `casa.local.env` (home coordinates) or
+  `contacts.local.env` / `contatos.local.env` (contacts and medical data). The scripts read these files on their own. To check a layout, use fictitious
+  contacts and home (files outside the repository) or the outputs of `tests/`; never open pages 1–2 of a real
+  sheet. To find out whether a home coordinate leaked, only count occurrences (`grep -cF`), without showing them.
+- **Never publish** `*.gpx`, `*_ficha.pdf`, `*.local.env`, `trips/*/output/`, `roteiros/*/saida/`, `work/`,
+  `backup/` (already in
+  `.gitignore`). The sheet and the there-and-back GPX are written with `chmod 600`; do not change that.
+- **Shelters** go only into the GPX and the sheet (curated in `regions/<country>/dados/parques.yaml`; OSM ones are
+  marked "not verified"); never into the `.img` maps.
+- **Sources:** only OpenStreetMap, the official sources of the country package (`regions/<country>/region.yaml`,
+  addresses in `scripts/fontes.py`), the elevation sources and data curated in the repository. No Google, no
+  BirdsEye imagery. A new download or accepting a website's licence: ask first.
+- **Git:** never mention the assistant in commits (no Co-Authored-By, no "Generated with"); author and committer
+  as the user configured (the maintainer uses `zmacario <35939119+zmacario@users.noreply.github.com>`). Check
+  with `git log -1 --format='%an <%ae>%n%B'`. Push only when the user asks.
+
+## 1. From the description to trip.yaml
+1. Understand the trip: place, trailhead, destination/summit, out-and-back or traverse, days.
+2. Find the coordinates in the local OSM, without internet:
+   `bin/tripmap search "text (regex, no accents)" LAT LON [RADIUS_KM]`.
+3. Write `trips/YYYY-MM-DD_short-name/trip.yaml` (template: `tests/trip-car/trip.yaml`). Fields (the
+   Portuguese name in brackets also works):
+   - `name` [nome], `short_name` [nome_curto] (used for the file names), optional `map_name` [nome_mapa]
+     (≤ 20 ASCII characters; default: readable form of `short_name`), `type: trekking` or `type: car` [tipo:
+     carro] (road trip), `states: [RJ, ...]` [ufs] (Brazilian states, for CNES), `margin_km` [margem_km] (detail
+     band around the track), `search_km` [busca_km] (radius for hospitals, police, fuel).
+   - `points:` [pontos] list of `{name, lat, lon}` in route order; comment the source (OSM node/way).
+   - `trail:` [trilha] one of:
+     - `names: [regex, ...]` [nomes] of OSM trails/route relations near the points, with `segment: [i, j]`
+       [trecho] to use only the part between points i and j;
+     - `network: true` [rede] + `segment: [i, j]` when the trails have no name: the track follows the OSM trail
+       network through the points in order;
+     - a source GPX (e.g. downloaded by the user from Wikiloc) in `trips/DIR/source-gpx/*.gpx` [gpx-origem]: it
+       becomes the main track.
+   - optional `contours: {step: 10}` [curvas: {passo}] (contour step), `start:` [partida] (start; otherwise the
+     drive starts from home).
+4. **Show the proposal to the user and wait for confirmation** before generating (points, segment, type, radii).
+
+## 2. Base map
+`bin/tripmap trip` warns if the base map of the trip's country does not exist or is older than `BASE_MAX_DIAS`
+(90) days. If it warns, tell the user and ask whether to generate it (`bin/tripmap base`, Brazil, ~40 min;
+another country: `bin/tripmap base --country pe`). Do not generate it on your own. Without the base map, the
+device has no streets on the way to the area. The base map is transparent (draw priority 26) so it does not hide
+TS-Brasil (opaque, 25); `bin/tripmap test` requires this.
+
+## 3. Generate
+```
+bin/tripmap test                         # first, if you changed scripts
+bin/tripmap trip trips/YYYY-MM-DD_short-name
+```
+Run it in the background (it can take 2 to 30 min). Options: `--no-cnes`, `--no-contours`, `--no-drive`,
+`--input FILE.osm.pbf`. Output in `trips/DIR/output/` (`saida/` in an older trip): `<name>_mapa.img`, `<name>_curvas.img`,
+`<name>_rota.gpx`, `<name>_ida_volta.gpx`, `<name>_ficha.pdf` (emergency sheet), `relatorio.txt` (report). Read
+`relatorio.txt` (counts, warnings, names on the device and families) and report only numbers and warnings,
+never coordinates of the start.
+
+To regenerate only the sheet (e.g. in another language), on a trip already generated:
+`TRIPMAP_LANG=en bin/tripmap sheet trips/DIR` (a few seconds).
+
+**Failed sources:** if the report ends with `fontes_com_falha:` greater than 0, tell the user, prominently,
+which source failed (name, package, address, error) and what was used instead (cache, next source, OSM): the
+map was generated, but that part may be outdated or incomplete. Offer: (1) to test again with
+`bin/tripmap check --network <package>`; (2) to open the issue with the link at the end of the report
+(already filled in, with source data only); (3) if you find the new address on an official page, to prepare
+the fix in `scripts/fontes.py` following `CONTRIBUTING.md`. Do not switch sources or accept a new site's terms
+without asking.
+
+## 4. Preview
+- BaseCamp: `bin/tripmap preview trips/DIR` (installs "<Name> - Trip/Contours/Road", in the user's language, in
+  `~/Library/Application Support/Garmin/Maps/`). If BaseCamp is open, ask the user to quit it with Cmd+Q (do not
+  quit it by script) and reopen it; the maps appear in the map selector, and the GPX is imported in
+  My Collection.
+- Sheet: open the PDF for the user (`open`); you may only inspect it from page 3 on, or a sheet generated with
+  fictitious contacts.
+
+Then, to take it to the device, use the install-trip skill.

@@ -9,8 +9,8 @@ dificuldade, curvas de nível, portarias de parques e estacionamentos. Tudo roda
 ## Idioma
 As mensagens dos scripts, a ficha de emergência e os nomes que vão para o aparelho (PS/HOSP, AGUA/WATER...) saem
 em português, inglês ou espanhol (`locales/pt-BR.yaml`, `locales/en.yaml`, `locales/es.yaml`):
-- `TRIPMAP_LANG` em `config.env` ou `casa.local.env` (`pt-BR`, `es` ou `en`), ou na linha de comando, só daquela vez:
-  `TRIPMAP_LANG=es scripts/gerar_roteiro.sh roteiros/...`;
+- `TRIPMAP_LANG` em `home.local.env` ou `config.env` (`pt-BR`, `es` ou `en`), ou na linha de comando, só daquela
+  vez: `TRIPMAP_LANG=es bin/tripmap trip trips/...`;
 - vazio: o idioma do sistema (no macOS, Ajustes do Sistema > Geral > Idioma e Região; no Linux, `LANG`);
   outro idioma cai no inglês.
 
@@ -18,31 +18,43 @@ O idioma segue quem usa, não o país da trilha. A parte de emergência da pági
 inconsciente, ligue para", portador e dados médicos) se repete no idioma do país (`idioma` em
 `regions/<país>/region.yaml`), para quem socorre; sem pacote do país, a cópia sai em inglês. Nomes que vêm do OSM e
 das bases oficiais ficam como estão. Para gerar de novo só a ficha em outro idioma:
-`TRIPMAP_LANG=en tools/venv/bin/python3 -I scripts/ficha.py roteiros/DIR work/roteiros/DIR data/hgt contatos.local.env`.
-Os nomes de pastas, campos do `roteiro.yaml` e scripts continuam em português.
+`TRIPMAP_LANG=en bin/tripmap sheet trips/DIR`.
+
+Os nomes antigos em português continuam valendo, então roteiros e configurações feitos antes rodam sem mudar
+nada: `roteiros/DIR/` com `roteiro.yaml` (campos `nome`, `pontos`, `trilha`...), saída em `saida/` (um roteiro
+que já tem essa pasta continua gravando nela), `gpx-origem/`, `casa.local.env` (`CASA_LAT`/`CASA_LON`) e
+`contatos.local.env` (`TITULAR_*`, `CONTATO1_*`...). Os scripts de `scripts/` mantêm nomes e opções; o
+`bin/tripmap` é a entrada com nomes em inglês.
 
 ## Estrutura
 ```
 config.env            configuração geral (versionada)
-casa.local.env        ponto de partida e senhas (local, fora do Git)
+home.local.env        ponto de partida (HOME_LAT, HOME_LON), senhas e ajustes seus (local, fora do Git)
+contacts.local.env    contatos de confiança e dados médicos da ficha (local, fora do Git)
+bin/tripmap           o comando para tudo (bin/tripmap help)
 scripts/              ferramentas (bash + Python)
 style/base            regras "Brasil Vida" inseridas no estilo default do mkgmap
 style/curvas          estilo da camada de curvas de nível
 base/                 brasil-base_AAAA-MM.img: mapa leve do Brasil, reserva permanente no aparelho
-roteiros/AAAA-MM-DD_nome-curto/
-    roteiro.yaml  gpx-origem/  saida/{nome_mapa.img, nome_curvas.img, nome_rota.gpx, nome_ficha.pdf, previa.html}
+trips/AAAA-MM-DD_nome-curto/
+    trip.yaml  source-gpx/  output/{nome_mapa.img, nome_curvas.img, nome_rota.gpx, nome_ida_volta.gpx, nome_ficha.pdf}
 ```
 
 ## Uso
 ```
-scripts/setup.sh                 # instala Java, osmium, mkgmap, splitter e Python (Homebrew)
-tests/teste_rapido.sh            # teste de fumaça, sem internet (inclui tests/teste_tsbrasil.sh)
-scripts/gerar_base.sh            # baixa o OSM do Brasil e gera base/brasil-base_AAAA-MM.img
-scripts/gerar_base.sh --pais pe  # base de outro país com pacote (regions/pe): base/pe-base_AAAA-MM.img
-scripts/instalar.sh base         # copia para o 64s (USB, armazenamento em massa), confere SHA-256
-scripts/instalar.sh base --pais pe   # cada país tem a sua; instalar uma não tira a outra
+bin/tripmap setup                # instala Java, osmium, mkgmap, splitter e Python (Homebrew)
+bin/tripmap test                 # teste de fumaça, sem internet (tests/teste_rapido.sh)
+bin/tripmap base                 # baixa o OSM do Brasil e gera base/brasil-base_AAAA-MM.img
+bin/tripmap base --country pe    # base de outro país com pacote (regions/pe): base/pe-base_AAAA-MM.img
+bin/tripmap trip trips/AAAA-MM-DD_nome-curto    # mapas, curvas, GPX e ficha de emergência de um roteiro
+bin/tripmap sheet trips/AAAA-MM-DD_nome-curto   # só a ficha de novo (poucos segundos)
+bin/tripmap preview trips/AAAA-MM-DD_nome-curto # prévia no BaseCamp (Mac)
+bin/tripmap install base         # copia para o 64s (USB, armazenamento em massa), confere SHA-256
+bin/tripmap install base --country pe   # cada país tem a sua; instalar uma não tira a outra
+bin/tripmap install trip trips/AAAA-MM-DD_nome-curto
+bin/tripmap search "texto" LAT LON [RAIO_KM]    # lugares e trilhas pelo nome no OSM
 ```
-O instalador só remove do aparelho arquivos que ele mesmo instalou (`Garmin/roteiro-garmin.manifest`) e só
+O instalador só remove do aparelho arquivos que ele mesmo instalou (`Garmin/tripmap-garmin.manifest`; o antigo `roteiro-garmin.manifest` é renomeado na próxima instalação) e só
 depois de conferir a cópia nova. Mapas de outras origens não são tocados.
 
 ### Mapa base transparente
@@ -53,8 +65,9 @@ conferir família, prioridade e transparência de qualquer .img: `scripts/info_i
 ### Nomes dos mapas no aparelho
 Cada roteiro aparece em Configurar > Mapa > Informações do mapa com o próprio nome, por exemplo
 "Serra Fina - Roteiro" e "Serra Fina - Curvas" (o base continua "Brasil Vida Base"). O nome vem do campo
-opcional `nome_mapa` do roteiro.yaml (até 20 caracteres, sem acento) ou do `nome_curto`. Cada roteiro usa
-famílias Garmin próprias (7000–9701, derivadas do `nome_curto`), as mesmas da prévia no BaseCamp.
+opcional `map_name` do trip.yaml (até 20 caracteres, sem acento) ou do `short_name`; o sufixo segue o idioma
+("Roteiro"/"Curvas" em português, "Trip"/"Contours" em inglês). Cada roteiro usa
+famílias Garmin próprias (7000–9701, derivadas do `short_name`), as mesmas da prévia no BaseCamp.
 
 ### Regiões e pacotes regionais
 O país onde o roteiro começa decide as fontes. `scripts/regiao.py` usa o índice da Geofabrik
@@ -69,11 +82,11 @@ de busca e o caminho até a partida, ou vários extratos quando o roteiro cruza 
   seguinte ou o OSM, e o fim do relatório lista a fonte (país, pacote, endereço, erro, o que entrou no lugar) com
   um link para avisar no GitHub. A ficha mostra a falha em vermelho quando ela afeta saúde, áreas ou relevo.
 - Endereços de todas as fontes: `scripts/fontes.py`. Formato do pacote: `regions/README.md`. Conferir um pacote:
-  `scripts/validar_pacote.py [país] [--rede]`. Correções de usuários: `CONTRIBUTING.md`.
+  `bin/tripmap check [país] [--network]`. Correções de usuários: `CONTRIBUTING.md`.
 
 ### Relevo e curvas de nível
 As curvas usam a primeira fonte de relevo disponível na ordem do pacote regional (`fontes.relevo`), ou a de
-`DEM_FONTES` em `config.env`/`casa.local.env`, se definida:
+`DEM_FONTES` (ou `DEM_SOURCES`) em `config.env`/`home.local.env`, se definida:
 - `anadem`: ANADEM v1 (ANA/UFRGS), 30 m, modelo do **terreno** (sem árvores), América do Sul. Padrão no Brasil.
 - `copernicus`: Copernicus DEM GLO-30, 30 m, mundo (mede o topo da vegetação). Padrão fora do Brasil e reserva.
 - `view1`/`view3`: Viewfinder Panoramas (90 m na América do Sul), sem cadastro. Última reserva.
@@ -101,8 +114,8 @@ e avisa. O texto de crédito do relevo usado vai para o mapa de curvas e para a 
 
 ### TS-Brasil (Tracksource), atualização opcional
 ```
-scripts/instalar.sh tsbrasil                      # compara a versão do cartão com a do site
-scripts/instalar.sh tsbrasil --arquivo ~/Downloads/ARQUIVO.zip   # troca, depois de baixado
+bin/tripmap install tsbrasil                      # compara a versão do cartão com a do site
+bin/tripmap install tsbrasil --file ~/Downloads/ARQUIVO.zip   # troca, depois de baixado
 ```
 O TS-Brasil é de terceiros (licença CC BY-NC-ND 2.5 BR) e é copiado sem modificação. O site pede que a
 pessoa aceite a licença antes de baixar, então o download é manual: em

@@ -24,6 +24,8 @@ from xml.sax.saxutils import quoteattr
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 from nomes import nome_proprio  # noqa: E402
 import fontes  # noqa: E402
+import i18n  # noqa: E402
+T = i18n.t
 
 CACHE = Path(os.environ.get("SAUDE_CACHE", Path(__file__).resolve().parent.parent / "data" / "saude"))
 UA = {"User-Agent": "tripmap-garmin/0.2"}
@@ -51,7 +53,7 @@ def baixar(url, destino, tries=4):
         except Exception as e:  # noqa: BLE001
             if i == tries - 1:
                 raise
-            print(f"  tentativa {i + 1} falhou ({e}); de novo em {2 ** i} s", file=sys.stderr)
+            print(T("cli.retry", i=i + 1, err=e, s=2 ** i), file=sys.stderr)
             time.sleep(2 ** i)
 
 
@@ -80,7 +82,7 @@ def arquivo_do_mes(fonte):
         antigos = sorted((CACHE / fonte).glob("*/dados.*"))
         if antigos:
             mes = antigos[-1].parent.name
-            print(f"AVISO: {fonte} indisponível ({e}); usando o cache de {mes}", file=sys.stderr)
+            print(T("warn") + T("cli.source_cache_month", src=fonte, err=e, month=mes), file=sys.stderr)
             fontes.registrar(fonte, e, f"cache de {mes[4:]}/{mes[:4]}")
             return antigos[-1], True
         fontes.registrar(fonte, e, "só OpenStreetMap")
@@ -310,16 +312,16 @@ def main():
             x.write("</osm>\n"); x.close()
     if not reconhecidas:
         # nenhuma linha virou estabelecimento no país inteiro: a fonte mudou de formato (colunas ou valores)
-        msg = f"nenhuma das {len(linhas)} linhas foi reconhecida (colunas ou valores mudaram?)"
-        fontes.registrar(a.fonte, msg, "só OpenStreetMap")
+        msg = T("cli.health_no_rows", n=len(linhas))
+        fontes.registrar(a.fonte, msg, T("cli.only_osm"))
         sys.exit(f"{a.fonte}: {msg}")
-    print(f"{a.fonte}: {len(linhas)} linhas ({'cache' if do_cache else 'baixado'}), {n} POIs na área"
-          + (f", {n_todos} hospitais/urgências no país com coordenada" if ft else "")
-          + f"; sem coordenada (ficam de fora): {sem_coord_emerg} hospitais/urgências e {sem_coord - sem_coord_emerg} outros",
+    print(T("cli.health_rows", src=a.fonte, n=len(linhas), origin=T("cli.cached") if do_cache else T("cli.downloaded"), k=n)
+          + (T("cli.health_country", n=n_todos) if ft else "")
+          + T("cli.health_no_coords", e=sem_coord_emerg, o=sem_coord - sem_coord_emerg),
           file=sys.stderr)
     print(f"rotulo: {FONTES[a.fonte]['rotulo']}")
     if n == 0:
-        print(f"AVISO: {a.fonte} não tem estabelecimentos na área do roteiro", file=sys.stderr)
+        print(T("warn") + T("cli.health_none", src=a.fonte), file=sys.stderr)
 
 
 if __name__ == "__main__":

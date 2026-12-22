@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a past
 import saude  # noqa: E402
 import atribuicao  # noqa: E402
 import i18n  # noqa: E402
+import trip  # noqa: E402
 T = i18n.t   # "t" aqui são as tags do OSM
 
 KM_GRAU_LAT = 110.54
@@ -33,7 +34,7 @@ def sem_acento(s):
 
 
 def ler_roteiro(d):
-    r = yaml.safe_load((Path(d) / "roteiro.yaml").read_text(encoding="utf-8"))
+    r = trip.ler(d)
     for campo in ("nome", "nome_curto", "pontos"):
         if not r.get(campo):
             sys.exit(T("trip.missing_field", field=campo))
@@ -111,7 +112,7 @@ def cmd_membros(d, arq_opl):
 def tracado_gpx(d):
     import gpxpy
     linhas = []
-    for g in sorted((Path(d) / "gpx-origem").glob("*.gpx")):
+    for g in sorted(trip.gpx_origem(d).glob("*.gpx")):
         gpx = gpxpy.parse(g.read_text(encoding="utf-8", errors="replace"))
         for t in gpx.tracks:
             for s in t.segments:
@@ -632,7 +633,7 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         trk = gpxpy.gpx.GPXTrack(name=r["nome"]); gpx.tracks.append(trk)
     for l in linhas:
         seg = gpxpy.gpx.GPXTrackSegment([gpxpy.gpx.GPXTrackPoint(y, x) for x, y in l.coords]); trk.segments.append(seg)
-    saida = Path(d) / "saida"; saida.mkdir(exist_ok=True)
+    saida = trip.saida(d); saida.mkdir(exist_ok=True)
     arq = saida / f"{r['nome_curto']}_rota.gpx"
     arq.write_text(gpx.to_xml(), encoding="utf-8")
     with open(work / "pontos.txt", "w") as f:

@@ -14,6 +14,8 @@ from shapely.geometry import mapping, shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import fontes  # noqa: E402
+import i18n  # noqa: E402
+T = i18n.t
 
 URL = fontes.url("natural_earth")   # endereços em scripts/fontes.py
 RAIZ = Path(__file__).resolve().parent.parent
@@ -43,9 +45,9 @@ def main():
             g = shape(f["geometry"]).buffer(0.02)      # ~2 km: a linha de costa da escala 1:10m é aproximada
             Path(a.saida).write_text(json.dumps({"type": "Feature", "properties": {"iso": iso, "fonte": "Natural Earth"},
                                                  "geometry": mapping(g)}), encoding="utf-8")
-            print(f"fronteira: {p.get('NAME', iso)} (Natural Earth 1:10m)", file=sys.stderr)
+            print(T("cli.border", name=p.get('NAME', iso)), file=sys.stderr)
             return
-    sys.exit(f"fronteira: país {iso} não encontrado no Natural Earth")
+    sys.exit(T("cli.border_missing", iso=iso))
 
 
 if __name__ == "__main__":

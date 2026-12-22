@@ -31,8 +31,8 @@ for l, c in cats.items():
 
 # Chaves usadas no código (literais) e nos scripts de shell: todas precisam existir
 usadas = set()
-PADRAO_CHAVE = r"(?:warn|error|date_format|months|(?:poi|gpx|trip|iv|sources|sheet|sh)\.[a-z0-9_.]+[a-z0-9])"
-for arq in list((ROOT / "scripts").glob("*.py")) + list((ROOT / "scripts").glob("*.sh")):
+PADRAO_CHAVE = r"(?:warn|error|date_format|months|(?:poi|gpx|trip|iv|sources|sheet|sh|cli)\.[a-z0-9_.]+[a-z0-9])"
+for arq in list((ROOT / "scripts").glob("*.py")) + list((ROOT / "scripts").glob("*.sh")) + [ROOT / "bin" / "tripmap"]:
     if arq.name == "i18n.py":
         continue
     s = arq.read_text(encoding="utf-8")

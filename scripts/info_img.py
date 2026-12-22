@@ -3,6 +3,11 @@
 prioridade de desenho e transparência de cada bloco (TRE), e se há arquivo de estilo (TYP).
 Só leitura. Uso: info_img.py MAPA.img [...]  |  --json para saída em JSON (usada pelo teste rápido)."""
 import collections, json, struct, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import i18n  # noqa: E402
+T = i18n.t
 
 
 def ler(path):
@@ -56,5 +61,5 @@ if __name__ == "__main__":
         print(json.dumps(res, ensure_ascii=False))
     else:
         for r in res:
-            print(f"{r['arquivo']}: {r['descricao']!r}; família {r['familias']}; prioridade {r['prioridade']}; "
-                  f"{r['transparencia']}; TYP {r['typ']}; {r['blocos_mapa']} blocos")
+            print(T("cli.img_info", file=r['arquivo'], desc=repr(r['descricao']), fam=r['familias'], prio=r['prioridade'],
+                    tr=r['transparencia'], typ=r['typ'], n=r['blocos_mapa']))

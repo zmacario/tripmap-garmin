@@ -25,6 +25,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import fontes  # noqa: E402
+import i18n  # noqa: E402
+T = i18n.t
 
 REMOTAS = ("anadem", "copernicus")
 CREDITOS = {
@@ -143,7 +145,7 @@ def preparar(poly, hgt_dir, fontes_lista, saida):
     remotas = [f for f in fontes_ if f in REMOTAS]
     if not remotas:
         Path(saida).write_text("", encoding="utf-8")
-        print("relevo: nenhuma fonte remota na lista; fica com o pyhgtmap")
+        print(T("cli.dem_no_remote"))
         return 3
     cache = Path(hgt_dir) / ("RELEVO_" + "+".join(remotas))
     cache.mkdir(parents=True, exist_ok=True)
@@ -151,7 +153,7 @@ def preparar(poly, hgt_dir, fontes_lista, saida):
     if not tem_rasterio() and not all((cache / f"{nome_bloco(la, lo)}.hgt").exists()
                                       and (cache / f"{nome_bloco(la, lo)}.fontes").exists()
                                       for la, lo in blocos(ler_poly(poly))):
-        print("relevo: rasterio não instalado (rode scripts/setup.sh) e faltam blocos no cache; fica com o pyhgtmap")
+        print(T("cli.dem_no_rasterio"))
         return 3
     usar_view = any(f.startswith("view") for f in fontes_)
     linhas, usadas, falhou = [], [], False
@@ -169,9 +171,9 @@ def preparar(poly, hgt_dir, fontes_lista, saida):
                 try:
                     parte = ler_remoto(u, la, lo)
                 except Exception as e:  # noqa: BLE001 (servidor fora do ar, bloco inexistente etc.)
-                    print(f"relevo: {nome}: {f} indisponível ({str(e)[:120]})")
+                    print(T("cli.dem_unavailable", tile=nome, src=f, err=str(e)[:120]))
                     seguintes = [x for x in fontes_ if x != f and fontes_.index(x) > fontes_.index(f)]
-                    fontes.registrar(f, e, "fonte seguinte: " + (", ".join(seguintes) or "nenhuma"), url_=u)
+                    fontes.registrar(f, e, T("cli.next_source", srcs=", ".join(seguintes) or T("cli.none")), url_=u)
                     erro = True
                     continue
                 if np.isnan(parte).all():
@@ -185,18 +187,18 @@ def preparar(poly, hgt_dir, fontes_lista, saida):
                 if v is not None:
                     z = np.where(np.isnan(z), v, z); entrou.append("viewfinder")
             if z is None:
-                print(f"relevo: {nome}: nenhuma fonte remota respondeu")
+                print(T("cli.dem_none_answered", tile=nome))
                 falhou = True
                 continue
             vazios = float(np.isnan(z).mean())
             if vazios > 0.5:   # mar aberto é vazio legítimo; acima disso, desconfie
-                print(f"relevo: {nome}: {vazios:.0%} sem dado (mar ou fora da cobertura)")
+                print(T("cli.dem_empty", tile=nome, pct=f"{vazios:.0%}"))
             np.where(np.isnan(z), VAZIO, np.round(z)).astype(">i2").tofile(arq)
             # com fonte fora do ar, o bloco serve para hoje mas é refeito na próxima vez
             (cache / f"{nome}.provisorio" if erro else meta).write_text(" ".join(entrou) + "\n", encoding="utf-8")
             if not erro:
                 (cache / f"{nome}.provisorio").unlink(missing_ok=True)
-        print(f"relevo: {nome}: {', '.join(entrou)}")
+        print(T("cli.dem_tile", tile=nome, srcs=", ".join(entrou)))
         linhas.append(f"arquivo: {arq}")
         usadas += [f for f in entrou if f not in usadas]
     credito = "Relevo: " + "; ".join(CREDITOS[f] for f in usadas) if usadas else ""

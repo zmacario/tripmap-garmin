@@ -21,6 +21,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import fontes  # noqa: E402
 import i18n  # noqa: E402
+import trip  # noqa: E402
 from i18n import t, tn  # noqa: E402
 
 
@@ -98,14 +99,7 @@ def texto_declinacao(dec, dia):
 
 
 def ler_env(arq):
-    vals = {}
-    if not arq or not Path(arq).is_file():
-        return vals
-    for linha in Path(arq).read_text(encoding="utf-8").splitlines():
-        m = re.match(r'\s*([A-Z0-9_]+)\s*=\s*"?([^"#]*?)"?\s*(#.*)?$', linha)
-        if m and m.group(2).strip():
-            vals[m.group(1)] = m.group(2).strip()
-    return vals
+    return trip.ler_env(arq)
 
 
 def ler_gpx(arq):
@@ -1458,7 +1452,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
 
 def main(d, work, hgt_dir, contatos=None):
     d, work = Path(d), Path(work)
-    r = yaml.safe_load((d / "roteiro.yaml").read_text(encoding="utf-8"))
+    r = trip.ler(d)
     nome = r["nome_curto"]
     env = ler_env(contatos)
     global EMERGENCIA, LINGUA_LOCAL
@@ -1467,9 +1461,12 @@ def main(d, work, hgt_dir, contatos=None):
         EMERGENCIA = [tuple(x.split("=", 1)) for x in pe["EMERGENCIA"].split(";") if "=" in x]
     if "PACOTE" not in os.environ and "PACOTE" in pe:
         os.environ["PACOTE"] = pe["PACOTE"]
+    global FONTE_SAUDE
+    if "FICHA_SAUDE" not in os.environ and "FICHA_SAUDE" in pe:   # ficha gerada de novo sozinha
+        FONTE_SAUDE = f"{pe['FICHA_SAUDE']}, " if pe["FICHA_SAUDE"] else ""
     LINGUA_LOCAL = (i18n.normalizar(os.environ.get("LINGUA_LOCAL") or pe.get("LINGUA_LOCAL"))
                     or i18n.lingua_local(os.environ.get("PACOTE")) or "en")
-    pts = ler_gpx(d / "saida" / f"{nome}_rota.gpx")
+    pts = ler_gpx(trip.saida(d) / f"{nome}_rota.gpx")
     relevo = Relevo(hgt_dir, work)
     CREDITO_RELEVO[0] = relevo.credito
     arq_trac = work / "tracado.geojson"
@@ -1477,7 +1474,7 @@ def main(d, work, hgt_dir, contatos=None):
     if carro:
         # Viagem de carro (sem trilha): o "percurso" é o trajeto de carro até o destino (GPX de ida e volta)
         dest = (float(r["pontos"][0]["lon"]), float(r["pontos"][0]["lat"]))
-        coords = ler_trk(d / "saida" / f"{nome}_ida_volta.gpx") or [dest, dest]
+        coords = ler_trk(trip.saida(d) / f"{nome}_ida_volta.gpx") or [dest, dest]
         ref = dest
     else:
         g = json.loads(arq_trac.read_text(encoding="utf-8"))["geometry"]
@@ -1522,7 +1519,7 @@ def main(d, work, hgt_dir, contatos=None):
         # a geração não sabe se a base já está no aparelho: diz quando foi gerada e como instalar
         pais_ = os.environ.get("PACOTE") or "br"
         resumo["base"] = (t("sheet.sum.base", month=b["base_mes"]) + (t("sheet.sum.base_old") if velho else "")
-                          + t("sheet.sum.base_check", cmd="scripts/instalar.sh base" + ("" if pais_ in ("", "br") else f" --pais {pais_}")))
+                          + t("sheet.sum.base_check", cmd="bin/tripmap install base" + ("" if pais_ in ("", "br") else f" --country {pais_}")))
     pl_arq = work / "poligono.txt"   # roteiro.py poligono: quanto do traçado é ligação reta
     m_reta = re.search(r"tracado_reta_km: ([\d.]+)", pl_arq.read_text(encoding="utf-8")) if pl_arq.exists() else None
     resumo["reta_km"] = float(m_reta.group(1)) if m_reta else 0.0
@@ -1542,11 +1539,10 @@ def main(d, work, hgt_dir, contatos=None):
     m = dict(l.split(": ", 1) for l in arq_m.read_text(encoding="utf-8").splitlines() if ": " in l) if arq_m.exists() else {}
     if m.get("roteiro_mapa"):
         base = m.get("base_mapa", "").strip()
-        cmd_b = "scripts/gerar_base.sh" + (f" --pais {os.environ['PACOTE']}" if os.environ.get("PACOTE") not in (None, "", "br") else "")
+        cmd_b = "bin/tripmap base" + (f" --country {os.environ['PACOTE']}" if os.environ.get("PACOTE") not in (None, "", "br") else "")
         resumo["aparelho"] = t("sheet.sum.device", trip=m["roteiro_mapa"], contours=m["curvas_mapa"],
                                base=t("sheet.sum.device_base", base=base) if base else t("sheet.sum.device_no_base", cmd=cmd_b))
     # A base oficial de saúde só vai ao rodapé se deu algum ponto (GPX) ou alimentou a ida e volta
-    global FONTE_SAUDE
     pt_arq = work / "pontos.txt"
     pt_txt = pt_arq.read_text(encoding="utf-8") if pt_arq.exists() else ""
     m_of = re.search(r"pontos_fonte_oficial_saude: (\d+)", pt_txt)
@@ -1577,10 +1573,10 @@ def main(d, work, hgt_dir, contatos=None):
                 u = vv["primeiro_posto"]
                 t2 += t("sheet.sum.first_fuel", name=u["nome"][:24], km=f"{u['km']:.0f}")
             resumo["volta"] = t2
-    saida = d / "saida" / f"{nome}_ficha.pdf"
+    saida = trip.saida(d) / f"{nome}_ficha.pdf"
     with PdfPages(saida) as pdf:
         pagina_emergencia(pdf, r, env, pts, resumo)
-        trks = ler_trks(d / "saida" / f"{nome}_ida_volta.gpx")
+        trks = ler_trks(trip.saida(d) / f"{nome}_ida_volta.gpx")
         n_pag = 3
         if trks:
             n_pag += bool(pagina_geral(pdf, r, trks[0], resumo, volta=trks[1] if len(trks) > 1 else None,

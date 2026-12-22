@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Instala mapas no GPSMAP 64s (USB em modo armazenamento em massa) ou no microSD.
 #   scripts/instalar.sh base [--pais XX] [VOLUME]  -> mapa base mais recente do país (padrão br) de base/
-#   scripts/instalar.sh roteiro DIR_ROTEIRO [VOLUME] -> mapas e GPX de roteiros/DIR/saida/
+#   scripts/instalar.sh trip DIR [VOLUME] -> mapas e GPX de DIR/output/ (ou DIR/saida/); "roteiro" também vale
 #   scripts/instalar.sh tsbrasil [--arquivo ZIP] [VOLUME] -> atualiza o TS-Brasil (atualizar_tsbrasil.sh)
 # Cada arquivo é conferido por SHA-256 depois da cópia. Só remove do aparelho arquivos que o próprio
-# roteiro-garmin instalou (registrados em Garmin/roteiro-garmin.manifest), e só depois da cópia nova conferida.
+# tripmap-garmin instalou (registrados em Garmin/tripmap-garmin.manifest; antes roteiro-garmin.manifest), e só depois da cópia nova conferida.
 source "$(dirname "$0")/lib.sh"
 tipo="${1:-}"; shift || true
 [ "$tipo" = tsbrasil ] && exec "$(dirname "$0")/atualizar_tsbrasil.sh" "$@"
@@ -13,8 +13,9 @@ case "$tipo" in
         arqs=("$(base_mais_recente "$PAIS_B")")
         # cada país tem a sua base no aparelho: a do Peru não tira a do Brasil (o manifesto separa por tipo)
         [ "$PAIS_B" = br ] || tipo="base-$PAIS_B" ;;
-  roteiro) dir="${1:-}"; shift || true; [ -d "$dir/saida" ] || falha "$(msg sh.no_output dir="$dir")"
-           arqs=(); for f in "$dir"/saida/*.img "$dir"/saida/*.gpx; do [ -e "$f" ] && arqs+=("$f"); done ;;
+  roteiro|trip) tipo=roteiro; dir="${1:-}"; shift || true; S="$(trip_py output "$dir")"
+           [ -d "$S" ] || falha "$(msg sh.no_output dir="$dir")"
+           arqs=(); for f in "$S"/*.img "$S"/*.gpx; do [ -e "$f" ] && arqs+=("$f"); done ;;
   *) falha "$(msg sh.usage_install)";;
 esac
 [ -n "${arqs[0]:-}" ] && [ -e "${arqs[0]}" ] || falha "$(msg sh.nothing_to_install kind="$tipo")"
@@ -27,7 +28,10 @@ if [ -z "$dest" ]; then
   dest="${achados[0]}"
 fi
 G="$dest/Garmin"; [ -d "$G" ] || falha "$(msg sh.missing path="$G")"
-M="$G/roteiro-garmin.manifest"; touch "$M"
+M="$G/tripmap-garmin.manifest"
+# nome antigo do manifesto (versões que se chamavam roteiro-garmin): passa a valer com o nome novo
+[ -f "$G/roteiro-garmin.manifest" ] && [ ! -f "$M" ] && mv "$G/roteiro-garmin.manifest" "$M"
+touch "$M"
 
 precisa=$(du -ck "${arqs[@]}" | tail -1 | cut -f1); livre=$(df -k "$dest" | tail -1 | awk '{print $4}')
 [ "$livre" -gt "$precisa" ] || falha "$(msg sh.no_space dest="$dest" need="$precisa" free="$livre")"
@@ -53,14 +57,14 @@ done <<< "$antigos"
 
 # Remove só os arquivos ocultos "._" que o macOS possa ter criado para os NOSSOS arquivos
 for n in "${novos[@]}"; do rel="${n#* }"; d=$(dirname "$G/$rel"); b=$(basename "$rel"); rm -f "$d/._$b"; done
-rm -f "$G/._roteiro-garmin.manifest"
+rm -f "$G/._tripmap-garmin.manifest" "$G/._roteiro-garmin.manifest"
 sync
 nomes="'$NOME_MAPA Base'"
 if [ "${tipo%%-*}" = base ] && [ -f "${arqs[0]%.img}.txt" ]; then   # nome gravado ao lado da base (ex.: "Tripmap Base Peru")
   n_=$(sed -n 's/^nome_no_aparelho: *//p' "${arqs[0]%.img}.txt" | head -1 || true); [ -n "$n_" ] && nomes="'$n_'"
 fi
-if [ "$tipo" = roteiro ] && [ -f "$dir/saida/relatorio.txt" ]; then
-  nomes=$(sed -n "s/^nome_no_aparelho: *//p" "$dir/saida/relatorio.txt" | sed "s/.*/'&'/" | paste -sd, - | sed 's/,/ e /g')
+if [ "$tipo" = roteiro ] && [ -f "$S/relatorio.txt" ]; then
+  nomes=$(sed -n "s/^nome_no_aparelho: *//p" "$S/relatorio.txt" | sed "s/.*/'&'/" | paste -sd, - | sed 's/,/ e /g')
 fi
 log "$(msg sh.installed dest="$dest" maps="${nomes:-$(msg sh.the_trip_maps)}")"
 log "$(msg sh.eject)"

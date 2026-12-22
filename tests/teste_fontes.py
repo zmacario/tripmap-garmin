@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as t:
                        capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
     assert "fontes_com_falha: 3" in p.stdout and "DEIS/MINSAL (Chile) [deis_cl, pacote cl]" in p.stdout, p.stdout
-    assert "issues/new?template=fonte-quebrada.yml" in p.stdout and "validar_pacote.py --rede cl" in p.stdout, p.stdout
+    assert "issues/new?template=fonte-quebrada.yml" in p.stdout and "bin/tripmap check --network cl" in p.stdout, p.stdout
     vazio = t / "vazio.jsonl"; vazio.write_text("")
     p = subprocess.run([sys.executable, "-I", str(RAIZ / "scripts" / "fontes.py"), "relatorio", str(vazio)],
                        capture_output=True, text=True)

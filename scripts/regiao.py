@@ -21,20 +21,18 @@ import yaml
 from shapely.geometry import Point, box, shape
 from shapely.ops import unary_union
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import trip  # noqa: E402
+import i18n  # noqa: E402
+T = i18n.t
+
 RAIZ = Path(__file__).resolve().parent.parent
 REGIOES = RAIZ / "regions"
 KM_GRAU_LAT = 110.574
 
 
 def ler_env(arq):
-    env = {}
-    if arq and Path(arq).is_file():
-        for ln in Path(arq).read_text(encoding="utf-8", errors="ignore").splitlines():
-            ln = ln.strip()
-            if ln and not ln.startswith("#") and "=" in ln:
-                k, v = ln.split("=", 1)
-                env[k.strip()] = v.strip().strip("\"'")
-    return env
+    return trip.ler_env(arq)
 
 
 def ler_indice(arq):
@@ -52,7 +50,7 @@ def ler_indice(arq):
                      "url": p["urls"]["pbf"], "iso": [c.upper() for c in p.get("iso3166-1:alpha2", [])],
                      "geo": geo, "area": geo.area})
     if not regs:
-        sys.exit(f"índice da Geofabrik vazio ou inválido: {arq}")
+        sys.exit(T("cli.bad_index", file=arq))
     return regs
 
 
@@ -138,10 +136,10 @@ def imprimir(lista, fora_km2, pais, n_fora_pontos):
 
 
 def cmd_escolher(d, indice, casa_env=None):
-    r = yaml.safe_load((Path(d) / "roteiro.yaml").read_text(encoding="utf-8"))
+    r = trip.ler(d)
     pontos = [(float(p["lon"]), float(p["lat"])) for p in r.get("pontos") or []]
     if not pontos:
-        sys.exit("roteiro.yaml: sem pontos")
+        sys.exit(T("cli.no_points", file=trip.arquivo(d).name))
     extras = []
     if r.get("partida"):
         extras.append((float(r["partida"]["lon"]), float(r["partida"]["lat"])))
@@ -171,7 +169,7 @@ def cmd_pais(iso, indice):
     """Extrato do país inteiro (o maior com aquele código ISO, abaixo do continente), para o mapa base."""
     regs = [r for r in ler_indice(indice) if r["pai"] and iso.upper() in r["iso"]]
     if not regs:
-        sys.exit(f"nenhum extrato da Geofabrik para o país {iso.upper()}")
+        sys.exit(T("cli.no_extract_country", iso=iso.upper()))
     r = max(regs, key=lambda r: r["area"])
     print(f"url={r['url']}")
     print("bbox=" + " ".join(f"{v:.4f}" for v in r["geo"].bounds))
@@ -183,7 +181,7 @@ def ler_pacote(pacote):
     if pacote and pacote != "nenhum":
         arq = REGIOES / pacote / "region.yaml"
         if not arq.is_file():
-            sys.exit(f"pacote regional desconhecido: {pacote}")
+            sys.exit(T("cli.unknown_package", pkg=pacote))
         extra = yaml.safe_load(arq.read_text(encoding="utf-8")) or {}
         for k, v in extra.items():
             if k != "emergencia" and isinstance(v, dict) and isinstance(base.get(k), dict):   # números: o pacote substitui

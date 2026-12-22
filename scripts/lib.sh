@@ -1,18 +1,30 @@
 #!/usr/bin/env bash
-# Funções comuns do roteiro-garmin. Uso: source "$(dirname "$0")/lib.sh"
+# Funções comuns do tripmap-garmin. Uso: source "$(dirname "$0")/lib.sh"
 # Compatível com o bash 3.2 do macOS.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE_DIR="${BASE_DIR:-$ROOT/base}"   # onde fica o mapa base (o teste rápido usa outra pasta)
 source "$ROOT/config.env"
+# Configurações locais (fora do Git): home.local.env, ou o nome antigo casa.local.env; o novo vence se houver os dois
 [ -f "$ROOT/casa.local.env" ] && source "$ROOT/casa.local.env"
+[ -f "$ROOT/home.local.env" ] && source "$ROOT/home.local.env"
+# Nomes em inglês das configurações (home.local.env ou ambiente) valem sobre os nomes internos
+[ -n "${MAP_NAME:-}" ] && NOME_MAPA="$MAP_NAME"
+[ -n "${BASE_PRIORITY:-}" ] && BASE_PRIORIDADE="$BASE_PRIORITY"
+[ -n "${OSM_MAX_DAYS:-}" ] && OSM_MAX_DIAS="$OSM_MAX_DAYS"
+[ -n "${USE_CNES:-}" ] && USAR_CNES="$USE_CNES"
+[ -n "${CONTOUR_STEP:-}" ] && CURVAS_PASSO="$CONTOUR_STEP"
+[ -n "${DEM_SOURCES:-}" ] && DEM_FONTES="$DEM_SOURCES"
+[ -n "${BASE_MAX_DAYS:-}" ] && BASE_MAX_DIAS="$BASE_MAX_DAYS"
+# trip_py: pasta do roteiro com nomes novos ou antigos (trip.yaml/roteiro.yaml, output/saida, ...): scripts/trip.py
+trip_py() { "$PY" -I "$ROOT/scripts/trip.py" "$@"; }
 TOOLS="$ROOT/tools"; WORK="${WORK:-$ROOT/work}"; DATA="$ROOT/data"   # o teste rápido usa WORK próprio
 HGT_DIR="${HGT_DIR:-$DATA/hgt}"   # cache do relevo baixado pelo pyhgtmap
 mkdir -p "$TOOLS" "$WORK" "$DATA"
 MKGMAP="${MKGMAP_JAR:-$TOOLS/mkgmap.jar}"; SPLITTER="${SPLITTER_JAR:-$TOOLS/splitter.jar}"
 PY="${PY:-$TOOLS/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 PYHGTMAP="${PYHGTMAP:-$TOOLS/venv/bin/pyhgtmap}"
-# Idioma das mensagens, da ficha e dos nomes no GPX (scripts/i18n.py): TRIPMAP_LANG (config.env ou casa.local.env)
+# Idioma das mensagens, da ficha e dos nomes no GPX (scripts/i18n.py): TRIPMAP_LANG (config.env, home.local.env ou casa.local.env)
 # ou o idioma do sistema; padrão inglês. Resolvido uma vez aqui e passado aos scripts filhos.
 TRIPMAP_LANG="$(TRIPMAP_LANG="${TRIPMAP_LANG:-}" "$PY" -I "$ROOT/scripts/i18n.py" --lang 2>/dev/null || echo en)"; export TRIPMAP_LANG
 # msg CHAVE [campo=valor ...]: mensagem no idioma do usuário (locales/*.yaml); sem Python, a própria chave
@@ -77,22 +89,14 @@ compilar() {
   log "$(msg sh.map_ready file="$saida" mb="$(tamanho_mb "$saida")" n="$blocos")"
 }
 
-# Nome curto do roteiro para os mapas no aparelho: nome_mapa do roteiro.yaml, ou o nome_curto legível
+# Nome curto do roteiro para os mapas no aparelho: map_name/nome_mapa do trip.yaml, ou o nome_curto legível
 # (morro-do-acu -> Morro do Acu); sem acento e com no máximo 20 caracteres.
-nome_mapa_roteiro() {
-  "$PY" -I -c '
-import sys, unicodedata, yaml
-r = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
-n = r.get("nome_mapa") or " ".join(w if i and w in ("do", "da", "de", "dos", "das", "e", "del", "la", "las", "los", "el", "y")
-                                   else w.capitalize() for i, w in enumerate(r["nome_curto"].split("-")))
-n = unicodedata.normalize("NFKD", str(n)).encode("ascii", "ignore").decode()
-print(n[:20].strip())' "$1/roteiro.yaml"
-}
+nome_mapa_roteiro() { "$PY" -I "$ROOT/scripts/trip.py" map-name "$1"; }
 
 # Famílias Garmin próprias de cada roteiro (7000-9701, a partir do nome_curto): roteiro, curvas e estrada (prévia).
 # Assim o aparelho e o BaseCamp não confundem um roteiro com outro nem com versões antigas (6321/6322).
 familia_roteiro() {
-  local nc; nc=$(sed -n 's/^nome_curto: *//p' "$1/roteiro.yaml" | head -1)
+  local nc; nc=$("$PY" -I "$ROOT/scripts/trip.py" field "$1" nome_curto)
   echo $(( 7000 + ( $(printf '%s' "$nc" | cksum | cut -d' ' -f1) % 900 ) * 3 ))
 }
 
@@ -122,8 +126,8 @@ idade_base() {
 # Avisa (sem atualizar nada) se não há mapa base do país $1 ou se ele passou de BASE_MAX_DIAS
 aviso_base() {
   local p="${1:-br}" i; i=$(idade_base "$p")
-  local cmd="scripts/gerar_base.sh"; [ "$p" = br ] || cmd="scripts/gerar_base.sh --pais $p"
-  local ins="scripts/instalar.sh base"; [ "$p" = br ] || ins="scripts/instalar.sh base --pais $p"
+  local cmd="bin/tripmap base"; [ "$p" = br ] || cmd="bin/tripmap base --country $p"
+  local ins="bin/tripmap install base"; [ "$p" = br ] || ins="bin/tripmap install base --country $p"
   local r=""; [ "$p" = br ] || r=" ($p)"
   if [ -z "$i" ]; then log "$(msg warn)$(msg sh.no_base r="$r" dir="$BASE_DIR" cmd="$cmd" ins="$ins")"
   elif [ "${i%% *}" -gt "$BASE_MAX_DIAS" ]; then

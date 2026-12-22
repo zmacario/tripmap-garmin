@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a past
 import saude  # noqa: E402
 import atribuicao  # noqa: E402
 import i18n  # noqa: E402
+import trip  # noqa: E402
 T = i18n.t   # "t" aqui são as tags do OSM ou o tempo
 FUSAO = __import__("os").environ.get("CNES_FUSAO", "1") != "0"
 
@@ -39,13 +40,7 @@ MAX_PONTOS = 5000
 
 
 def ler_env(arq):
-    vals = {}
-    if arq and Path(arq).is_file():
-        for linha in Path(arq).read_text(encoding="utf-8").splitlines():
-            m = re.match(r'\s*([A-Z0-9_]+)\s*=\s*"?([^"#]*?)"?\s*(#.*)?$', linha)
-            if m and m.group(2).strip():
-                vals[m.group(1)] = m.group(2).strip()
-    return vals
+    return trip.ler_env(arq)
 
 
 def km_entre(lon1, lat1, lon2, lat2):
@@ -89,7 +84,7 @@ def geojsonseq(arq):
 def main(d, work, entrada, casa_env, cnes=None):
     t0 = time.time()
     d, work = Path(d), Path(work)
-    r = yaml.safe_load((d / "roteiro.yaml").read_text(encoding="utf-8"))
+    r = trip.ler(d)
     nome = r["nome_curto"]
     # Partida
     if r.get("partida"):
@@ -311,7 +306,7 @@ def main(d, work, entrada, casa_env, cnes=None):
 
     # Estacionamento/portaria final, do GPX da trilha
     finais = []
-    gpx_trilha = d / "saida" / f"{nome}_rota.gpx"
+    gpx_trilha = trip.saida(d) / f"{nome}_rota.gpx"
     if gpx_trilha.exists():
         ns = {"g": "http://www.topografix.com/GPX/1/1"}
         for wp in ET.parse(gpx_trilha).getroot().findall("g:wpt", ns):
@@ -372,7 +367,7 @@ def main(d, work, entrada, casa_env, cnes=None):
     else:
         trilha_gpx(f"{T('gpx.prefix.ida')} {partida['nome']} > {destino['nome']}", ida,
                    f"{ida['km']:.1f} km, ~{ida['min']:.0f} min" + T("iv.same_way_back"))
-    arq = d / "saida" / f"{nome}_ida_volta.gpx"
+    arq = trip.saida(d) / f"{nome}_ida_volta.gpx"
     arq.write_text(gpx.to_xml(), encoding="utf-8")
     if partida["casa"]:
         arq.chmod(0o600)   # tem as coordenadas da casa

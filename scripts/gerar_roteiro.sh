@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Fase 3: gera os mapas de um roteiro a partir de roteiros/DIR/roteiro.yaml.
-# Saída em roteiros/DIR/saida/: <nome>_mapa.img, <nome>_curvas.img, <nome>_rota.gpx, <nome>_ficha.pdf, relatorio.txt
-# A ficha usa os contatos de confiança de CONTATOS (padrão: contatos.local.env, fora do Git).
-# Ida e volta de carro (<nome>_ida_volta.gpx) parte de CASA (padrão: casa.local.env, CASA_LAT/CASA_LON) ou do
+# Gera os mapas de um roteiro a partir de trips/DIR/trip.yaml (ou roteiros/DIR/roteiro.yaml, nomes antigos).
+# Saída em DIR/output/ (DIR/saida/ num roteiro gerado antes): <nome>_mapa.img, <nome>_curvas.img, <nome>_rota.gpx, <nome>_ficha.pdf, relatorio.txt
+# A ficha usa os contatos de confiança de CONTATOS (padrão: contacts.local.env ou contatos.local.env, fora do Git).
+# Ida e volta de carro (<nome>_ida_volta.gpx) parte de CASA (padrão: home.local.env ou casa.local.env; HOME_LAT/HOME_LON ou CASA_LAT/CASA_LON) ou do
 # campo partida: do roteiro.yaml; as coordenadas da partida nunca vão para o console.
-# Uso: scripts/gerar_roteiro.sh roteiros/AAAA-MM-DD_nome-curto [--entrada ARQ.osm.pbf] [--sem-cnes] [--sem-curvas]
+# Uso: bin/tripmap trip trips/AAAA-MM-DD_nome-curto (ou scripts/gerar_roteiro.sh DIR) [--entrada ARQ.osm.pbf] [--sem-cnes] [--sem-curvas]
 #      [--sem-ida-volta]
 source "$(dirname "$0")/lib.sh"
 DIR="${1:-}"; shift || true
-[ -f "$DIR/roteiro.yaml" ] || falha "$(msg sh.no_trip_yaml dir="$DIR")"
+trip_py file "$DIR" > /dev/null 2>&1 || falha "$(msg sh.no_trip_yaml dir="$DIR")"
 DIR="$(cd "$DIR" && pwd)"
 ENTRADA=""; SEM_CNES=0; SEM_CURVAS=0; SEM_IDA_VOLTA=0
 while [ $# -gt 0 ]; do case "$1" in
@@ -16,25 +16,18 @@ while [ $# -gt 0 ]; do case "$1" in
   --sem-ida-volta) SEM_IDA_VOLTA=1; shift;;
   *) falha "$(msg sh.unknown_option opt="$1")";; esac; done
 RT="$ROOT/scripts/roteiro.py"
-# campo CHAVE[.SUBCHAVE] do roteiro.yaml (listas saem separadas por espaço)
-campo() {
-  "$PY" -I -c '
-import sys, yaml
-v = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
-for k in sys.argv[2].split("."):
-    v = v.get(k) if isinstance(v, dict) else None
-print(" ".join(map(str, v)) if isinstance(v, list) else ("" if v is None else v))' "$DIR/roteiro.yaml" "$1"
-}
+# campo CHAVE[.SUBCHAVE] do trip.yaml/roteiro.yaml, em inglês ou português (listas saem separadas por espaço)
+campo() { trip_py field "$DIR" "$1"; }
 NOME=$(campo nome_curto); UFS=$(campo ufs)
 PASSO=$(campo curvas.passo); [ -n "$PASSO" ] || PASSO="$CURVAS_PASSO"
 [ "$(campo curvas)" = "False" ] && SEM_CURVAS=1
-W="$WORK/roteiros/$(basename "$DIR")"; rm -rf "${W:?}"; mkdir -p "$W" "$DIR/saida"
-S="$DIR/saida"; rm -f "${S:?}"/*.img "${S:?}"/*.gpx "${S:?}"/*.txt
+W="$WORK/trips/$(basename "$DIR")"; rm -rf "${W:?}"; S="$(trip_py output "$DIR")"; mkdir -p "$W" "$S"
+ rm -f "${S:?}"/*.img "${S:?}"/*.gpx "${S:?}"/*.txt
 T0=$(date +%s)
 
 # Região: país do roteiro, pacote regional (regions/<país>) e extrato(s) da Geofabrik que cobrem a área de busca
 # e o caminho até a partida. A partida entra no cálculo, mas nunca é impressa.
-CASA="${CASA:-$ROOT/casa.local.env}"
+CASA="${CASA:-$(trip_py local "$ROOT" home)}"
 INDICE=$("$ROOT/scripts/indice_geofabrik.sh" | tail -1)
 "$PY" -I "$ROOT/scripts/regiao.py" escolher "$DIR" "$INDICE" "$CASA" > "$W/regiao.txt" || falha "$(msg sh.no_region)"
 rv() { sed -n "s/^$1=//p" "$W/regiao.txt"; }
@@ -153,7 +146,7 @@ if [ -n "$BASE_IMG" ]; then
 fi
 printf 'roteiro_mapa: %s - Roteiro\ncurvas_mapa: %s - Curvas\nbase_mapa: %s\nfamilia_roteiro: %s\n' \
   "$NOME_MAPA_R" "$NOME_MAPA_R" "$BASE_ROTULO" "$F0" > "$W/mapas.txt"
-ROTULO_MAPA="$NOME_MAPA_R - Roteiro" compilar "Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" "$S/${NOME}_mapa.img" \
+ROTULO_MAPA="$NOME_MAPA_R - $(msg cli.label_trip)" compilar "Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" "$S/${NOME}_mapa.img" \
   --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" \
   --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines \
   --generate-sea=multipolygon,extend-sea-sectors,close-gaps=6000
@@ -189,7 +182,7 @@ if [ "$SEM_CURVAS" = 0 ]; then
     case ",$FONTES_DEM," in *,anadem,*|*,copernicus,*)
       log "$(msg warn)$(msg sh.no_30m src="$FONTES_PYHGTMAP")"
       R30=$(printf '%s' "$FONTES_DEM" | tr ',' '\n' | grep -Em1 '^(anadem|copernicus)$')
-      falha_fonte "$R30" "$(msg sources.contours_90m src="$FONTES_PYHGTMAP")" "$(grep -m1 -E 'rasterio|indisponível|respondeu' "$W/curvas/relevo.log" || msg sh.no_30m_short)";;
+      falha_fonte "$R30" "$(msg sources.contours_90m src="$FONTES_PYHGTMAP")" "$(grep -m1 -E 'rasterio|indisponível|respondeu|unavailable|answered|disponible|respondió' "$W/curvas/relevo.log" || msg sh.no_30m_short)";;
     esac
     printf 'fontes: %s\ncredito: %s\n' "$FONTES_PYHGTMAP" "$COPYRIGHT_RELEVO" > "$W/relevo.txt"
     ( cd "$W/curvas" && "$PYHGTMAP" --polygon="$W/poligono.poly" --step="$PASSO" --line-cat="$CURVAS_CATEGORIAS" \
@@ -199,7 +192,7 @@ if [ "$SEM_CURVAS" = 0 ]; then
   fi
   ls "$W"/curvas/c*.pbf >/dev/null 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "$(msg sh.no_contours)"; }
   osmium merge --overwrite -o "$W/curvas.osm.pbf" "$W"/curvas/c*.pbf
-  COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" ROTULO_MAPA="$NOME_MAPA_R - Curvas" compilar "Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" "$S/${NOME}_curvas.img" \
+  COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" ROTULO_MAPA="$NOME_MAPA_R - $(msg cli.label_contours)" compilar "Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" "$S/${NOME}_curvas.img" \
     --transparent --draw-priority=28
 fi
 
@@ -230,9 +223,10 @@ if [ "$SEM_IDA_VOLTA" = 0 ]; then
 fi
 
 # Ficha de emergência em PDF (dados pessoais: o console só mostra contagens). Falha da ficha não derruba o roteiro.
-CONTATOS="${CONTATOS:-$ROOT/contatos.local.env}"
+CONTATOS="${CONTATOS:-$(trip_py local "$ROOT" contacts)}"
 [ -f "$CONTATOS" ] || log "$(msg warn)$(msg sh.no_contacts_file file="$CONTATOS")"
 FICHA_SAUDE="$SAUDE_ROTULO"
+printf 'FICHA_SAUDE=%q\n' "$FICHA_SAUDE" >> "$W/pacote.env"   # para gerar a ficha de novo sozinha
 EMERGENCIA="$EMERGENCIA" PACOTE="${PACOTE:-}" LINGUA_LOCAL="${LINGUA_LOCAL:-}" FICHA_SAUDE="$FICHA_SAUDE" MPLCONFIGDIR="$W/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$DIR" "$W" "$HGT_DIR" "$CONTATOS" \
   || log "$(msg warn)$(msg sh.no_sheet)"
 

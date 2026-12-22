@@ -33,7 +33,7 @@ try:
     p = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "roteiro.py"), "gpx", str(d), str(w), str(w / "feicoes.geojsonseq")],
                        env=env, capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
-    g = (d / "saida" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
+    g = (d / "output" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
     # com base oficial do país, só ela (o extrato passa da fronteira)
     assert "PS SAPU Natales" in g and "PS Hospital Natales" in g and "Hospital Perto" not in g, g
     assert "Muito Longe" not in g and "Consultório" not in g, g
@@ -43,7 +43,7 @@ try:
     # sem base oficial: os do extrato OSM
     p = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "roteiro.py"), "gpx", str(d), str(w), str(w / "feicoes.geojsonseq")],
                        env=dict(env, SAUDE_LONGE=str(ext)), capture_output=True, text=True)
-    g = (d / "saida" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
+    g = (d / "output" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
     assert p.returncode == 0 and "PS Hospital Perto" in g and "Muito Longe" not in g and "Consultório" not in g, p.stderr + g
     # contorno do país: do outro lado da fronteira só entra se não houver nada do mesmo lado
     ext.write_text(ext.read_text() + json.dumps({"type": "Feature", "properties": {"amenity": "hospital", "name": "Hospital Vizinho"},
@@ -55,14 +55,14 @@ try:
                                                       "geometry": {"type": "Point", "coordinates": [-73.01, -51.01]}}) + "\n")
     p = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "roteiro.py"), "gpx", str(d), str(w), str(w / "feicoes.geojsonseq")],
                        env=dict(env, SAUDE_LONGE=str(ext), PAIS_AREA=str(pais)), capture_output=True, text=True)
-    g = (d / "saida" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
+    g = (d / "output" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
     assert p.returncode == 0 and "PS Hospital Perto" in g and "Vizinho" not in g, p.stderr + g
     # na área só um posto de saúde marcado como hospital no OSM: entra, mas os hospitais de longe também
     (w / "feicoes.geojsonseq").write_text(json.dumps({"type": "Feature", "properties": {"amenity": "hospital", "name": "Puesto de Salud Huashao"},
                                                       "geometry": {"type": "Point", "coordinates": [-73.01, -51.01]}}) + "\n")
     p = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "roteiro.py"), "gpx", str(d), str(w), str(w / "feicoes.geojsonseq")],
                        env=env, capture_output=True, text=True)
-    g = (d / "saida" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
+    g = (d / "output" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
     assert p.returncode == 0 and "Puesto de Salud Huashao" in g and "PS SAPU Natales" in g, p.stderr + g
     assert "só um posto de saúde" in (w / "pontos.txt").read_text()
     # com hospital na área, nada de longe entra
@@ -70,7 +70,7 @@ try:
                                                       "geometry": {"type": "Point", "coordinates": [-73.01, -51.01]}}) + "\n")
     p = subprocess.run([PY, "-I", str(RAIZ / "scripts" / "roteiro.py"), "gpx", str(d), str(w), str(w / "feicoes.geojsonseq")],
                        env=env, capture_output=True, text=True)
-    g = (d / "saida" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
+    g = (d / "output" / "trilha-longe_rota.gpx").read_text(encoding="utf-8")
     assert p.returncode == 0 and "Hospital Local" in g and "Hospital Perto" not in g, p.stderr
     assert "pontos_fonte_oficial_saude: 0" in (w / "pontos.txt").read_text()
     # siglas bolivianas: C.S.I. (centro de salud integral) e P.S. (puesto de salud) não são hospital

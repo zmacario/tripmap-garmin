@@ -2,23 +2,23 @@
 # Instala as dependências no Mac (Homebrew) e baixa mkgmap, splitter e as bibliotecas Python.
 # Pode rodar quantas vezes quiser: só instala o que falta.
 source "$(dirname "$0")/lib.sh"
-command -v brew >/dev/null || falha "instale o Homebrew: https://brew.sh"
+command -v brew >/dev/null || falha "$(msg cli.need_brew)"
 # Java: o Homebrew não compila mais o openjdk em Mac Intel; sem Java no sistema,
 # baixa o JDK Temurin 21 da Adoptium para tools/ (sem senha de administrador),
 # conferindo o SHA-256 publicado pela própria Adoptium.
 if ! "$JAVA" -version >/dev/null 2>&1; then
-  case "$(uname -m)" in x86_64) ARQ=x64;; arm64) ARQ=aarch64;; *) falha "arquitetura $(uname -m) não prevista";; esac
+  case "$(uname -m)" in x86_64) ARQ=x64;; arm64) ARQ=aarch64;; *) falha "$(msg cli.arch_unknown arch="$(uname -m)")";; esac
   API="https://api.adoptium.net/v3/assets/latest/21/hotspot?os=mac&architecture=$ARQ&image_type=jdk"
-  INFO="$(curl -fsSL "$API")" || falha "não consegui consultar a Adoptium"
+  INFO="$(curl -fsSL "$API")" || falha "$(msg cli.adoptium_failed)"
   read -r URL SHA NOME <<<"$(printf '%s' "$INFO" | python3 -c 'import json,sys; p=json.load(sys.stdin)[0]["binary"]["package"]; print(p["link"], p["checksum"], p["name"])')"
-  log "baixando $NOME"
+  log "$(msg cli.downloading name="$NOME")"
   curl -fL -o "$TOOLS/$NOME" "$URL"
-  [ "$(sha_de "$TOOLS/$NOME")" = "$SHA" ] || { rm -f "$TOOLS/$NOME"; falha "SHA-256 do JDK não confere"; }
-  log "SHA-256 do JDK conferido: $SHA"
+  [ "$(sha_de "$TOOLS/$NOME")" = "$SHA" ] || { rm -f "$TOOLS/$NOME"; falha "$(msg cli.jdk_sha_bad)"; }
+  log "$(msg cli.jdk_sha_ok sha="$SHA")"
   rm -rf "$TOOLS"/jdk*/
   tar -xzf "$TOOLS/$NOME" -C "$TOOLS" && rm "$TOOLS/$NOME"
   JAVA="$(ls -d "$TOOLS"/jdk*/Contents/Home/bin/java | tail -1)"
-  "$JAVA" -version >/dev/null 2>&1 || falha "o JDK baixado não executa"
+  "$JAVA" -version >/dev/null 2>&1 || falha "$(msg cli.jdk_broken)"
 fi
 command -v osmium >/dev/null || brew install osmium-tool
 command -v python3 >/dev/null || brew install python

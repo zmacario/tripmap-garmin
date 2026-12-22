@@ -4,6 +4,9 @@ casa.local.env
 # GPX baixados (ex.: Wikiloc) são de uso pessoal
 *.gpx
 roteiros/*/gpx-origem/
+trips/*/source-gpx/
+*/source-gpx/
+*/gpx-origem/
 # Gerados / baixados
 work/
 out/
@@ -15,6 +18,9 @@ data/saude/
 data/fronteiras/
 data/areas/
 roteiros/*/saida/
+trips/*/output/
+*/saida/
+*/output/
 base/*.img
 base/*.txt
 .DS_Store
@@ -28,4 +34,6 @@ backup/
 *.zip
 *.pbf
 contatos*
+contacts*.env
+home*.env
 *.env.local

@@ -215,8 +215,7 @@ def siam_nacional():
             itens.append((tds[1], tds[4], m.group(1)))
     if not itens:
         raise RuntimeError("lista do SIAM sem áreas (o formato da página mudou?)")
-    print(f"siam_py: lendo {len(itens)} áreas, uma por vez (só na primeira vez e a cada "
-          f"{os.environ.get('AREAS_NACIONAL_DIAS', '180')} dias; uns 10 min)", file=sys.stderr)
+    print(t("cli.siam_reading", n=len(itens), days=os.environ.get('AREAS_NACIONAL_DIAS', '180')), file=sys.stderr)
     out, falhas = [], 0
     for nome, tipo, caminho in itens:
         try:
@@ -244,7 +243,7 @@ def siam_nacional():
     if not out:
         raise RuntimeError("nenhuma área do SIAM com geometria")
     if falhas:
-        print(f"AVISO: siam_py: {falhas} página(s) não responderam", file=sys.stderr)
+        print(t("warn") + t("cli.siam_pages_failed", n=falhas), file=sys.stderr)
     return out
 
 
@@ -314,7 +313,7 @@ def consultar(fonte, bbox):
     except Exception as e:   # servidor fora, resposta de erro ou JSON inválido
         if areas is None:
             raise
-        print(f"AVISO: {fonte} indisponível ({str(e)[:80]}); usando o cache de {idade:.0f} dia(s)", file=sys.stderr)
+        print(t("warn") + t("cli.source_cache_days", src=fonte, err=str(e)[:80], days=f"{idade:.0f}"), file=sys.stderr)
         fontes.registrar(fonte, e, f"cache de {idade:.0f} dia(s)")
         return areas, f"cache antigo, {idade:.0f} dia(s)"
     gravar_cache(fonte, bbox, novas)
@@ -349,7 +348,7 @@ def main(fonte, arq_tracado, saida, arq_feicoes=None):
     except Exception as e:
         if fonte != "osm":
             fontes.registrar(fonte, e, "nome da área pelo OpenStreetMap")
-        sys.exit(f"{fonte}: servidor indisponível e sem cache ({type(e).__name__}: {str(e)[:120]})")
+        sys.exit(t("cli.source_no_cache", src=fonte, err=f"{type(e).__name__}: {str(e)[:120]}"))
     feats, vistos = [], set()
     for nome, cat, g in areas:
         if not g.intersects(alvo) or nome in vistos:
@@ -360,8 +359,8 @@ def main(fonte, arq_tracado, saida, arq_feicoes=None):
         feats.append({"type": "Feature", "geometry": mapping(g),
                       "properties": {"nome": nome_proprio(nome), "categoria": cat, "fonte": rotulo_fonte(fonte)}})
     Path(saida).write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False), encoding="utf-8")
-    print(f"{fonte} ({origem}): {len(areas)} área(s) no retângulo, {len(feats)} tocando o traçado: "
-          + "; ".join(f["properties"]["nome"] for f in feats), file=sys.stderr)
+    print(t("cli.areas_found", src=fonte, origin=origem, n=len(areas), k=len(feats),
+            names="; ".join(f["properties"]["nome"] for f in feats)), file=sys.stderr)
 
 
 if __name__ == "__main__":

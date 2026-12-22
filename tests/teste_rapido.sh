@@ -47,20 +47,24 @@ grep -q "resolution 21]" "$WORK/estilos/base/lines"
 # e sem mexer em arquivos de terceiros (mapas e "._" que já estavam no aparelho)
 echo terceiro > "$T/aparelho/Garmin/mapa_de_terceiro.img"
 echo terceiro > "$T/aparelho/Garmin/._mapa_de_terceiro.img"
+# manifesto com o nome antigo (versões roteiro-garmin): o instalador passa a usá-lo com o nome novo
+printf '%s\n' "base brasil-base_2000-01.img" > "$T/aparelho/Garmin/roteiro-garmin.manifest"
 "$ROOT/scripts/instalar.sh" base "$T/aparelho"
 "$ROOT/scripts/instalar.sh" base "$T/aparelho"
 [ "$(ls "$T/aparelho/Garmin"/brasil-base_*.img | wc -l | tr -d ' ')" = 1 ] || { echo "FALHA: sobra de mapas no aparelho"; exit 1; }
 for f in mapa_de_terceiro.img ._mapa_de_terceiro.img; do
   [ -f "$T/aparelho/Garmin/$f" ] || { echo "FALHA: instalador mexeu em arquivo de terceiro"; exit 1; }
 done
-grep -q "^base brasil-base_" "$T/aparelho/Garmin/roteiro-garmin.manifest"
+grep -q "^base brasil-base_" "$T/aparelho/Garmin/tripmap-garmin.manifest"
+[ ! -e "$T/aparelho/Garmin/roteiro-garmin.manifest" ] || { echo "FALHA: manifesto antigo não foi renomeado"; exit 1; }
 # Idade do mapa base: base nova não avisa; base com mtime antigo (sem data no .txt) avisa
 ( source "$ROOT/scripts/lib.sh"; aviso_base ) 2>&1 | grep -q "AVISO: mapa base" && { echo "FALHA: aviso de base com base nova"; exit 1; }
 mkdir -p "$T/base_velha"; echo x > "$T/base_velha/brasil-base_2020-01.img"; touch -t 202001010000 "$T/base_velha/brasil-base_2020-01.img"
 ( BASE_DIR="$T/base_velha"; source "$ROOT/scripts/lib.sh"; aviso_base ) 2>&1 | grep -q "AVISO: mapa base com [0-9]* dias (limite 90)" \
   || { echo "FALHA: sem aviso de mapa base antigo"; exit 1; }
 # ---- Roteiro (fase 3): traçado do OSM, polígono, mapa, curvas sintéticas, GPX e instalação ----
-R="$T/roteiros/2026-01-01_morro-teste"; mkdir -p "$R"; cp "$ROOT/tests/roteiro-teste/roteiro.yaml" "$R/"
+# Nomes antigos (roteiros/, roteiro.yaml, saida/ já existente, como num roteiro gerado antes da troca de nomes)
+R="$T/roteiros/2026-01-01_morro-teste"; mkdir -p "$R/saida"; cp "$ROOT/tests/roteiro-teste/roteiro.yaml" "$R/"
 mkdir -p "$T/hgt/VIEW3"; python3 "$ROOT/tests/gerar_hgt_sintetico.py" "$T/hgt/VIEW3/S23W044.hgt" -23 -44
 # Contatos fictícios: o teste nunca lê o contatos.local.env real
 printf '%s\n' 'TITULAR_NOME="Titular Ficticio Teste"' 'CONTATO1_NOME="Contato Ficticio Teste"' \
@@ -95,7 +99,7 @@ grep -q "OpenStreetMap contributors" "$R/saida/morro-teste_rota.gpx" || { echo "
 grep -q "<name>PORT Portaria Ficticia Teste</name>" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: portaria do parques.yaml fora do GPX"; exit 1; }
 grep -q "horário: 8h-16h" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: portaria sem horário"; exit 1; }
 grep -q "Portaria Longe" "$R/saida/morro-teste_rota.gpx" && { echo "FALHA: portaria de fora da área no GPX"; exit 1; }
-grep -q '"Parque Estadual Fictício de Teste"' "$WORK/roteiros/2026-01-01_morro-teste/parques.json" || { echo "FALHA: parques.json"; exit 1; }
+grep -q '"Parque Estadual Fictício de Teste"' "$WORK/trips/2026-01-01_morro-teste/parques.json" || { echo "FALHA: parques.json"; exit 1; }
 grep -q "nenhum ponto de 'portaria'" "$T/roteiro.log" && { echo "FALHA: aviso de portaria com parque cadastrado"; exit 1; }
 # Abrigos: curado entra; o do OSM no mesmo lugar sai; outro do OSM entra "não verificado"; pousada nunca
 G_="$R/saida/morro-teste_rota.gpx"
@@ -103,13 +107,13 @@ grep -q "<name>ABRIGO Abrigo Curado Teste</name>" "$G_" || { echo "FALHA: abrigo
 grep -q "<name>ABRIGO Abrigo Teste</name>" "$G_" && { echo "FALHA: abrigo do OSM duplicando o curado"; exit 1; }
 grep -A2 "<name>ABRIGO Refugio Teste</name>" "$G_" | grep -q "não verificado" || { echo "FALHA: abrigo do OSM sem 'não verificado'"; exit 1; }
 grep -qi "Pousada" "$G_" && { echo "FALHA: pousada entrou como abrigo"; exit 1; }
-grep -q "pontos_abrigo_curados: 1" "$WORK/roteiros/2026-01-01_morro-teste/pontos.txt" || { echo "FALHA: contagem de curados"; exit 1; }
+grep -q "pontos_abrigo_curados: 1" "$WORK/trips/2026-01-01_morro-teste/pontos.txt" || { echo "FALHA: contagem de curados"; exit 1; }
 grep -q "relação 30" "$T/roteiro.log" || { echo "FALHA: relação de rota não usada no traçado"; exit 1; }
 grep -q "<trkpt" "$R/saida/morro-teste_rota.gpx" || { echo "FALHA: GPX sem trilha"; exit 1; }
 # Ficha de emergência: PDF válido, só para o dono, e sem dados pessoais no log
 F="$R/saida/morro-teste_ficha.pdf"
 [ "$(head -c 4 "$F" 2>/dev/null)" = "%PDF" ] || { echo "FALHA: ficha PDF ausente ou inválida"; exit 1; }
-[ "$(stat -f %Lp "$F" 2>/dev/null || stat -c %a "$F")" = 600 ] || { echo "FALHA: ficha sem chmod 600"; exit 1; }
+[ "$(stat -c %a "$F" 2>/dev/null || stat -f %Lp "$F")" = 600 ] || { echo "FALHA: ficha sem chmod 600"; exit 1; }
 grep -q "Ficticio" "$T/roteiro.log" && { echo "FALHA: dado de contato apareceu no log"; exit 1; }
 # Declinação magnética (WMM2025) na área da amostra, no RJ: entre −26° e −20°
 "$PY" -I -c "import sys; sys.path.insert(0, sys.argv[1]); from ficha import declinacao; d = declinacao(-22.47, -43.03)
@@ -129,14 +133,21 @@ grep -qE "44891|99487" "$T/roteiro.log" "$R/saida/relatorio.txt" && { echo "FALH
 [ -f "$T/aparelho/Garmin/GPX/morro-teste_ida_volta.gpx" ] || { echo "FALHA: instalação sem a ida e volta"; exit 1; }
 [ -f "$T/aparelho/Garmin/morro-teste_curvas.img" ] && [ -f "$T/aparelho/Garmin/GPX/morro-teste_rota.gpx" ] || { echo "FALHA: instalação do roteiro"; exit 1; }
 # Roteiro sem trilha (viagem de carro): área em volta do destino, GPX sem trilha, ida e volta até o destino, ficha
-RC="$T/roteiros/2026-01-03_vila-teste"; mkdir -p "$RC"; cp "$ROOT/tests/roteiro-carro/roteiro.yaml" "$RC/"
-CASA="$T/casa.env" CONTATOS="$T/contatos.env" HGT_DIR="$T/hgt" DEM_FONTES=view3 "$ROOT/scripts/gerar_roteiro.sh" "$RC" --entrada "$T/amostra.osm.pbf" --sem-cnes > "$T/carro.log" 2>&1 \
+# Nomes novos: trips/, trip.yaml com campos em inglês, output/, HOME_LAT/HOME_LON e HOLDER_*/CONTACT1_*
+RC="$T/trips/2026-01-03_vila-teste"; mkdir -p "$RC"; cp "$ROOT/tests/trip-car/trip.yaml" "$RC/"
+printf '%s\n' 'HOME_LAT=-22.44891' 'HOME_LON=-42.99487' > "$T/home.env"
+printf '%s\n' 'HOLDER_NAME="Titular Ficticio Teste"' 'CONTACT1_NAME="Contato Ficticio Teste"' \
+  'CONTACT1_RELATION="teste"' 'CONTACT1_PHONE="+55 00 00000-0000"' > "$T/contacts.env"
+CASA="$T/home.env" CONTATOS="$T/contacts.env" HGT_DIR="$T/hgt" DEM_FONTES=view3 "$ROOT/scripts/gerar_roteiro.sh" "$RC" --entrada "$T/amostra.osm.pbf" --sem-cnes > "$T/carro.log" 2>&1 \
   || { tail -20 "$T/carro.log"; echo "FALHA: roteiro de carro"; exit 1; }
-grep -q "tracado_origem: sem-trilha" "$RC/saida/relatorio.txt" || { echo "FALHA: roteiro de carro com traçado"; exit 1; }
-grep -q "<trk>" "$RC/saida/vila-teste_rota.gpx" && { echo "FALHA: GPX do roteiro de carro com trilha"; exit 1; }
-grep -q "<name>DESTINO Vila Teste</name>" "$RC/saida/vila-teste_ida_volta.gpx" || { echo "FALHA: ida e volta sem o DESTINO"; exit 1; }
-[ "$(head -c 4 "$RC/saida/vila-teste_ficha.pdf")" = "%PDF" ] || { echo "FALHA: ficha do roteiro de carro"; exit 1; }
+grep -q "tracado_origem: sem-trilha" "$RC/output/relatorio.txt" || { echo "FALHA: roteiro de carro com traçado"; exit 1; }
+grep -q "<trk>" "$RC/output/vila-teste_rota.gpx" && { echo "FALHA: GPX do roteiro de carro com trilha"; exit 1; }
+grep -q "<name>DESTINO Vila Teste</name>" "$RC/output/vila-teste_ida_volta.gpx" || { echo "FALHA: ida e volta sem o DESTINO"; exit 1; }
+[ "$(head -c 4 "$RC/output/vila-teste_ficha.pdf")" = "%PDF" ] || { echo "FALHA: ficha do roteiro de carro"; exit 1; }
 grep -qE "Ficticio|44891|99487" "$T/carro.log" && { echo "FALHA: dado pessoal no log do roteiro de carro"; exit 1; }
+grep -q "1 contato com telefone" "$T/carro.log" || { echo "FALHA: ficha não leu CONTACT1_* (nomes em inglês)"; exit 1; }
+grep -q "^ida_volta_km: " "$RC/output/relatorio.txt" || { echo "FALHA: ida e volta sem HOME_LAT/HOME_LON"; exit 1; }
+[ ! -e "$RC/saida" ] || { echo "FALHA: roteiro novo gravou em saida/"; exit 1; }
 # Nomes e famílias por roteiro no aparelho
 grep -q "nome_no_aparelho: Morro Teste - Roteiro" "$R/saida/relatorio.txt" || { echo "FALHA: nome do roteiro no mapa"; exit 1; }
 grep -q "nome_no_aparelho: Morro Teste - Curvas" "$R/saida/relatorio.txt" || { echo "FALHA: nome das curvas no mapa"; exit 1; }
@@ -145,14 +156,14 @@ grep -qE "familia: (6321|6322)$" "$R/saida/relatorio.txt" && { echo "FALHA: rote
 RT_="$T/roteiros/2026-01-04_travessia-teste"; mkdir -p "$RT_"; cp "$ROOT/tests/roteiro-travessia/roteiro.yaml" "$RT_/"
 CASA="$T/casa.env" CONTATOS="$T/contatos.env" HGT_DIR="$T/hgt" DEM_FONTES=view3 "$ROOT/scripts/gerar_roteiro.sh" "$RT_" --entrada "$T/amostra.osm.pbf" --sem-cnes > "$T/travessia.log" 2>&1 \
   || { tail -20 "$T/travessia.log"; echo "FALHA: travessia"; exit 1; }
-grep -q "tracado_origem: osm-rede" "$RT_/saida/relatorio.txt" || { echo "FALHA: travessia sem traçado pela rede"; exit 1; }
-IVT="$RT_/saida/travessia-teste_ida_volta.gpx"
+grep -q "tracado_origem: osm-rede" "$RT_/output/relatorio.txt" || { echo "FALHA: travessia sem traçado pela rede"; exit 1; }
+IVT="$RT_/output/travessia-teste_ida_volta.gpx"
 [ "$(grep -c "<trk>" "$IVT")" = 2 ] || { echo "FALHA: travessia sem ida e volta separadas"; exit 1; }
 grep -q "<name>VOLTA Fim Teste &gt; Casa</name>" "$IVT" || { echo "FALHA: travessia sem a VOLTA do fim"; exit 1; }
 grep -q "<name>FIM Fim Teste</name>" "$IVT" || { echo "FALHA: travessia sem o FIM"; exit 1; }
-grep -q "volta_km:" "$RT_/saida/relatorio.txt" || { echo "FALHA: relatório sem a volta"; exit 1; }
-grep -q "<name>SAIDA km" "$RT_/saida/travessia-teste_rota.gpx" || { echo "FALHA: travessia sem rota de fuga"; exit 1; }
-[ "$(head -c 4 "$RT_/saida/travessia-teste_ficha.pdf")" = "%PDF" ] || { echo "FALHA: ficha da travessia"; exit 1; }
+grep -q "volta_km:" "$RT_/output/relatorio.txt" || { echo "FALHA: relatório sem a volta"; exit 1; }
+grep -q "<name>SAIDA km" "$RT_/output/travessia-teste_rota.gpx" || { echo "FALHA: travessia sem rota de fuga"; exit 1; }
+[ "$(head -c 4 "$RT_/output/travessia-teste_ficha.pdf")" = "%PDF" ] || { echo "FALHA: ficha da travessia"; exit 1; }
 grep -qE "Ficticio|44891|99487" "$T/travessia.log" && { echo "FALHA: dado pessoal no log da travessia"; exit 1; }
 # Região e pacote regional no relatório; roteiro com pontos no mar para com mensagem clara
 grep -q "^regioes: brazil/sudeste" "$R/saida/relatorio.txt" && grep -q "^pacote: br" "$R/saida/relatorio.txt" \
@@ -175,7 +186,7 @@ depois=$(cd "$ROOT/base" && shasum -a 256 brasil-base_*.img 2>/dev/null || true)
 # Ficha nos outros idiomas, gerada de novo sozinha sobre o roteiro já pronto (sem as variáveis da geração):
 # sai inteira e repete a parte de emergência no idioma do pacote (br: português)
 for L_ in en es; do
-  TRIPMAP_LANG=$L_ MPLCONFIGDIR="$T/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$R" "$WORK/roteiros/2026-01-01_morro-teste" "$T/hgt" "$T/contatos.env" \
+  TRIPMAP_LANG=$L_ MPLCONFIGDIR="$T/mpl" "$PY" -I "$ROOT/scripts/ficha.py" "$R" "$WORK/trips/2026-01-01_morro-teste" "$T/hgt" "$T/contatos.env" \
     > "$T/ficha_$L_.log" 2>&1 || { cat "$T/ficha_$L_.log"; echo "FALHA: ficha em $L_"; exit 1; }
   [ "$(head -c 4 "$F")" = "%PDF" ] || { echo "FALHA: ficha em $L_ inválida"; exit 1; }
 done

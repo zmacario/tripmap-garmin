@@ -9,8 +9,8 @@ lines, park gates and parking. Everything runs on your own computer (macOS or Li
 ## Language
 Script messages, the emergency sheet and the names that go to the device (HOSP/PS, WATER/AGUA...) come out in
 English, Portuguese or Spanish (`locales/en.yaml`, `locales/pt-BR.yaml`, `locales/es.yaml`):
-- `TRIPMAP_LANG` in `config.env` or `casa.local.env` (`en`, `pt-BR` or `es`), or on the command line, just that
-  once: `TRIPMAP_LANG=es scripts/gerar_roteiro.sh roteiros/...`;
+- `TRIPMAP_LANG` in `home.local.env` or `config.env` (`en`, `pt-BR` or `es`), or on the command line, just that
+  once: `TRIPMAP_LANG=es bin/tripmap trip trips/...`;
 - empty: the system language (on macOS, System Settings > General > Language & Region; on Linux, `LANG`); any
   other language falls back to English.
 
@@ -19,38 +19,46 @@ The language follows the user, not the country of the trail. The emergency part 
 `regions/<country>/region.yaml`) for whoever comes to help; without a country package, the copy is in English.
 Names that come from OSM and from official databases stay as they are. To regenerate only the sheet in another
 language:
-`TRIPMAP_LANG=en tools/venv/bin/python3 -I scripts/ficha.py roteiros/DIR work/roteiros/DIR data/hgt contatos.local.env`.
-Folder names, `roteiro.yaml` fields and script names are still in Portuguese.
+`TRIPMAP_LANG=en bin/tripmap sheet trips/DIR`.
+
+Older Portuguese names keep working, so trips and settings made before still run unchanged: `roteiros/DIR/`
+with `roteiro.yaml` (fields `nome`, `pontos`, `trilha`...), output in `saida/` (a trip that already has it keeps
+writing there), `gpx-origem/`, `casa.local.env` (`CASA_LAT`/`CASA_LON`) and `contatos.local.env` (`TITULAR_*`,
+`CONTATO1_*`...). The scripts in `scripts/` keep their names and options; `bin/tripmap` is the English front.
 
 ## Layout
 ```
 config.env            general settings (versioned)
-casa.local.env        starting point and passwords (local, outside Git)
-contatos.local.env    emergency contacts and medical data for the sheet (local, outside Git)
+home.local.env        starting point (HOME_LAT, HOME_LON), passwords and your own settings (local, outside Git)
+contacts.local.env    emergency contacts and medical data for the sheet (local, outside Git)
+bin/tripmap           the command for everything (bin/tripmap help)
 scripts/              tools (bash + Python)
 locales/              messages in each language
 regions/              country packages: official sources, emergency numbers, curated parks
 style/base            rules added to mkgmap's default style
 style/curvas          style of the contour layer
 base/                 <country>-base_YYYY-MM.img: light country map, permanent fallback on the device
-roteiros/YYYY-MM-DD_short-name/
-    roteiro.yaml  gpx-origem/  saida/{name_mapa.img, name_curvas.img, name_rota.gpx, name_ida_volta.gpx, name_ficha.pdf}
+trips/YYYY-MM-DD_short-name/
+    trip.yaml  source-gpx/  output/{name_mapa.img, name_curvas.img, name_rota.gpx, name_ida_volta.gpx, name_ficha.pdf}
 ```
 
 ## Usage
 ```
-scripts/setup.sh                 # installs Java, osmium, mkgmap, splitter and Python (Homebrew)
-tests/teste_rapido.sh            # smoke test, no internet (includes tests/teste_tsbrasil.sh)
-scripts/gerar_base.sh            # downloads the Brazil OSM extract and builds base/brasil-base_YYYY-MM.img
-scripts/gerar_base.sh --pais pe  # base map of another country with a package (regions/pe): base/pe-base_YYYY-MM.img
-scripts/gerar_roteiro.sh roteiros/YYYY-MM-DD_short-name   # maps, contours, GPX and emergency sheet of a trip
-scripts/instalar.sh base         # copies to the device (USB, mass storage), checks SHA-256
-scripts/instalar.sh base --pais pe   # each country has its own; installing one keeps the others
-scripts/instalar.sh roteiro roteiros/YYYY-MM-DD_short-name
+bin/tripmap setup                # installs Java, osmium, mkgmap, splitter and Python (Homebrew)
+bin/tripmap test                 # smoke test, no internet (tests/teste_rapido.sh)
+bin/tripmap base                 # downloads the Brazil OSM extract and builds base/brasil-base_YYYY-MM.img
+bin/tripmap base --country pe    # base map of another country with a package (regions/pe): base/pe-base_YYYY-MM.img
+bin/tripmap trip trips/YYYY-MM-DD_short-name   # maps, contours, GPX and emergency sheet of a trip
+bin/tripmap sheet trips/YYYY-MM-DD_short-name  # only the emergency sheet again (a few seconds)
+bin/tripmap preview trips/YYYY-MM-DD_short-name   # preview in BaseCamp (Mac)
+bin/tripmap install base         # copies to the device (USB, mass storage), checks SHA-256
+bin/tripmap install base --country pe   # each country has its own; installing one keeps the others
+bin/tripmap install trip trips/YYYY-MM-DD_short-name
+bin/tripmap search "text" LAT LON [RADIUS_KM]  # places and trails by name in OSM
 ```
-The installer only removes from the device files it installed itself (`Garmin/roteiro-garmin.manifest`), and
+The installer only removes from the device files it installed itself (`Garmin/tripmap-garmin.manifest`; the older `roteiro-garmin.manifest` is renamed on the next install), and
 only after checking the new copy. Maps from other sources are never touched. With Claude Code, the
-`gerar-roteiro` and `instalar-roteiro` skills (in `skills/`) do all of this from a conversation, in your language.
+`create-trip` and `install-trip` skills (in `skills/`) do all of this from a conversation, in your language.
 
 ### Transparent base map
 The base map is a transparent layer (draw priority 26, in `config.env`): it sits on top of TS-Brasil (opaque,
@@ -59,8 +67,9 @@ and transparency of any .img: `scripts/info_img.py MAP.img`.
 
 ### Map names on the device
 Each trip shows up in Setup > Map > Map Information with its own name, e.g. "Serra Fina - Roteiro" and
-"Serra Fina - Curvas". The name comes from the optional `nome_mapa` field of roteiro.yaml (up to 20 characters,
-no accents) or from `nome_curto`. Each trip uses its own Garmin families (7000–9701, derived from `nome_curto`),
+"Serra Fina - Curvas". The suffix follows the language ("Trip"/"Contours" in English, "Roteiro"/"Curvas" in Portuguese). The name
+comes from the optional `map_name` field of trip.yaml (up to 20 characters,
+no accents) or from `short_name`. Each trip uses its own Garmin families (7000–9701, derived from `short_name`),
 the same as in the BaseCamp preview.
 
 ### Regions and country packages
@@ -78,11 +87,11 @@ with `osmium merge`). Coordinates outside every extract stop the run with a clea
   was used instead) with a link to report it on GitHub. The sheet shows the failure in red when it affects
   health, protected areas or elevation.
 - Addresses of all sources: `scripts/fontes.py`. Package format: `regions/README.md`. Check a package:
-  `scripts/validar_pacote.py [country] [--rede]`. Fixes from users: `CONTRIBUTING.md`.
+  `bin/tripmap check [country] [--network]`. Fixes from users: `CONTRIBUTING.md`.
 
 ### Elevation and contour lines
 Contours use the first elevation source available in the package order (`fontes.relevo`), or `DEM_FONTES` in
-`config.env`/`casa.local.env`, if set:
+`config.env`/`home.local.env` (or `DEM_SOURCES`), if set:
 - `anadem`: ANADEM v1 (ANA/UFRGS), 30 m, **terrain** model (no trees), South America. Default in South America.
 - `copernicus`: Copernicus DEM GLO-30, 30 m, world (measures the top of the vegetation). Default elsewhere, and fallback.
 - `view1`/`view3`: Viewfinder Panoramas (90 m in South America), no sign-up. Last fallback.
@@ -110,8 +119,8 @@ Viewfinder through pyhgtmap and warns. The credit of the elevation used goes int
 
 ### TS-Brasil (Tracksource), optional update
 ```
-scripts/instalar.sh tsbrasil                      # compares the card's version with the website's
-scripts/instalar.sh tsbrasil --arquivo ~/Downloads/FILE.zip   # replaces it, after downloading
+bin/tripmap install tsbrasil                      # compares the card's version with the website's
+bin/tripmap install tsbrasil --file ~/Downloads/FILE.zip   # replaces it, after downloading
 ```
 TS-Brasil belongs to third parties (CC BY-NC-ND 2.5 BR licence) and is copied unmodified. The site asks you to
 accept the licence before downloading, so the download is manual:

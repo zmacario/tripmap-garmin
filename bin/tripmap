@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# tripmap: one command for everything, with English names and options.
+# The scripts in scripts/ still work on their own (with their Portuguese names and options).
+#   tripmap help
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+S="$ROOT/scripts"
+PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
+msg() { "$PY" -I "$S/i18n.py" "$@" 2>/dev/null || printf '%s\n' "$1"; }
+
+# English options -> the scripts' own options
+opcoes() {
+  local a
+  for a in "$@"; do
+    case "$a" in
+      --country) printf '%s\0' --pais ;;
+      --input) printf '%s\0' --entrada ;;
+      --file) printf '%s\0' --arquivo ;;
+      --check) printf '%s\0' --verificar ;;
+      --network) printf '%s\0' --rede ;;
+      --no-cnes) printf '%s\0' --sem-cnes ;;
+      --no-contours) printf '%s\0' --sem-curvas ;;
+      --no-drive) printf '%s\0' --sem-ida-volta ;;
+      *) printf '%s\0' "$a" ;;
+    esac
+  done
+}
+rodar() {  # rodar SCRIPT ARGS...: runs a script with the options translated
+  local s="$1"; shift
+  local args=()
+  if [ $# -gt 0 ]; then while IFS= read -r -d '' a; do args+=("$a"); done < <(opcoes "$@"); fi
+  case "$s" in *.py) exec "$PY" -I "$s" ${args[@]+"${args[@]}"};; esac
+  exec "$s" ${args[@]+"${args[@]}"}
+}
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  setup) rodar "$S/setup.sh" "$@" ;;
+  test) rodar "$ROOT/tests/teste_rapido.sh" "$@" ;;
+  base) rodar "$S/gerar_base.sh" "$@" ;;
+  trip|generate) rodar "$S/gerar_roteiro.sh" "$@" ;;
+  preview) rodar "$S/previa_basecamp.sh" "$@" ;;
+  install) rodar "$S/instalar.sh" "$@" ;;
+  search) rodar "$S/procurar.sh" "$@" ;;
+  check) rodar "$S/validar_pacote.py" "$@" ;;
+  sheet)   # regenerate only the emergency sheet of a trip already generated (a few seconds)
+    DIR="${1:-}"; [ -n "$DIR" ] && "$PY" -I "$S/trip.py" file "$DIR" > /dev/null 2>&1 || { msg cli.usage; exit 2; }
+    DIR="$(cd "$DIR" && pwd)"; WORK="${WORK:-$ROOT/work}"
+    W="$WORK/trips/$(basename "$DIR")"; [ -d "$W" ] || W="$WORK/roteiros/$(basename "$DIR")"
+    [ -d "$W" ] || { msg sh.run_first dir="$DIR" >&2; exit 1; }
+    # same language as the scripts (TRIPMAP_LANG, local settings or system language)
+    TRIPMAP_LANG=$(bash -c 'source "$1/scripts/lib.sh" > /dev/null 2>&1; printf %s "$TRIPMAP_LANG"' _ "$ROOT")
+    export TRIPMAP_LANG
+    CONTATOS="${CONTATOS:-$("$PY" -I "$S/trip.py" local "$ROOT" contacts)}"
+    MPLCONFIGDIR="$W/mpl" exec "$PY" -I "$S/ficha.py" "$DIR" "$W" "${HGT_DIR:-$ROOT/data/hgt}" "$CONTATOS" ;;
+  lang) bash -c 'source "$1/scripts/lib.sh" > /dev/null 2>&1; printf "%s\n" "$TRIPMAP_LANG"' _ "$ROOT" ;;
+  help|-h|--help) msg cli.usage ;;
+  *) msg cli.usage >&2; exit 2 ;;
+esac

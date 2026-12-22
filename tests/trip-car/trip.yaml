@@ -1,0 +1,12 @@
+# Test trip with the English field names (same as tests/roteiro-carro/roteiro.yaml): a road trip to a destination
+# (synthetic data of tests/amostra.osm)
+name: Viagem de carro a Vila Teste
+short_name: vila-teste
+type: car
+states: [RJ]
+margin_km: 2
+search_km: 10
+points:
+  - {name: Vila Teste, lat: -22.4597, lon: -43.0146}
+contours:
+  step: 20

@@ -14,6 +14,8 @@ from xml.sax.saxutils import quoteattr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import fontes  # noqa: E402
+import i18n  # noqa: E402
+T = i18n.t
 
 API = fontes.url("cnes")   # endereços em scripts/fontes.py
 UF = {"RO":11,"AC":12,"AM":13,"RR":14,"PA":15,"AP":16,"TO":17,"MA":21,"PI":22,"CE":23,"RN":24,"PB":25,"PE":26,"AL":27,"SE":28,"BA":29,
@@ -117,11 +119,11 @@ def main():
                 if a.bbox and not (a.bbox[0] <= lon <= a.bbox[2] and a.bbox[1] <= lat <= a.bbox[3]):
                     continue
                 no_osm(f, nid, r, tags, rot); nid += 1; n += 1
-            print(f"CNES {uf} tipo {tipo}: {len(rows)} ({'cache' if do_cache else 'API'})", file=sys.stderr)
+            print(T("cli.cnes_type", uf=uf, kind=tipo, n=len(rows), origin=T("cli.cached") if do_cache else "API"), file=sys.stderr)
     for arq in (f, fu):
         if arq:
             arq.write("</osm>\n"); arq.close()
-    print(f"CNES: {n} POIs gravados em {a.saida}" + (f"; {n_uf} hospitais/PS das UFs em {a.saida_ufs}" if fu else ""),
+    print(T("cli.cnes_done", n=n, file=a.saida) + (T("cli.cnes_states", n=n_uf, file=a.saida_ufs) if fu else ""),
           file=sys.stderr)
 
 

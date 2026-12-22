@@ -13,7 +13,7 @@ falhas=0
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   case "$f" in
-    *.local.env|*.env.local|contatos*|*.gpx|*.GPX|*.img|*.gmap|*.pdf|*.zip|*.pbf|backup/*|*/saida/*|roteiros/*/gpx-origem/*)
+    *.local.env|*.env.local|contatos*|*.gpx|*.GPX|*.img|*.gmap|*.pdf|*.zip|*.pbf|backup/*|*/saida/*|*/output/*|*/gpx-origem/*|*/source-gpx/*|contacts*.env|home*.env)
       echo "BLOQUEADO (tipo proibido): $f"; falhas=$((falhas+1)); continue;;
   esac
   if [[ -f "$f" ]]; then
