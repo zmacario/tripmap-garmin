@@ -59,9 +59,17 @@ that already has `saida/` keeps writing there.
        network through the points in order;
      - a source GPX (e.g. downloaded by the user from Wikiloc) in `trips/DIR/source-gpx/*.gpx` [gpx-origem]: it
        becomes the main track.
+   - `route: out-and-back` [percurso: ida-e-volta] (back the same way: the drive back leaves from the trailhead),
+     `route: traverse` [travessia] (ends somewhere else: the drive back leaves from the end of the trail) or
+     `route: loop` [circuito]. Always write it for a hike: without it the script guesses from the distance
+     between the ends of the track, and a one-way track to a summit or lake looks like a traverse.
    - optional `contours: {step: 10}` [curvas: {passo}] (contour step), `start:` [partida] (start; otherwise the
-     drive starts from home).
-4. **Show the proposal to the user and wait for confirmation** before generating (points, segment, type, radii).
+     drive starts from home). When the user sleeps near the trail (hotel, town), use that place as `start`.
+4. **Show the proposal to the user and wait for confirmation** before generating (points, segment, type, route
+   out-and-back/traverse, start of the drive, radii). Also say in which language the sheet and the names on the
+   device will come out (`bin/tripmap lang`); if that is not the language the user writes in, offer to generate
+   in theirs (`TRIPMAP_LANG=pt-BR bin/tripmap trip ...`, or `es`/`en`) and tell them how to fix it for good
+   (`TRIPMAP_LANG` in `home.local.env`, which they edit themselves).
 
 ## 2. Base map
 `bin/tripmap trip` warns if the base map of the trip's country does not exist or is older than `BASE_MAX_DIAS`
@@ -75,7 +83,7 @@ TS-Brasil (opaque, 25); `bin/tripmap test` requires this.
 bin/tripmap test                         # first, if you changed scripts
 bin/tripmap trip trips/YYYY-MM-DD_short-name
 ```
-Run it in the background (it can take 2 to 30 min). Options: `--no-cnes`, `--no-contours`, `--no-drive`,
+Run it in the background (it can take 2 to 30 min) and wait for it to finish before answering. Options: `--no-cnes`, `--no-contours`, `--no-drive`,
 `--input FILE.osm.pbf`. Output in `trips/DIR/output/` (`saida/` in an older trip): `<name>_mapa.img`, `<name>_curvas.img`,
 `<name>_rota.gpx`, `<name>_ida_volta.gpx`, `<name>_ficha.pdf` (emergency sheet), `relatorio.txt` (report). Read
 `relatorio.txt` (counts, warnings, names on the device and families) and report only numbers and warnings,
@@ -88,6 +96,12 @@ when there is no start and no home.
 
 To regenerate only the sheet (e.g. in another language), on a trip already generated:
 `TRIPMAP_LANG=en bin/tripmap sheet trips/DIR` (a few seconds).
+
+**Warnings in the report** (`aviso:` lines) go to the user in plain words, above all: no drive route
+(`drive there and back not generated`), a drive found only with a wide margin (check the route), a trip treated as
+a traverse (if they come back the same way, add `route: out-and-back` and generate again), nearest hospital far
+away, no escape route. Do not work around a failed step with your own scripts: say what failed and offer a fix in
+the repository.
 
 **Failed sources:** if the report ends with `fontes_com_falha:` greater than 0, tell the user, prominently,
 which source failed (name, package, address, error) and what was used instead (cache, next source, OSM): the

@@ -145,8 +145,9 @@ if [ -n "$BASE_IMG" ]; then
   BASE_ROTULO=$(sed -n 's/^nome_no_aparelho: *//p' "${BASE_IMG%.img}.txt" 2>/dev/null | head -1)
   [ -n "$BASE_ROTULO" ] || BASE_ROTULO="$NOME_MAPA Base"
 fi
-printf 'roteiro_mapa: %s - Roteiro\ncurvas_mapa: %s - Curvas\nbase_mapa: %s\nfamilia_roteiro: %s\n' \
-  "$NOME_MAPA_R" "$NOME_MAPA_R" "$BASE_ROTULO" "$F0" > "$W/mapas.txt"
+# Os mesmos nomes que compilar grava nos .img (no idioma do usuário: "Roteiro"/"Trip"/"Ruta")
+printf 'roteiro_mapa: %s - %s\ncurvas_mapa: %s - %s\nbase_mapa: %s\nfamilia_roteiro: %s\n' \
+  "$NOME_MAPA_R" "$(msg cli.label_trip)" "$NOME_MAPA_R" "$(msg cli.label_contours)" "$BASE_ROTULO" "$F0" > "$W/mapas.txt"
 ROTULO_MAPA="$NOME_MAPA_R - $(msg cli.label_trip)" compilar "Roteiro" "$W/entrada.osm.pbf" "$FAMILY_ID_ROTEIRO" "$EST/base" "$S/${NOME}_mapa.img" \
   --route --index --drive-on="$MAO" --name-tag-list="$TAGS_NOME" \
   --poi-address --add-pois-to-areas --remove-short-arcs --reduce-point-density=4 --merge-lines \
@@ -218,9 +219,10 @@ else log "$(msg warn)$(msg sh.no_border)"
 POSTOS="$POSTOS" SAUDE_LONGE="$SAUDE_LONGE" PAIS_AREA="$PAIS_AREA" "$PY" -I "$RT" gpx "$DIR" "$W" "$W/feicoes.geojsonseq" ${CNES_OSM:+"$CNES_OSM"}
 
 # Ida e volta de carro (falha não derruba o roteiro; sem coordenadas de partida, só avisa)
+rm -f "$W/ida_volta.txt" "$W/ida_volta.json"   # nunca relatar a ida e volta de uma geração anterior
 if [ "$SEM_IDA_VOLTA" = 0 ]; then
   "$PY" -I "$ROOT/scripts/ida_volta.py" "$DIR" "$W" "$ENTRADA" "$CASA" ${CNES_UFS:+"$CNES_UFS"} \
-    || log "$(msg warn)$(msg sh.no_drive)"
+    || { log "$(msg warn)$(msg sh.no_drive)"; echo "aviso: $(msg sh.no_drive)" >> "$W/ida_volta.txt"; }
 fi
 
 # Ficha de emergência em PDF (dados pessoais: o console só mostra contagens). Falha da ficha não derruba o roteiro.

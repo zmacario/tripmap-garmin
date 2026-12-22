@@ -101,6 +101,9 @@ iv:
   the_trail_end: el final del sendero
   no_path: no hay camino en auto entre la partida y el inicio del sendero en el recorte
   no_path_back: no hay camino en auto entre el final del sendero y la partida; solo se generó la ida
+  retry: "{why} hasta {km} km de la partida y del sendero; probando de nuevo con {km2} km"
+  wide_margin: "el camino en auto solo apareció con {km} km de margen alrededor de la partida y del sendero (desvío largo o frontera): revise la ruta antes de salir"
+  assumed_traverse: "el sendero termina a {km} km de donde empieza, así que la vuelta en auto sale del final del sendero (travesía). Si vuelve por el mismo camino, ponga route: out-and-back en trip.yaml"
   gpx_name: "Ida y vuelta: {name}"
   start_desc: partida de la ida y vuelta
   dest_desc: "km {km} de la ida; {what}"
@@ -139,6 +142,8 @@ sources:
   health_incomplete: " Hospitales y teléfonos pueden estar incompletos: ante la duda, llame a los números de arriba."
   only_osm: solo OpenStreetMap
   area_from_osm: nombre del área desde OpenStreetMap
+  cache_days: "caché de hace {n} día(s)"
+  cache_month: "caché de {m}"
   no_same_country: sin preferencia por el mismo país
   contours_90m: "curvas de {src} (90 m)"
 
@@ -374,6 +379,7 @@ sheet:
     from_home: desde casa
     from_place: "desde {place}"
     home: casa
+    no_drive: "no generada: no se encontró camino en auto en OpenStreetMap. Planifique el trayecto y revise las rutas antes de salir"
     drive: "{km} km en auto {frm}"
     to_trailhead: " al inicio del sendero"
     each_way: " cada sentido"

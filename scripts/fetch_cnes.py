@@ -131,5 +131,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as e:   # API fora do ar ou resposta em outro formato: o roteiro segue com o OSM
-        fontes.registrar("cnes", e, "só OpenStreetMap")
+        fontes.registrar("cnes", e, T("sources.only_osm"))
         raise

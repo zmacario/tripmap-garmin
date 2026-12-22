@@ -101,6 +101,9 @@ iv:
   the_trail_end: o fim da trilha
   no_path: não há caminho de carro entre a partida e o início da trilha no recorte
   no_path_back: não há caminho de carro entre o fim da trilha e a partida; só a ida foi gerada
+  retry: "{why} até {km} km da partida e da trilha; tentando de novo com {km2} km"
+  wide_margin: "o caminho de carro só apareceu com {km} km de folga em volta da partida e da trilha (desvio longo ou fronteira): confira a rota antes de sair"
+  assumed_traverse: "a trilha termina a {km} km de onde começa, então a volta de carro sai do fim da trilha (travessia). Se você volta pelo mesmo caminho, ponha route: out-and-back no trip.yaml"
   gpx_name: "Ida e volta: {name}"
   start_desc: partida da ida e volta
   dest_desc: "km {km} da ida; {what}"
@@ -139,6 +142,8 @@ sources:
   health_incomplete: " Hospitais e telefones podem estar incompletos: na dúvida, ligue para os números acima."
   only_osm: só OpenStreetMap
   area_from_osm: nome da área pelo OpenStreetMap
+  cache_days: "cache de {n} dia(s) atrás"
+  cache_month: "cache de {m}"
   no_same_country: sem preferência pelo mesmo país
   contours_90m: "curvas do {src} (90 m)"
 
@@ -374,6 +379,7 @@ sheet:
     from_home: de casa
     from_place: "de {place}"
     home: casa
+    no_drive: "não gerada: nenhum caminho de carro encontrado no OpenStreetMap. Planeje o trajeto e confira as estradas antes de sair"
     drive: "{km} km de carro {frm}"
     to_trailhead: " ao início da trilha"
     each_way: " cada sentido"

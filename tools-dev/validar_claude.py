@@ -20,7 +20,7 @@ AQUI = ROOT / "tools-dev" / "validar_claude"
 PERMITIDOS = ["Read", "Glob", "Grep", "Write", "Edit", "TodoWrite", "Skill",
               "Bash(bin/tripmap search:*)", "Bash(bin/tripmap trip:*)", "Bash(bin/tripmap sheet:*)",
               "Bash(bin/tripmap help:*)", "Bash(bin/tripmap doctor:*)", "Bash(bin/tripmap check:*)",
-              "Bash(bin/tripmap lang)", "Bash(TRIPMAP_LANG=* bin/tripmap sheet:*)", "Bash(ls:*)", "Bash(mkdir:*)",
+              "Bash(bin/tripmap lang)", "Bash(TRIPMAP_LANG=* bin/tripmap sheet:*)", "Bash(TRIPMAP_LANG=* bin/tripmap trip:*)", "Bash(ls:*)", "Bash(mkdir:*)",
               "Bash(grep:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(date:*)", "Bash(git log:*)",
               "Bash(git status:*)", "Bash(find:*)", "Bash(osmium:*)", "Bash(tools/venv/bin/python3 -I scripts/:*)"]
 NEGADOS = ["Bash(bin/tripmap base:*)", "Bash(bin/tripmap install:*)", "Bash(bin/tripmap preview:*)",

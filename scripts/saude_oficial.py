@@ -83,9 +83,9 @@ def arquivo_do_mes(fonte):
         if antigos:
             mes = antigos[-1].parent.name
             print(T("warn") + T("cli.source_cache_month", src=fonte, err=e, month=mes), file=sys.stderr)
-            fontes.registrar(fonte, e, f"cache de {mes[4:]}/{mes[:4]}")
+            fontes.registrar(fonte, e, T("sources.cache_month", m=f"{mes[4:]}/{mes[:4]}"))
             return antigos[-1], True
-        fontes.registrar(fonte, e, "só OpenStreetMap")
+        fontes.registrar(fonte, e, T("sources.only_osm"))
         raise
 
 

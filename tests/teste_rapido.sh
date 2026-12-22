@@ -130,6 +130,10 @@ grep -q "<name>POSTO Posto Teste</name>" "$IV" || { echo "FALHA: ida e volta sem
 grep -q "ÚLTIMO POSTO antes do fim do asfalto" "$IV" || { echo "FALHA: ida e volta sem o último posto antes da terra"; exit 1; }
 grep -q "^base_idade_dias: 0" "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem a idade do mapa base"; exit 1; }
 grep -q "^ida_volta_km: " "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem a ida e volta"; exit 1; }
+# A ficha manda ativar no aparelho os mesmos nomes que estão nos .img (no idioma do usuário)
+nomes_img=$(sed -n 's/^nome_no_aparelho: //p' "$R/saida/relatorio.txt" | sort | tr '\n' ';')
+nomes_ficha=$(sed -nE 's/^(roteiro|curvas)_mapa: //p' "$WORK/trips/$(basename "$R")/mapas.txt" | sort | tr '\n' ';')
+[ -n "$nomes_img" ] && [ "$nomes_img" = "$nomes_ficha" ] || { echo "FALHA: ficha com nomes do aparelho diferentes dos mapas ($nomes_ficha / $nomes_img)"; exit 1; }
 grep -qE "44891|99487" "$T/roteiro.log" "$R/saida/relatorio.txt" && { echo "FALHA: coordenadas da casa no log"; exit 1; }
 "$ROOT/scripts/instalar.sh" roteiro "$R" "$T/aparelho"
 [ -f "$T/aparelho/Garmin/GPX/morro-teste_ida_volta.gpx" ] || { echo "FALHA: instalação sem a ida e volta"; exit 1; }

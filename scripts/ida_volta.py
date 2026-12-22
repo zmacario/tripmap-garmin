@@ -33,9 +33,13 @@ VELOCIDADE = {"motorway": 100, "trunk": 80, "primary": 65, "secondary": 55, "ter
               "residential": 25, "living_street": 10, "service": 15, "track": 12}
 SO_NAS_PONTAS = {"service", "track"}   # só perto da partida e do destino
 TRAVESSIA_KM = 2.0    # fim da trilha a mais disso do início: volta sai do fim (travessia)
+# percurso: do trip.yaml (trip.py traduz route: out-and-back/traverse/loop). Sem o campo, a distância decide e avisa.
+PERCURSO_VOLTA_IGUAL = {"ida-e-volta", "circuito"}
+PERCURSO_TRAVESSIA = {"travessia"}
 PONTAS_KM = 3.0
 SEM_ASFALTO = {"unpaved", "dirt", "gravel", "ground", "earth", "sand", "mud", "grass", "fine_gravel", "compacted"}
 MARGEM_KM = 15
+MARGENS_KM = (15, 60, 150)   # sem caminho no recorte, tenta de novo com mais folga (estrada que dá a volta, fronteira)
 MAX_PONTOS = 5000
 
 
@@ -81,8 +85,9 @@ def geojsonseq(arq):
                 yield json.loads(linha)
 
 
-def main(d, work, entrada, casa_env, cnes=None):
+def main(d, work, entrada, casa_env, cnes=None, margem=MARGENS_KM[0]):
     t0 = time.time()
+    aviso_percurso = []
     d, work = Path(d), Path(work)
     r = trip.ler(d)
     nome = r["nome_curto"]
@@ -107,14 +112,24 @@ def main(d, work, entrada, casa_env, cnes=None):
     fim = None
     if arq_trac.exists():
         c1 = trac["coordinates"][-1] if trac["type"] == "LineString" else trac["coordinates"][-1][-1]
-        if km_entre(c0[0], c0[1], c1[0], c1[1]) > TRAVESSIA_KM:
+        percurso = str(r.get("percurso") or "").strip().lower()
+        km_fim = km_entre(c0[0], c0[1], c1[0], c1[1])
+        if km_fim > TRAVESSIA_KM and percurso not in PERCURSO_VOLTA_IGUAL:
+            if percurso not in PERCURSO_TRAVESSIA and margem == MARGENS_KM[0]:
+                aviso_percurso.append(T("iv.assumed_traverse", km=f"{km_fim:.1f}"))
             ult = r["pontos"][min(r.get("trilha", {}).get("trecho", [0, len(r["pontos"]) - 1])[1], len(r["pontos"]) - 1)]
             fim = {"nome": ult["nome"], "lon": c1[0], "lat": c1[1]}
     extremos = [partida, destino] + ([fim] if fim else [])
+    proxima = next((m for m in MARGENS_KM if m > margem), None)
+
+    def de_novo(motivo):
+        """Sem caminho neste recorte: mais folga (a estrada pode dar a volta ou cruzar a fronteira longe)."""
+        print(T("iv.retry", why=motivo, km=margem, km2=proxima), file=sys.stderr)
+        return main(d, work, entrada, casa_env, cnes, margem=proxima)
 
     # Recorte e filtros
     lat_m = (partida["lat"] + destino["lat"]) / 2
-    dlat, dlon = MARGEM_KM / 110.6, MARGEM_KM / (111.3 * math.cos(math.radians(lat_m)))
+    dlat, dlon = margem / 110.6, margem / (111.3 * math.cos(math.radians(lat_m)))
     bb = (min(q["lon"] for q in extremos) - dlon, min(q["lat"] for q in extremos) - dlat,
           max(q["lon"] for q in extremos) + dlon, max(q["lat"] for q in extremos) + dlat)
     w = work / "ida_volta"; w.mkdir(exist_ok=True)
@@ -152,12 +167,14 @@ def main(d, work, entrada, casa_env, cnes=None):
             if s <= 0:
                 ori.append(ib); dst.append(ia); peso.append(t); dist.append(km); sem_asf.append(unp)
     if not coords:
+        if proxima:
+            return de_novo(T("iv.no_roads"))
         print(T("warn") + T("iv.no_roads"), file=sys.stderr); sys.exit(4)
     n = len(coords)
     xy = np.array(coords)
     escala = math.cos(math.radians(lat_m))
     arvore = cKDTree(np.c_[xy[:, 0] * escala, xy[:, 1]])
-    avisos = []
+    avisos = list(aviso_percurso)
     def prender(q, rot):
         dd, i = arvore.query([q["lon"] * escala, q["lat"]])
         km = km_entre(q["lon"], q["lat"], coords[i][0], coords[i][1])
@@ -297,12 +314,18 @@ def main(d, work, entrada, casa_env, cnes=None):
 
     ida = percorrer(i_ori, i_dst)
     if ida is None:
+        if proxima:
+            return de_novo(T("iv.no_path"))
         print(T("warn") + T("iv.no_path"), file=sys.stderr); sys.exit(4)
     vol = None
     if fim:
         vol = percorrer(i_fim, i_ori, volta=True)
+        if vol is None and proxima:
+            return de_novo(T("iv.no_path_back"))
         if vol is None:
             avisos.append(T("iv.no_path_back"))
+    if margem > MARGENS_KM[0]:
+        avisos.append(T("iv.wide_margin", km=margem))
 
     # Estacionamento/portaria final, do GPX da trilha
     finais = []

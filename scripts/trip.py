@@ -30,12 +30,16 @@ LOCAIS = {"home": ("home.local.env", "casa.local.env"), "contacts": ("contacts.l
 CHAVES = {
     "": {"name": "nome", "short_name": "nome_curto", "map_name": "nome_mapa", "type": "tipo", "states": "ufs",
          "margin_km": "margem_km", "search_km": "busca_km", "points": "pontos", "trail": "trilha",
-         "contours": "curvas", "start": "partida"},
+         "contours": "curvas", "start": "partida", "route": "percurso"},
     "pontos": {"name": "nome"},
     "partida": {"name": "nome"},
     "trilha": {"names": "nomes", "segment": "trecho", "network": "rede", "osm_relations": "osm_relacoes"},
     "curvas": {"step": "passo"},
 }
+# route / percurso: out-and-back (back the same way), traverse (ends elsewhere), loop (ends at the start)
+PERCURSOS = {"out-and-back": "ida-e-volta", "out_and_back": "ida-e-volta", "ida-y-vuelta": "ida-e-volta",
+             "ida e volta": "ida-e-volta", "traverse": "travessia", "travesia": "travessia", "loop": "circuito",
+             "circuit": "circuito"}
 TIPOS = {"car": "carro", "road": "carro", "road_trip": "carro", "hiking": "trekking", "hike": "trekking"}
 # English variables of the local settings -> internal ones
 VARS = {"HOME_LAT": "CASA_LAT", "HOME_LON": "CASA_LON", "HOLDER_NAME": "TITULAR_NOME",
@@ -95,6 +99,9 @@ def normalizar(r):
     r = _normalizar(r or {})
     if isinstance(r.get("tipo"), str):
         r["tipo"] = TIPOS.get(r["tipo"].strip().lower(), r["tipo"])
+    if isinstance(r.get("percurso"), str):
+        p = r["percurso"].strip().lower()
+        r["percurso"] = PERCURSOS.get(p, p)
     return r
 
 

@@ -1572,6 +1572,9 @@ def main(d, work, hgt_dir, contatos=None):
     if extra_:
         FONTE_SAUDE += ", ".join(extra_) + ", "
     iv_arq = work / "ida_volta.json"
+    ivt_arq = work / "ida_volta.txt"   # sem o .json, mas com o .txt: a ida e volta foi tentada e falhou
+    if not iv_arq.exists() and ivt_arq.exists():
+        resumo["ida_volta"] = t("sheet.sum.no_drive")
     if iv_arq.exists():
         iv = json.loads(iv_arq.read_text(encoding="utf-8")); resumo["iv"] = iv
         hm = lambda mi: "{}h{:02d}".format(*divmod(int(mi), 60))

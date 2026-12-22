@@ -101,6 +101,9 @@ iv:
   the_trail_end: the end of the trail
   no_path: no driving route between the start and the trailhead in the cut area
   no_path_back: no driving route between the end of the trail and the start; only the way out was generated
+  retry: "{why} within {km} km of the start and the trail; trying again with {km2} km"
+  wide_margin: "the drive was found only with a {km} km margin around the start and the trail (long detour or border crossing): check the route before you go"
+  assumed_traverse: "the trail ends {km} km from where it starts, so the drive back starts from the end of the trail (traverse). If you come back the same way, put route: out-and-back in trip.yaml"
   gpx_name: "Drive there and back: {name}"
   start_desc: start of the drive
   dest_desc: "km {km} of the way out; {what}"
@@ -139,6 +142,8 @@ sources:
   health_incomplete: " Hospitals and phone numbers may be incomplete: if in doubt, call the numbers above."
   only_osm: OpenStreetMap only
   area_from_osm: area name from OpenStreetMap
+  cache_days: "cache from {n} day(s) ago"
+  cache_month: "cache from {m}"
   no_same_country: no same-country preference
   contours_90m: "contours from {src} (90 m)"
 
@@ -374,6 +379,7 @@ sheet:
     from_home: from home
     from_place: "from {place}"
     home: home
+    no_drive: "not generated: no driving route found in OpenStreetMap. Plan the drive and check the roads before you go"
     drive: "{km} km by car {frm}"
     to_trailhead: " to the trailhead"
     each_way: " each way"

@@ -314,7 +314,7 @@ def consultar(fonte, bbox):
         if areas is None:
             raise
         print(t("warn") + t("cli.source_cache_days", src=fonte, err=str(e)[:80], days=f"{idade:.0f}"), file=sys.stderr)
-        fontes.registrar(fonte, e, f"cache de {idade:.0f} dia(s)")
+        fontes.registrar(fonte, e, t("sources.cache_days", n=f"{idade:.0f}"))
         return areas, f"cache antigo, {idade:.0f} dia(s)"
     gravar_cache(fonte, bbox, novas)
     return novas, "servidor"
@@ -347,7 +347,7 @@ def main(fonte, arq_tracado, saida, arq_feicoes=None):
         areas, origem = (osm(arq_feicoes, alvo), "extrato") if fonte == "osm" else consultar(fonte, alvo.bounds)
     except Exception as e:
         if fonte != "osm":
-            fontes.registrar(fonte, e, "nome da área pelo OpenStreetMap")
+            fontes.registrar(fonte, e, t("sources.area_from_osm"))
         sys.exit(t("cli.source_no_cache", src=fonte, err=f"{type(e).__name__}: {str(e)[:120]}"))
     feats, vistos = [], set()
     for nome, cat, g in areas:

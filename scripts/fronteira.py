@@ -35,7 +35,7 @@ def main():
                 dados = r.read()
             json.loads(dados)                      # só grava se for JSON válido
         except Exception as e:
-            fontes.registrar("natural_earth", e, "sem preferência pelo mesmo país")
+            fontes.registrar("natural_earth", e, T("sources.no_same_country"))
             raise
         tmp = arq.with_suffix(".tmp"); tmp.write_bytes(dados); tmp.replace(arq)
     iso = a.iso2.upper()
