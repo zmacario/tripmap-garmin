@@ -24,6 +24,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_relevo.py" > /dev/null
 "$PY" -I "$ROOT/tests/teste_rede.py"
 "$PY" -I "$ROOT/tests/teste_acesso.py"
+"$PY" -I "$ROOT/tests/teste_saidas.py"
 "$PY" -I "$ROOT/tests/teste_saude_oficial.py"
 "$PY" -I "$ROOT/tests/teste_areas.py"
 "$PY" -I "$ROOT/tests/teste_saude_longe.py"
