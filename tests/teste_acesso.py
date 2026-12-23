@@ -160,6 +160,11 @@ with tempfile.TemporaryDirectory() as tmp:
     NOS[7] = P
     osm(t, via_g={"access": "customers"}, cidade=True); *_, out = gerar(t, so_acesso=True, partida=None)
     assert "conferi a partir de Vila" in out and "só para clientes" in out and "car_stop" in out, out
+    # O traçado começa por 2 km de estrada: avisa que talvez dê para ir de carro; com car_stop, não
+    osm(t); curto = ((G, "Portao"), (M, "Morro"))
+    g_pe = gpx([(G, M, 4)])
+    assert "talvez passe" in gerar(t, gpx=g_pe, pontos=curto)[3]
+    assert "talvez passe" not in gerar(t, CS, gpx=g_pe, pontos=curto)[3]
     # car_stop mal escrito para com mensagem clara
     (t / "trip/trip.yaml").write_text("name: T\nshort_name: t\npoints: [{name: A, lat: -22.5, lon: -42.96}]\ncar_stop: Portao\n")
     p = subprocess.run([sys.executable, "-I", str(RAIZ / "scripts/roteiro.py"), "bbox", str(t / "trip")], capture_output=True, text=True)

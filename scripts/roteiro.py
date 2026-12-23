@@ -240,7 +240,7 @@ NA_TRILHA_KM = 0.15       # o carro parado a até isso do traçado está "na tri
 VIAS_CAMINHADA = ("path", "footway", "track", "bridleway", "steps", "secondary") + VIAS_LIGACAO
 GPX_CARRO_KMH = 18        # mais rápido que isso por JANELA_KM seguidos: não é caminhada
 JANELA_KM = 0.4
-ESTRADA_INICIO_KM = 1.0   # traçado que começa seguindo estrada por mais que isso: pergunta se é de carro
+ESTRADA_INICIO_KM = 0.5   # traçado que começa seguindo estrada por mais que isso: pergunta se é de carro
 
 
 def caminho_a_pe(arq_feicoes, a, b, ida, volta):

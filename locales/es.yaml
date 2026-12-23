@@ -77,7 +77,7 @@ trip:
   bad_car_stop: "trip.yaml: {field} necesita lat y lon numéricos, p. ej. {field}: {{name: Estacionamiento, lat: -22.46, lon: -43.01}}"
   car_not_cut: "la traza pasa por '{name}' (donde queda el auto), pero empezar o terminar ahí dejaría afuera un punto del viaje: la traza entera quedó como caminata; revise dónde queda el auto y el orden de los puntos"
   car_walk_straight: "la caminata entre '{name}' (donde queda el auto) y el sendero tiene {km} km en línea recta (sin camino en OSM): la distancia real puede ser mayor"
-  starts_on_road: "los primeros {km} km de la traza siguen un camino (o camino de tierra) abierto a autos y cuentan como caminata; si hace ese tramo en auto, diga dónde se detiene (car_stop en trip.yaml)"
+  starts_on_road: "los primeros {km} km de la traza siguen un camino (o camino de tierra) por donde quizá pase un auto (confirme si el acceso es libre) y cuentan como caminata; si hace ese tramo en auto, diga dónde se detiene (car_stop en trip.yaml)"
   gpx_driven: "los primeros {km} km del GPX se grabaron a velocidad de auto y todavía cuentan como caminata; el auto parece haberse detenido en {lat}, {lon} (confirme y póngalo en car_stop)"
   gpx_driven_end: "los últimos {km} km del GPX se grabaron a velocidad de auto y todavía cuentan como caminata; el auto parece haber salido de {lat}, {lon} (confirme y póngalo en car_stop, o car_stop_end en una travesía)"
   car_cut: "{km} km de la traza se hacen en auto y salieron de la caminata"

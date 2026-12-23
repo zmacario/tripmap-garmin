@@ -77,7 +77,7 @@ trip:
   bad_car_stop: "trip.yaml: {field} needs numeric lat and lon, e.g. {field}: {{name: Parking, lat: -22.46, lon: -43.01}}"
   car_not_cut: "the track passes by '{name}' (car stop), but starting or ending there would leave out a point of the trip: whole track kept as walking; check the car stop and the order of the points"
   car_walk_straight: "the walk between the car stop '{name}' and the trail has {km} km in a straight line (no path in OSM): the real distance may be longer"
-  starts_on_road: "the first {km} km of the track follow a road or dirt road open to cars and count as walking; if you drive there, say where the car stops (car_stop in trip.yaml)"
+  starts_on_road: "the first {km} km of the track follow a road or dirt road where a car may pass (check whether access is free) and count as walking; if you drive there, say where the car stops (car_stop in trip.yaml)"
   gpx_driven: "the first {km} km of the GPX were recorded at car speed and still count as walking; the car seems to have stopped at {lat}, {lon} (confirm and put it in car_stop)"
   gpx_driven_end: "the last {km} km of the GPX were recorded at car speed and still count as walking; the drive seems to have started at {lat}, {lon} (confirm and put it in car_stop, or car_stop_end in a traverse)"
   car_cut: "{km} km of the track are done by car and left the walking distance"
