@@ -29,6 +29,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_saude_longe.py"
 "$PY" -I "$ROOT/tests/teste_fronteira.py"
 "$PY" -I "$ROOT/tests/teste_fontes.py"
+"$PY" -I "$ROOT/tests/teste_links.py"
 "$PY" -I "$ROOT/tests/teste_idiomas.py"
 "$ROOT/tests/teste_plataforma.sh"
 # --lang em qualquer posição vale só nesta execução, acima do idioma das configurações

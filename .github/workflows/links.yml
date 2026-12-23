@@ -1,0 +1,22 @@
+# Verificação semanal dos endereços de que o plugin depende (scripts/verificar_links.py).
+# Quem inicia toda semana é uma tarefa agendada fora do GitHub, que também lê o resultado: o "schedule" do GitHub
+# só funciona na branch padrão. O teste fica verde mesmo com endereço ruim; o resultado está no resumo e no log.
+name: Links
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - "scripts/verificar_links.py"
+      - "scripts/fontes.py"
+      - "scripts/tools.lock"
+      - ".github/workflows/links.yml"
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -I scripts/verificar_links.py

@@ -3,8 +3,9 @@
 
 O catálogo (FONTES) diz, para cada id usado em regions/*/region.yaml (fontes.saude, fontes.areas_protegidas,
 fontes.relevo), o nome que aparece para o usuário, o país (vazio = global), o endereço do serviço e um endereço
-barato para testar se ele responde (scripts/validar_pacote.py --rede). Endereço mudou? Corrija aqui: os scripts
-que baixam os dados leem daqui.
+barato para testar se ele responde (scripts/validar_pacote.py --rede e, toda semana, scripts/verificar_links.py).
+"espera" diz o que a resposta precisa ter: um tipo de arquivo (zip, tif, json) ou um texto da página; sem isso, uma
+página de erro com código 200 passaria por boa. Endereço mudou? Corrija aqui: os scripts que baixam os dados leem daqui.
 
 Registro de falhas: gerar_roteiro.sh exporta FONTES_FALHAS (um arquivo .jsonl na pasta de trabalho) e
 FONTES_PACOTE. Cada script que cai numa reserva (cache antigo, fonte seguinte, OSM) chama registrar(). No fim, o
@@ -34,59 +35,59 @@ FONTES = {
     "cnes": {"nome": "CNES/DataSUS (Brasil)", "categoria": "saude", "pais": "BR",
              "url": "https://apidadosabertos.saude.gov.br/cnes/estabelecimentos",
              "teste": "https://apidadosabertos.saude.gov.br/cnes/estabelecimentos?codigo_uf=33&codigo_tipo_unidade=5&limit=1",
-             "script": "scripts/fetch_cnes.py"},
+             "espera": "json", "script": "scripts/fetch_cnes.py"},
     "deis_cl": {"nome": "DEIS/MINSAL (Chile)", "categoria": "saude", "pais": "CL",
                 "url": "https://datos.gob.cl/api/3/action/package_show?id=3bf4cf7c-f638-4735-9a01-f65faae4beca",
-                "script": "scripts/saude_oficial.py"},
+                "espera": "json", "script": "scripts/saude_oficial.py"},
     "refes_ar": {"nome": "REFES/SISA (Argentina)", "categoria": "saude", "pais": "AR",
                  "url": "https://sisa.msal.gov.ar/datos/descargas/georef/files/refes_georef.zip",
-                 "script": "scripts/saude_oficial.py"},
+                 "espera": "zip", "script": "scripts/saude_oficial.py"},
     "ipress_pe": {"nome": "IPRESS/SUSALUD (Perú)", "categoria": "saude", "pais": "PE",
                   "url": "https://www.datosabiertos.gob.pe/api/3/action/package_show?id=minsa-ipress",
-                  "script": "scripts/saude_oficial.py"},
+                  "espera": "json", "script": "scripts/saude_oficial.py"},
     "asse_uy": {"nome": "ASSE, unidades asistenciales (Uruguay)", "categoria": "saude", "pais": "UY",
                 "url": "https://catalogodatos.gub.uy/api/3/action/package_show?id=unidades-asistenciales-de-asse",
-                "script": "scripts/saude_oficial.py"},
+                "espera": "json", "script": "scripts/saude_oficial.py"},
     # --- áreas protegidas ---
     "curados": {"nome": "parques curados do pacote (dados/parques.yaml)", "categoria": "areas_protegidas", "pais": "",
                 "local": True, "script": "regions/<país>/dados/parques.yaml"},
     "snaspe_cl": {"nome": "SNASPE/CONAF (IDE SMA, Chile)", "categoria": "areas_protegidas", "pais": "CL",
                   "url": "https://ideserver.sma.gob.cl/arcgis/rest/services/IDE/Areas_proteccion_oficial2/MapServer/41/query",
                   "teste": "https://ideserver.sma.gob.cl/arcgis/rest/services/IDE/Areas_proteccion_oficial2/MapServer/41?f=json",
-                  "script": "scripts/areas_oficiais.py"},
+                  "espera": "json", "script": "scripts/areas_oficiais.py"},
     "ign_ar": {"nome": "IGN Argentina (áreas protegidas)", "categoria": "areas_protegidas", "pais": "AR",
                "url": "https://wms.ign.gob.ar/geoserver/ows",
                "teste": "https://wms.ign.gob.ar/geoserver/ows?service=WFS&version=1.1.0&request=DescribeFeatureType&typeName=ign:area_protegida",
-               "script": "scripts/areas_oficiais.py"},
+               "espera": "area_protegida", "script": "scripts/areas_oficiais.py"},
     "anp_pe": {"nome": "ANP do SERNANP (cópia de 2023 no ArcGIS Online do Banco Mundial)", "categoria": "areas_protegidas",
                "pais": "PE",
                "url": "https://services.arcgis.com/iQ1dY19aHwbSDYIF/ArcGIS/rest/services/Areas_naturales_protegidas/FeatureServer/0/query",
                "teste": "https://services.arcgis.com/iQ1dY19aHwbSDYIF/ArcGIS/rest/services/Areas_naturales_protegidas/FeatureServer/0?f=json",
-               "script": "scripts/areas_oficiais.py"},
+               "espera": "json", "script": "scripts/areas_oficiais.py"},
     "snap_uy": {"nome": "SNAP, Ministerio de Ambiente (Uruguay)", "categoria": "areas_protegidas", "pais": "UY",
                 "url": "https://www.ambiente.gub.uy/geoservicios/descargar-shape/c531?n=areas-protegidas-del-snap",
-                "script": "scripts/areas_oficiais.py"},
+                "espera": "zip", "script": "scripts/areas_oficiais.py"},
     "siam_py": {"nome": "SIAM/MADES, áreas silvestres protegidas (Paraguay)", "categoria": "areas_protegidas", "pais": "PY",
                 "url": "https://apps.mades.gov.py/siam/portal/indicadores/biodiversidad",
-                "script": "scripts/areas_oficiais.py"},
+                "espera": "/siam/portal/area-protegida/", "script": "scripts/areas_oficiais.py"},
     "sernap_bo": {"nome": "SERNAP, áreas protegidas nacionais (Bolivia), cópia da MapBiomas Bolivia", "categoria": "areas_protegidas",
                   "pais": "BO",
                   "url": "https://drive.google.com/uc?export=download&id=1vioHwxZu1rNhuhhNabrTUI4NtCm45U0v",
-                  "script": "scripts/areas_oficiais.py"},
+                  "espera": "zip", "script": "scripts/areas_oficiais.py"},
     # --- relevo ---
     "anadem": {"nome": "ANADEM v1 (ANA/UFRGS)", "categoria": "relevo", "pais": "",
                "url": "https://metadados.snirh.gov.br/files/anadem_v1_tiles/",
                "teste": "https://metadados.snirh.gov.br/files/anadem_v1_tiles/anadem_v1_23K.tif",
-               "script": "scripts/relevo.py"},
+               "espera": "tif", "script": "scripts/relevo.py"},
     "copernicus": {"nome": "Copernicus DEM GLO-30", "categoria": "relevo", "pais": "",
                    "url": "https://copernicus-dem-30m.s3.amazonaws.com/",
                    "teste": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S23_00_W044_00_DEM/"
                             "Copernicus_DSM_COG_10_S23_00_W044_00_DEM.tif",
-                   "script": "scripts/relevo.py"},
+                   "espera": "tif", "script": "scripts/relevo.py"},
     "view1": {"nome": "Viewfinder Panoramas 1\"", "categoria": "relevo", "pais": "",
-              "url": "http://viewfinderpanoramas.org/dem1/", "teste": "http://viewfinderpanoramas.org/dem3.html", "script": "pyhgtmap (tools/venv)"},
+              "url": "http://viewfinderpanoramas.org/dem1/", "teste": "http://viewfinderpanoramas.org/dem1/N46E007.zip", "espera": "zip", "script": "pyhgtmap (tools/venv)"},
     "view3": {"nome": "Viewfinder Panoramas 3\"", "categoria": "relevo", "pais": "",
-              "url": "http://viewfinderpanoramas.org/dem3/", "teste": "http://viewfinderpanoramas.org/dem3.html", "script": "pyhgtmap (tools/venv)"},
+              "url": "http://viewfinderpanoramas.org/dem3/", "teste": "http://viewfinderpanoramas.org/dem3/SF23.zip", "espera": "zip", "script": "pyhgtmap (tools/venv)"},
     "srtm1": {"nome": "NASA SRTM 1\" (Earthdata, com cadastro)", "categoria": "relevo", "pais": "",
               "url": "https://e4ftl01.cr.usgs.gov/MEASURES/SRTMGL1.003/", "script": "pyhgtmap (tools/venv)"},
     "srtm3": {"nome": "NASA SRTM 3\" (Earthdata, com cadastro)", "categoria": "relevo", "pais": "",
@@ -94,11 +95,11 @@ FONTES = {
     # --- base de todos os pacotes ---
     "osm": {"nome": "OpenStreetMap (extrato da Geofabrik)", "categoria": "", "pais": "",
             "url": "https://download.geofabrik.de/", "teste": "https://download.geofabrik.de/index-v1.json",
-            "script": "scripts/baixar_osm.sh"},
+            "espera": "json", "script": "scripts/baixar_osm.sh"},
     "natural_earth": {"nome": "Natural Earth (contorno dos países)", "categoria": "", "pais": "",
                       "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
                              "ne_10m_admin_0_countries.geojson",
-                      "script": "scripts/fronteira.py"},
+                      "espera": "json", "script": "scripts/fronteira.py"},
 }
 
 

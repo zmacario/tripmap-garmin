@@ -674,7 +674,6 @@ cli:
     park_dup: "{q}: id repetido"
     park_sources: "{q}: falta 'fontes' (enlaces públicos de donde vienen los datos)"
     park_coords: "{q}: '{name}' sin lat/lon válidos"
-    arcgis_error: "ArcGIS respondió con un error"
     net_ok: "  ok    {src}: {url}"
     net_fail: "  FALLA {src}: {url} ({err})"
     missing_file: "{name}: ERROR: {file} no existe"

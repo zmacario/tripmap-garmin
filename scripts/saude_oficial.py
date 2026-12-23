@@ -57,6 +57,21 @@ def baixar(url, destino, tries=4):
             time.sleep(2 ** i)
 
 
+def url_do_csv(fonte):
+    """Endereço atual do CSV de uma fonte publicada num portal CKAN (o portal troca o endereço a cada edição)."""
+    cfg = FONTES[fonte]
+    with urllib.request.urlopen(urllib.request.Request(cfg["ckan"], headers=UA), timeout=60) as r:
+        pkg = json.load(r)["result"]
+    if isinstance(pkg, list):          # DKAN (Peru) devolve uma lista com o pacote
+        pkg = pkg[0]
+    csvs = [x for x in pkg["resources"] if (x.get("format") or "").lower() == "csv" or x["url"].lower().endswith(".csv")]
+    if cfg.get("recurso"):
+        csvs = [x for x in csvs if (x.get("name") or "").strip().lower() == cfg["recurso"].lower()] or csvs
+    if not csvs:
+        raise RuntimeError("o pacote do CKAN não tem recurso CSV")
+    return max(csvs, key=lambda x: x.get("last_modified") or x.get("created") or "")["url"]
+
+
 def arquivo_do_mes(fonte):
     """Arquivo da fonte para este mês (baixa uma vez por mês; sem rede, usa o mais recente em cache)."""
     pasta = CACHE / fonte / date.today().strftime("%Y%m")
@@ -66,17 +81,7 @@ def arquivo_do_mes(fonte):
     cfg = FONTES[fonte]
     try:
         if "ckan" in cfg:
-            with urllib.request.urlopen(urllib.request.Request(cfg["ckan"], headers=UA), timeout=60) as r:
-                pkg = json.load(r)["result"]
-            if isinstance(pkg, list):          # DKAN (Peru) devolve uma lista com o pacote
-                pkg = pkg[0]
-            csvs = [x for x in pkg["resources"] if (x.get("format") or "").lower() == "csv" or x["url"].lower().endswith(".csv")]
-            if cfg.get("recurso"):
-                csvs = [x for x in csvs if (x.get("name") or "").strip().lower() == cfg["recurso"].lower()] or csvs
-            if not csvs:
-                raise RuntimeError("o pacote do CKAN não tem recurso CSV")
-            rec = max(csvs, key=lambda x: x.get("last_modified") or x.get("created") or "")
-            return baixar(rec["url"], pasta / "dados.csv"), False
+            return baixar(url_do_csv(fonte), pasta / "dados.csv"), False
         return baixar(cfg["url"], pasta / "dados.zip"), False
     except Exception as e:  # noqa: BLE001
         antigos = sorted((CACHE / fonte).glob("*/dados.*"))

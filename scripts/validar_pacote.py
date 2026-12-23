@@ -12,7 +12,6 @@ Formato do pacote: regions/README.md. Endereços das fontes: scripts/fontes.py.
 """
 import re
 import sys
-import urllib.request
 from pathlib import Path
 
 import yaml
@@ -20,6 +19,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
 import fontes  # noqa: E402
 import i18n  # noqa: E402
+import verificar_links  # noqa: E402
 T = i18n.t
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -169,16 +169,12 @@ def testar_rede(ids):
         u = c.get("teste") or c.get("url")
         if c.get("local") or not u:
             continue
-        try:
-            req = urllib.request.Request(u, headers={"User-Agent": "tripmap-garmin/0.2", "Range": "bytes=0-1023"})
-            with urllib.request.urlopen(req, timeout=45) as r:
-                corpo = r.read(2048)
-            if b'"error"' in corpo[:300] and b"arcgis" in u.encode():
-                raise RuntimeError(T("cli.val.arcgis_error"))
+        estado, motivo = verificar_links.sondar(u, c.get("espera"))
+        if estado == "ok":
             print(T("cli.val.net_ok", src=f, url=u))
-        except Exception as e:  # noqa: BLE001
-            print(T("cli.val.net_fail", src=f, url=u, err=fontes.limpar(e)))
-            ruins.append((f, str(e)))
+        else:
+            print(T("cli.val.net_fail", src=f, url=u, err=motivo))
+            ruins.append((f, motivo))
     return ruins
 
 

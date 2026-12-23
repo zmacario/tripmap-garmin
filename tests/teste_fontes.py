@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
+os.environ["TRIPMAP_LANG"] = "pt-BR"   # os textos conferidos abaixo estão em português
 sys.path.insert(0, str(RAIZ / "scripts"))
 import fontes  # noqa: E402
 import validar_pacote as vp  # noqa: E402

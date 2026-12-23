@@ -1,0 +1,54 @@
+# Testes automáticos: geram mapas de exemplo com dados fictícios e conferem tudo (tests/teste_rapido.sh).
+# Linux x64: a cada mudança. Mac Apple Silicon (macos-15) e Linux ARM: só quando pedido (Run workflow, "todos"),
+# porque o minuto de Mac custa dez vezes mais num repositório privado.
+# Os mapas gerados aqui não são guardados nem publicados.
+name: Testes
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      todos:
+        description: "Testar também em Mac Apple Silicon e Linux ARM"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  # O bash do macOS é o 3.2 e recusa construções que o do Linux aceita: a sintaxe é conferida aqui, sem gastar Mac
+  bash32:
+    name: Sintaxe no bash 3.2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          docker run --rm -v "$PWD:/r:ro" -w /r bash:3.2 bash -c '
+            r=0; for f in bin/tripmap scripts/*.sh tests/*.sh; do bash -n "$f" || r=1; done; exit $r'
+  completo:
+    name: Teste completo (${{ matrix.so }})
+    strategy:
+      fail-fast: false
+      matrix:
+        so: ${{ fromJSON(inputs.todos && '["ubuntu-24.04", "ubuntu-24.04-arm", "macos-15"]' || '["ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Programas do sistema (Linux; no Mac o setup usa o Homebrew)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq osmium-tool
+      - uses: actions/cache@v6
+        with:
+          path: tools
+          key: tools-${{ matrix.so }}-py312-${{ hashFiles('scripts/tools.lock', 'scripts/setup.sh') }}
+      - run: bin/tripmap setup
+      - run: bin/tripmap doctor
+      - run: bin/tripmap test

@@ -41,7 +41,7 @@ ATENÇÃO: o mapa foi gerado, mas estas fontes oficiais falharam e precisam de r
    tests/teste_privacidade.sh                                           # nada pessoal no commit
    tests/teste_rapido.sh                                                # se mexeu em scripts
    ```
-4. Abra o pull request para `develop`. O modelo traz a lista de conferências; o GitHub roda o validador e o
+4. Abra o pull request para `develop`. O modelo traz a lista de conferências; o GitHub roda o teste completo e o
    mantenedor revisa antes de aceitar.
 
 ### O que uma fonte oficial nova precisa ter
