@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 import matplotlib
+matplotlib.rcdefaults()   # a mesma letra em todo computador: ignora um matplotlibrc do sistema
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
@@ -269,18 +270,18 @@ def telefone(fig, x, y, tel, tam, larg):
     texto(fig, x, y, s, fontsize=tamanho_que_cabe(fig, s, tam, larg / 0.93, 6))
 
 
-def linhas_que_cabem(fig, s, tam, larg):
+def linhas_que_cabem(fig, s, tam, larg, peso="bold"):
     """Quebra s em linhas de largura larg, medida; uma palavra maior que a linha é partida."""
     linhas, atual = [], ""
     for pal in s.split():
-        while largura_texto(fig, pal, tam) > larg:
+        while largura_texto(fig, pal, tam, peso) > larg:
             k = len(pal)
-            while k > 1 and largura_texto(fig, pal[:k], tam) > larg:
+            while k > 1 and largura_texto(fig, pal[:k], tam, peso) > larg:
                 k -= 1
             if atual:
                 linhas.append(atual); atual = ""
             linhas.append(pal[:k]); pal = pal[k:]
-        if atual and largura_texto(fig, f"{atual} {pal}", tam) > larg:
+        if atual and largura_texto(fig, f"{atual} {pal}", tam, peso) > larg:
             linhas.append(atual); atual = pal
         else:
             atual = f"{atual} {pal}".strip()
@@ -429,11 +430,14 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
          if resumo.get("dec") else []) \
       + ([(atencao, resumo["obstaculos"])] if resumo.get("obstaculos") else []) \
       + ([(atencao, resumo["falhas"])] if resumo.get("falhas") else [])
-    import textwrap
     # coluna dos valores logo depois do rótulo mais largo (ex.: "Área protegida:"), medido em negrito
     xv = max(0.20, 0.08 + max(largura_texto(fig, rot + ":", 9) for rot, _ in linhas) + 0.012)
-    cab = int(98 * (0.94 - xv) / (0.94 - 0.20))
-    quebrar = lambda val: textwrap.wrap(val, cab) or [""]
+    feitas = {}   # medir é lento, e cada linha é medida várias vezes na conta do espaço
+
+    def quebrar(val):
+        if val not in feitas:
+            feitas[val] = linhas_que_cabem(fig, val, 9, 0.945 - xv, "normal")
+        return feitas[val]
 
     # Pontos de apoio: 3 por grupo se couber, senão 2
     km_ = lambda p: 99 if p["km"] is None else p["km"]   # 0.0 km (na própria trilha) é o mais perto, não "sem distância"
@@ -532,20 +536,25 @@ def sem_acento_(s):
     return "".join(c for c in unicodedata.normalize("NFD", s or "") if unicodedata.category(c) != "Mn").lower()
 
 
-def largura_texto(fig, s, tam):
-    """Largura do texto em negrito, em fração da largura da página."""
-    t = fig.text(0, 0, s, fontsize=tam, weight="bold")
+def largura_texto(fig, s, tam, peso="bold"):
+    """Largura do texto (em negrito, salvo pedido), em fração da largura da página."""
+    t = fig.text(0, 0, s, fontsize=tam, weight=peso)
     w = t.get_window_extent(fig.canvas.get_renderer()).width / (fig.dpi * fig.get_figwidth())
     t.remove()
     return w
 
 
-def rodape(fig, s, largura=150):
-    """Rodapé em até três linhas, sem passar da margem."""
-    import textwrap
-    partes = textwrap.wrap(s, largura)[:3]
+def rodape(fig, s):
+    """Rodapé em até três linhas, sem passar da margem (letra menor se for preciso)."""
+    tam = 6.5
+    partes = linhas_que_cabem(fig, s, tam, 0.90, "normal")
+    while len(partes) > 3 and tam > 4.5:
+        tam -= 0.5
+        partes = linhas_que_cabem(fig, s, tam, 0.90, "normal")
     for k, p in enumerate(partes):
-        texto(fig, 0.06, 0.022 - 0.011 * k + (0.011 if len(partes) > 1 else 0), p, fontsize=6.5, color=CINZA)
+        texto(fig, 0.06, 0.022 - 0.011 * k + (0.011 if len(partes) > 1 else 0), p, fontsize=tam, color=CINZA)
+
+
 CREDITO_RELEVO = [t("sheet.relief") + " Viewfinder Panoramas"]   # trocado em main() pelo relevo realmente usado
 LARANJA = "#d9822b"
 
@@ -573,7 +582,6 @@ MARROM = "#5d4037"
 
 def pagina_parque(fig, y, pq):
     """Bloco do parque (regions/br/dados/parques.yaml): contatos, portarias, regras e de onde veio a informação."""
-    import textwrap
     y = faixa(fig, y, t("sheet.park.title", name=pq["nome"])[:70], MARROM)
     c_ = pq.get("contatos") or {}
     rot = {"administracao": t("sheet.park.adm"), "whatsapp": "WhatsApp", "email": "E-mail", "telefone": t("sheet.park.phone"),
@@ -592,7 +600,7 @@ def pagina_parque(fig, y, pq):
         if pt_.get("endereco"):
             texto(fig, 0.09, y, pt_["endereco"], fontsize=8.5, color=CINZA); y -= 0.017
     if pq.get("regras"):
-        for i, parte in enumerate(textwrap.wrap(t("sheet.park.rules") + pq["regras"], 110)):
+        for i, parte in enumerate(linhas_que_cabem(fig, t("sheet.park.rules") + pq["regras"], 8.5, 0.87)):
             texto(fig, 0.07, y, parte, fontsize=8.5, weight="bold" if i == 0 else "normal"); y -= 0.016
     fonte = t("sheet.park.verified", date=pq.get("verificado_em", "?"))
     if pq.get("confiabilidade"):
@@ -1132,7 +1140,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
         y -= 0.017
     if not hosp:
         texto(fig, 0.07, y, t("sheet.p2.no_hospital"), fontsize=8.5)
-    texto(fig, 0.06, 0.022, t("sheet.footer_osm") + (f", {FONTE_SAUDE[:-2]}." if FONTE_SAUDE else "."), fontsize=6.5, color=CINZA)
+    rodape(fig, t("sheet.footer_osm") + (f", {FONTE_SAUDE[:-2]}." if FONTE_SAUDE else "."))
     pdf.savefig(fig); plt.close(fig)
     return True
 
@@ -1400,9 +1408,9 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         texto(fig, 0.06, 0.075, t("sheet.p3.car_note"), fontsize=9, weight="bold", color=LARANJA)
     else:
         if not lista:
-            texto(fig, 0.06, 0.075, t("sheet.p3.no_water") + (
-                t("sheet.p3.nearest_water", km=f"{D(min(p['dist'] for p in agua))}") if agua else ""),
-                fontsize=9, weight="bold", color=AZUL)
+            s = t("sheet.p3.no_water") + (
+                t("sheet.p3.nearest_water", km=f"{D(min(p['dist'] for p in agua))}") if agua else "")
+            texto(fig, 0.06, 0.075, s, fontsize=tamanho_que_cabe(fig, s, 9, 0.88), weight="bold", color=AZUL)
         else:   # cabe na largura da página: quebra em até 2 linhas e, se ainda sobrar, manda para a tabela
             cab_ = t("sheet.p3.water_on_trail")
             itens = [cab_] + lista.split(" · ")
@@ -1522,8 +1530,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
         else:
             # o número do pacote do país: emergência geral, senão bombeiros (BR 193, PE 116, PY 132...)
             num_ = next((f"{t_} ({n_})" for chave in ("emerg", "bomb") for n_, t_ in EMERGENCIA if chave in sem_acento_(n_)), "")
-            import textwrap
-            for parte in textwrap.wrap(t("sheet.p4.no_escape") + (t("sheet.p4.call", num=num_) if num_ else "."), 105):
+            for parte in linhas_que_cabem(fig, t("sheet.p4.no_escape") + (t("sheet.p4.call", num=num_) if num_ else "."), 8, 0.87, "normal"):
                 texto(fig, 0.07, y, parte, fontsize=8, color=VERMELHO); y -= 0.016
         y -= 0.008
 
@@ -1551,8 +1558,8 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     if iv and iv.get("postos"):
         estrada = iv["postos"][-6:]
         ult = iv.get("ultimo_posto")
-        texto(fig, 0.07, y, t("sheet.p4.on_road_car" if carro else "sheet.p4.on_road", km=f"{iv['km']:.0f}", n=len(iv["postos"])),
-              fontsize=8, color=CINZA)
+        s_ = t("sheet.p4.on_road_car" if carro else "sheet.p4.on_road", km=f"{iv['km']:.0f}", n=len(iv["postos"]))
+        texto(fig, 0.07, y, s_, fontsize=tamanho_que_cabe(fig, s_, 8, 0.88 / 0.93, 6), color=CINZA)
         y -= 0.019
         for p in estrada:
             e_ult = bool(ult) and p["nome"] == ult["nome"] and p["km"] == ult["km"]

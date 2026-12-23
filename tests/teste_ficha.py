@@ -64,6 +64,7 @@ for local in ("en", "es"):
                 corpo = [(y, s, c) for y, va, s, c in pdf.textos if va == "top" and y > 0.034]
                 assert min(y for y, _, _ in corpo) >= ficha.PE_P1 - 0.001, (caso, min(corpo)[:2])
                 assert max(c.x1 for _, _, c in corpo) <= pdf.larg * 0.985, (caso, max((c.x1, s) for _, s, c in corpo))
+                assert max(c.x1 for _, _, _, c in pdf.textos) <= pdf.larg, (caso, "rodapé")
                 # contatos sempre na página 1
                 assert all(f"+00 000 000 000{i}" in p1 for i in range(1, n + 1)), caso
                 # texto médico: inteiro aqui, ou com aviso aqui e inteiro na última página
