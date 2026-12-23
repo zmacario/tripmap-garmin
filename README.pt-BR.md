@@ -13,10 +13,18 @@ computador monta:
 É um conjunto de programas de linha de comando, mais um plugin que permite fazer tudo conversando com o Claude Code. O
 projeto não distribui mapas: cada pessoa baixa os dados das fontes originais, para uso próprio.
 
-![Duas páginas da ficha de emergência do exemplo Morro do Açu, com contatos inventados](docs/images/ficha-morro-do-acu.png)
+![Prévia do exemplo Morro do Açu no BaseCamp: à esquerda o mapa com trilhas, cumes e nascentes, à direita as curvas de nível da mesma área](docs/images/basecamp-morro-do-acu.png)
 
-*Páginas 1 e 2 da ficha do [exemplo Morro do Açu](examples/out-and-back_morro-do-acu/trip.yaml), saindo do centro de
-Petrópolis. A pessoa e o contato são inventados. Dados do mapa © OpenStreetMap contributors.*
+*Prévia no Garmin BaseCamp do [exemplo Morro do Açu](examples/out-and-back_morro-do-acu/trip.yaml), da portaria do Bonfim
+aos Castelos do Açu. À esquerda, o mapa do roteiro: o tracejado marrom são as trilhas, e as linhas horizontais marcam o
+parque nacional. À direita, as curvas de nível da mesma área. O BaseCamp mostra um mapa por vez, e no aparelho os dois
+aparecem juntos. Dados do mapa © OpenStreetMap contributors; relevo ANADEM v1 (ANA/UFRGS) e Copernicus DEM GLO-30 (© DLR/Airbus,
+ESA).*
+
+![Três páginas da ficha de emergência do exemplo Morro do Açu, com contato inventado](docs/images/ficha-morro-do-acu.png)
+
+*Páginas 1 a 3 da ficha em PDF do mesmo exemplo, saindo do centro de Petrópolis: emergência, mapa da trilha com o perfil, e
+tabelas de água, fuga e combustível. A pessoa e o contato são inventados. Dados do mapa © OpenStreetMap contributors.*
 
 ## Antes de confiar no mapa
 

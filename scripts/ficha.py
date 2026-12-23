@@ -1502,9 +1502,9 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             texto(fig, 0.07, y, p["id"], fontsize=9.5, weight="bold", color=MARROM)
             texto(fig, 0.12, y, p["nome"][:28], fontsize=9.5)
             texto(fig, 0.37, y, onde, fontsize=9)
-            texto(fig, 0.56, y, (t("sheet.p4.curated") if p["verificado"] else t("sheet.p4.unverified")) + (t("sheet.p4.booking") if p["reserva"] else ""),
-                  fontsize=7.5, color="black" if p["verificado"] else VERMELHO)
-            texto(fig, 0.725, y, altura, fontsize=9)
+            sit = (t("sheet.p4.curated") if p["verificado"] else t("sheet.p4.unverified")) + (t("sheet.p4.booking") if p["reserva"] else "")
+            texto(fig, 0.55, y, sit, fontsize=tamanho_que_cabe(fig, sit, 7.5, 0.15 / 0.9, 5.5), color="black" if p["verificado"] else VERMELHO)
+            texto(fig, 0.705, y, altura, fontsize=9)
             texto(fig, 0.78, y, coord(p["lat"], p["lon"]), fontsize=8.5, family="DejaVu Sans Mono")
             y -= 0.019
         y -= 0.006
@@ -1575,7 +1575,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
     # O que não coube na página 1 (pagina_emergencia): dados médicos longos, apoio e linhas do percurso
     resto = resumo.get("resto_p1") or {}
     if any(resto.values()):
-        y = quebra(y - 0.012, 0.06)
+        y = quebra(y - 0.012, 0.16)   # o título nunca fica sozinho no fim da página
         texto(fig, 0.06, y, t("sheet.p4.from_p1"), fontsize=12, weight="bold"); y -= 0.026
     for rot, val in resto.get("medicos") or []:
         y = quebra(y, 0.04)

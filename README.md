@@ -12,10 +12,18 @@ Makes Garmin maps for one trip at a time. You describe a hike or a road trip, an
 It is a set of command-line scripts, plus a plugin that lets you do all of it by talking to Claude Code. It does not
 distribute maps: each person downloads the data from the original sources, for their own use.
 
-![Two pages of the emergency sheet for the Laguna 69 example, with made-up contact data](docs/images/sheet-laguna-69.png)
+![Preview of the Morro do Açu example in BaseCamp: on the left the map with trails, peaks and springs, on the right the contour lines of the same area](docs/images/basecamp-morro-do-acu.png)
 
-*Pages 1 and 3 of the sheet for the [Laguna 69 example](examples/out-and-back_laguna-69/trip.yaml). The person and the
-contact are made up. Map data © OpenStreetMap contributors.*
+*Preview in Garmin BaseCamp of the [Morro do Açu example](examples/out-and-back_morro-do-acu/trip.yaml), in Brazil. On the
+left, the trip map: brown dashes are trails, and the horizontal lines mark the national park. On the right, the contour
+lines of the same area. BaseCamp shows one map at a time; on the device you see both together. Map data © OpenStreetMap
+contributors; elevation ANADEM v1 (ANA/UFRGS) and Copernicus DEM GLO-30 (© DLR/Airbus, ESA).*
+
+![Three pages of the emergency sheet for the Laguna 69 example, with made-up contact data](docs/images/sheet-laguna-69.png)
+
+*Pages 1, 3 and 4 of the PDF sheet for the [Laguna 69 example](examples/out-and-back_laguna-69/trip.yaml), in Peru:
+emergency page, trail map with profile, and tables of water, escape routes and fuel. The person and the contact are made
+up. Map data © OpenStreetMap contributors.*
 
 ## Before you rely on it
 
