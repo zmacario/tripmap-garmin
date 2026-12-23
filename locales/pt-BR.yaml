@@ -47,6 +47,7 @@ gpx:
     carro: CARRO
     obstaculo: OBSTACULO
   obst:
+    customers: so clientes
     forbidden: proibido carro
     barrier: bloqueio
     gate_locked: portao fechado
@@ -109,12 +110,14 @@ trip:
   no_escapes: nenhuma rota de fuga (trilha do traçado até estrada) no OSM
 
 iv:
+  access_from_town: "Não consegui ler a partida do carro ({file} não existe, está vazio ou esta sessão não pode lê-lo, ex.: sandbox): conferi a partir de {name}, a cidade mais próxima. Para a chegada do carro isso basta."
   car_stop: onde o carro fica
   car_stop_end: onde o carro espera no fim
   the_car_stop: o ponto onde o carro fica
   the_car_stop_end: o ponto onde o carro espera no fim
   walk_not_counted: "{what} fica a {km} km da via de carro mais próxima no OSM, e essa caminhada não está na distância: diga onde o carro para (car_stop no trip.yaml)"
   obst:
+    customers: "via ou portão só para clientes (ex.: de pousada)"
     forbidden: via proibida para carros
     barrier: bloqueio por onde carro não passa
     gate_locked: portão marcado como fechado
@@ -138,7 +141,7 @@ iv:
   access_set: "Foi usado o car_stop do trip.yaml. O OSM pode estar desatualizado: vale o que o usuário sabe da estrada."
   start_name: Partida
   home_name: Casa
-  no_start: "sem coordenadas de partida (HOME_LAT e HOME_LON, ou CASA_LAT e CASA_LON, em {file}, ou start: no trip.yaml); ida e volta não gerada"
+  no_start: "sem coordenadas de partida (HOME_LAT e HOME_LON, ou CASA_LAT e CASA_LON, em {file}, ou start: no trip.yaml); ida e volta não gerada; se o arquivo está preenchido, esta sessão não conseguiu lê-lo (sandbox?): rode fora dele"
   no_roads: nenhuma via de carro no recorte; ida e volta não gerada
   far_from_road: "{what} fica a {km} km da via de carro mais próxima"
   the_start: a partida

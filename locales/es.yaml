@@ -47,6 +47,7 @@ gpx:
     carro: AUTO
     obstaculo: OBSTACULO
   obst:
+    customers: solo clientes
     forbidden: prohibido autos
     barrier: bloqueo
     gate_locked: porton cerrado
@@ -109,12 +110,14 @@ trip:
   no_escapes: ninguna ruta de escape (sendero del recorrido a un camino) en OSM
 
 iv:
+  access_from_town: "No pude leer la salida del auto ({file} no existe, está vacío o esta sesión no puede leerlo, p. ej. por un sandbox): revisé desde {name}, la ciudad más cercana. Para la llegada del auto eso basta."
   car_stop: donde queda el auto
   car_stop_end: donde espera el auto al final
   the_car_stop: el lugar donde queda el auto
   the_car_stop_end: el lugar donde espera el auto al final
   walk_not_counted: "{what} queda a {km} km del camino para autos más cercano en OSM, y esa caminata no está en la distancia: diga dónde se detiene el auto (car_stop en trip.yaml)"
   obst:
+    customers: "camino o portón solo para clientes (p. ej. de una posada)"
     forbidden: camino prohibido para autos
     barrier: bloqueo por donde no pasa un auto
     gate_locked: portón marcado como cerrado
@@ -138,7 +141,7 @@ iv:
   access_set: "Se usó el car_stop de trip.yaml. OSM puede estar desactualizado: vale lo que el usuario sabe del camino."
   start_name: Partida
   home_name: Casa
-  no_start: "sin coordenadas de partida (HOME_LAT y HOME_LON, o CASA_LAT y CASA_LON, en {file}, o start: en trip.yaml); ida y vuelta no generada"
+  no_start: "sin coordenadas de partida (HOME_LAT y HOME_LON, o CASA_LAT y CASA_LON, en {file}, o start: en trip.yaml); ida y vuelta no generada; si el archivo está completo, esta sesión no pudo leerlo (¿sandbox?): ejecútelo fuera"
   no_roads: ningún camino para auto en el recorte; ida y vuelta no generada
   far_from_road: "{what} está a {km} km del camino para auto más cercano"
   the_start: la partida

@@ -14,7 +14,7 @@ os.environ.update(TRIPMAP_LANG="pt-BR", CNES_DETALHE="0")
 # ---- Classificação das tags ----
 for tags, esperado in [({"access": "no"}, "forbidden"), ({"access": "no", "motor_vehicle": "yes"}, None),
                        ({"access": "yes", "motorcar": "no"}, "forbidden"), ({"access": "private"}, "private"),
-                       ({"access": "private;customers"}, None), ({"motor_vehicle": "agricultural;forestry"}, "private"),
+                       ({"access": "private;customers"}, "customers"), ({"access": "customers"}, "customers"), ({"access": "customers;yes"}, None), ({"motor_vehicle": "agricultural;forestry"}, "private"),
                        ({"access": "destination"}, None), ({"4wd_only": "yes"}, "4x4"), ({"smoothness": "horrible"}, "4x4"),
                        ({"smoothness": "impassable"}, "forbidden"), ({"tracktype": "grade5"}, "rough"), ({}, None)]:
     assert acesso.tipo_via(tags) == esperado, (tags, acesso.tipo_via(tags))
@@ -23,7 +23,7 @@ for tags, esperado in [({"barrier": "gate"}, "gate"), ({"barrier": "gate", "acce
                        ({"barrier": "gate", "locked": "yes"}, "gate_locked"), ({"barrier": "gate", "access": "private"}, "gate_private"),
                        ({"barrier": "lift_gate", "access": "no"}, "gate_locked"), ({"barrier": "bollard"}, "barrier"),
                        ({"barrier": "bollard", "motor_vehicle": "yes"}, None), ({"barrier": "cattle_grid"}, None),
-                       ({"barrier": "toll_booth"}, None)]:
+                       ({"barrier": "toll_booth"}, None), ({"barrier": "gate", "access": "customers"}, "customers"), ({"barrier": "bollard", "access": "customers"}, None)]:
     assert acesso.tipo_no(tags) == esperado, (tags, acesso.tipo_no(tags))
 
 # ---- Vias: partida P --primária--> J --terra--> G --terra--> H (início da trilha) --trilha--> M (morro)
@@ -32,7 +32,7 @@ P, J, G, H, D, M = (-43.20, -22.50), (-43.00, -22.50), (-42.98, -22.50), (-42.96
 NOS = {1: P, 2: J, 3: G, 4: H, 5: D, 6: M}
 
 
-def osm(t, no_g=None, via_g=None, desvio=False):
+def osm(t, no_g=None, via_g=None, desvio=False, cidade=False):
     tag = lambda d: "".join(f"<tag k='{k}' v='{v}'/>" for k, v in (d or {}).items())
     way = lambda i, nds, **kw: f"<way id='{i}' version='1'>" + "".join(f"<nd ref='{n}'/>" for n in nds) + tag(kw) + "</way>"
     x = "<osm version='0.6'>" + "".join(f"<node id='{i}' version='1' lat='{c[1]}' lon='{c[0]}'>{tag(no_g) if i == 3 else ''}</node>"
@@ -41,6 +41,9 @@ def osm(t, no_g=None, via_g=None, desvio=False):
     x += way(12, [3, 4], highway="unclassified", name="Estrada do Vale", **(via_g or {})) + way(13, [4, 6], highway="path")
     if desvio:
         x += way(14, [2, 5, 4], highway="unclassified", name="Estrada de Cima")
+    if cidade:
+        x = x.replace(f"<node id='7' version='1' lat='{P[1]}' lon='{P[0]}'>",
+                      f"<node id='7' version='1' lat='{P[1]}' lon='{P[0]}'><tag k='place' v='town'/><tag k='name' v='Vila'/>")
     (t / "a.osm").write_text(x + "</osm>")
     for args in (["sort", "--overwrite", "-o", "a.osm.pbf", "a.osm"],
                  ["export", "--overwrite", "-f", "geojsonseq", "-a", "type,id", "-o", "f.geojsonseq", "a.osm.pbf"]):
@@ -153,6 +156,10 @@ with tempfile.TemporaryDirectory() as tmp:
     osm(t, no_g={"barrier": "gate", "locked": "yes"}); *_, out = gerar(t, so_acesso=True)
     assert "portão marcado como fechado" in out and "-22.50000, -42.98000" in out and "car_stop: {name, lat, lon}" in out, out
     assert not (t / "trip/output/teste_ida_volta.gpx").exists()
+    # Sem partida legível (sandbox, arquivo vazio): confere a partir da cidade mais próxima, e a via de clientes aparece
+    NOS[7] = P
+    osm(t, via_g={"access": "customers"}, cidade=True); *_, out = gerar(t, so_acesso=True, partida=None)
+    assert "conferi a partir de Vila" in out and "só para clientes" in out and "car_stop" in out, out
     # car_stop mal escrito para com mensagem clara
     (t / "trip/trip.yaml").write_text("name: T\nshort_name: t\npoints: [{name: A, lat: -22.5, lon: -42.96}]\ncar_stop: Portao\n")
     p = subprocess.run([sys.executable, "-I", str(RAIZ / "scripts/roteiro.py"), "bbox", str(t / "trip")], capture_output=True, text=True)

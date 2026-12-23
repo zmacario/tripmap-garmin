@@ -73,13 +73,14 @@ that already has `saida/` keeps writing there.
    - optional `contours: {step: 10}` [curvas: {passo}] (contour step), `start:` [partida] (start; otherwise the
      drive starts from home). When the user sleeps near the trail (hotel, town), use that place as `start`.
 4. **How far does the car get?** For a hike, run `bin/tripmap access trips/DIR` (a few minutes; it generates
-   nothing). It lists what OSM shows on the way of the car (closed or private gates, roads closed to cars, 4x4
+   nothing). It lists what OSM shows on the way of the car (closed or private gates, roads closed to cars or for customers only, 4x4
    stretches, with coordinates), nearby car parks, and whether the GPX seems to have been recorded from the car. Tell the user
    what it found in one or two sentences and **ask, as its own question in the proposal, how far the car gets**, suggesting the most
    likely place (the trailhead, a car park, the point before the obstacle). OSM is incomplete and sometimes wrong: a
    gate on the map may be always open, and no gate on the map does not mean the way is free. So never move the car
-   stop on your own because of OSM, and never hide what it shows; what the user knows about the road wins. If
-   `access` fails or there is no start for the drive, ask anyway. If the user does not know, use the trailhead, leave
+   stop on your own because of OSM, and never hide what it shows; what the user knows about the road wins. With
+   no readable start it checks from the nearest town, which is enough for this question; do not conclude that the user has no
+   home set (the sandbox may hide the file): ask only whether they leave from home or from somewhere else. If `access` fails, ask anyway. If the user does not know, use the trailhead, leave
    `car_stop` out and say that the point is not confirmed. If the answer changes `car_stop` or `vehicle`, write it down; there is no need to
    run `access` again.
 5. **Show the proposal to the user and wait for confirmation** before generating (points, segment, type, route

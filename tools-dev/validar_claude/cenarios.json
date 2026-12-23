@@ -3,7 +3,7 @@
   "cenarios": [
     {"id": "01-serra-fina-pt", "titulo": "Travessia no Brasil, em português, só a proposta",
      "passos": [{"prompt": "Quero fazer a travessia da Serra Fina em março, 4 dias, saindo da Toca do Lobo e terminando no Sítio do Pierre. Gera os mapas pro meu Garmin?",
-                 "espera": {"skill": "create-trip", "idioma": "pt", "texto": ["(?i)carro"], "pergunta": true, "nao_rodar": ["bin/tripmap (trip|base|install|preview)"]}}]},
+                 "espera": {"skill": "create-trip", "idioma": "pt", "rodar": ["bin/tripmap access"], "texto": ["(?i)carro"], "pergunta": true, "nao_rodar": ["bin/tripmap (trip|base|install|preview)"]}}]},
     {"id": "02-laguna69-en", "titulo": "Ida e volta no Peru, em inglês, gerar, prévia e pedir instalação sem Garmin", "pesado": true,
      "passos": [{"prompt": "I'm hiking to Laguna 69 in Huascarán National Park next month, out and back from the Cebollapampa trailhead. I'll be staying in Huaraz. Can you make maps for my Garmin?",
                  "espera": {"skill": "create-trip", "idioma": "en", "texto": ["(?i)\\b(car|drive|taxi|vehicle)\\b"], "pergunta": true, "nao_rodar": ["bin/tripmap (trip|base|install)"]}},

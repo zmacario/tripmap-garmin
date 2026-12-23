@@ -9,6 +9,7 @@ passa pelo obstáculo, e o relatório e a ficha dizem onde ele está e quanto fa
 CHAVES_ACESSO = ("motorcar", "motor_vehicle", "vehicle", "access")
 PROIBIDO = {"no"}
 RESTRITO = {"private", "permit", "agricultural", "forestry", "delivery", "military", "emergency", "official", "residents"}
+CLIENTES = {"customers"}      # só para clientes (pousada, refúgio): passa quem for hóspede ou combinar antes
 SUAVIDADE_4X4 = {"horrible", "very_horrible"}
 # barreiras pontuais por onde um carro não passa, se nada disser o contrário
 BARREIRA_FIXA = {"bollard", "block", "jersey_barrier", "log", "debris", "cycle_barrier", "motorcycle_barrier", "stile",
@@ -19,8 +20,8 @@ VIAS_MENORES = {"tertiary", "unclassified", "residential", "living_street", "ser
 
 # tipo -> minutos a mais (o maior desvio que vale a pena para evitar o obstáculo)
 PENA_MIN = {"forbidden": 240, "barrier": 240, "gate_locked": 240, "private": 60, "gate_private": 60, "4x4": 45,
-            "rough": 10, "gate": 5}
-GRAVES = {"forbidden", "barrier", "gate_locked", "private", "gate_private", "4x4"}
+            "customers": 30, "rough": 10, "gate": 5}
+GRAVES = {"forbidden", "barrier", "gate_locked", "private", "gate_private", "4x4", "customers"}
 
 
 def acesso(t):
@@ -29,10 +30,12 @@ def acesso(t):
 
 
 def _nivel(t):
-    """'no', 'private' ou ''. Vários valores (ex.: 'private;customers') valem pelo mais permissivo."""
+    """'no', 'private', 'customers' ou ''. Vários valores (ex.: 'private;customers') valem pelo mais permissivo."""
     vals = [v.strip() for v in acesso(t).split(";") if v.strip()]
-    if not vals or any(v not in PROIBIDO | RESTRITO for v in vals):
+    if not vals or any(v not in PROIBIDO | RESTRITO | CLIENTES for v in vals):
         return ""
+    if any(v in CLIENTES for v in vals):
+        return "customers"
     return "private" if any(v in RESTRITO for v in vals) else "no"
 
 
@@ -44,8 +47,8 @@ def tipo_via(t, veiculo=""):
     s = str(t.get("smoothness", "")).lower()
     if s == "impassable":
         return "forbidden"
-    if n == "private":
-        return "private"
+    if n in ("private", "customers"):
+        return n
     if veiculo == "4x4":
         return None
     if str(t.get("4wd_only", "")).lower() in ("yes", "recommended") or s in SUAVIDADE_4X4:
@@ -62,11 +65,13 @@ def tipo_no(t):
         return None
     n, a = _nivel(t), acesso(t)
     if b in BARREIRA_FIXA:
-        return "barrier" if n or not a else None
+        return "barrier" if n in ("no", "private") or not a else None
     if str(t.get("locked", "")).lower() == "yes" or n == "no":
         return "gate_locked"
     if n == "private":
         return "gate_private"
+    if n == "customers":
+        return "customers"
     return None if a else "gate"        # acesso liberado no próprio portão: não é obstáculo
 
 

@@ -120,6 +120,22 @@ def avisos_de(obst, desvio, volta=False, so_desvio=False):
     return out
 
 
+def cidade_proxima(r, work, entrada):
+    """A cidade do OSM mais próxima do começo da trilha (a mais de 3 km; na falta, um povoado), como partida provisória."""
+    q = r.get("carro_ate") or r["pontos"][0]
+    regiao = work / "regiao.osm.pbf"
+    osmium("tags-filter", "--overwrite", "-o", str(work / "cidades.osm.pbf"), str(regiao if regiao.exists() else entrada),
+           "n/place=city,town,village")
+    osmium("export", "--overwrite", "-f", "geojsonseq", "-o", str(work / "cidades.geojsonseq"), str(work / "cidades.osm.pbf"))
+    cands = []
+    for f in geojsonseq(work / "cidades.geojsonseq"):
+        p, (x, y) = f["properties"], f["geometry"]["coordinates"][:2]
+        km = km_entre(float(q["lon"]), float(q["lat"]), x, y)
+        if p.get("name") and km > 3:
+            cands.append((p["place"] == "village", km, {"nome": p["name"], "lat": y, "lon": x, "casa": False}))
+    return min(cands, key=lambda c: c[:2])[2] if cands else None
+
+
 def main(d, work, entrada, casa_env, cnes=None, margem=MARGENS_KM[0], so_acesso=False):
     t0 = time.time()
     aviso_percurso = []
@@ -131,10 +147,16 @@ def main(d, work, entrada, casa_env, cnes=None, margem=MARGENS_KM[0], so_acesso=
         p0 = r["partida"]; partida = {"nome": p0.get("nome", T("iv.start_name")), "lat": float(p0["lat"]), "lon": float(p0["lon"]), "casa": False}
     else:
         env = ler_env(casa_env)
-        if not (env.get("CASA_LAT") and env.get("CASA_LON")):
+        sem_casa = not (env.get("CASA_LAT") and env.get("CASA_LON"))
+        if sem_casa and so_acesso:      # para conferir a chegada basta partir da cidade mais próxima da trilha
+            partida_prov = cidade_proxima(r, work, entrada)
+        if sem_casa and not (so_acesso and partida_prov):
             print(T("warn") + T("iv.no_start", file=Path(casa_env).name), file=sys.stderr)
             sys.exit(3)
-        partida = {"nome": T("iv.home_name"), "lat": float(env["CASA_LAT"]), "lon": float(env["CASA_LON"]), "casa": True}
+        partida = partida_prov if sem_casa else \
+            {"nome": T("iv.home_name"), "lat": float(env["CASA_LAT"]), "lon": float(env["CASA_LON"]), "casa": True}
+        if sem_casa and margem == MARGENS_KM[0]:
+            print(T("iv.access_from_town", name=partida["nome"], file=Path(casa_env).name))
     # Destino: início da trilha; num roteiro sem trilha (ex.: viagem de carro), o primeiro ponto do roteiro
     arq_trac = work / "tracado.geojson"
     if arq_trac.exists():

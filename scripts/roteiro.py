@@ -11,11 +11,13 @@ Subcomandos:
 
 Dependências: pyyaml, shapely, gpxpy (instaladas por setup.sh em tools/venv).
 """
-import json, math, os, re, sys, unicodedata
+import json, math, os, re, sys, unicodedata, warnings
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
+# shapely 2.1+: aviso a cada uso de ops.transform, que segue funcionando; no console só confunde o usuário
+warnings.filterwarnings("ignore", message=".*shapely.ops.transform", category=DeprecationWarning)
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, MultiPolygon, mapping, shape
 from shapely.ops import transform, unary_union
 

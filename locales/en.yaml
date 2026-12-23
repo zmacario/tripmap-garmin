@@ -47,6 +47,7 @@ gpx:
     carro: CAR
     obstaculo: OBSTACLE
   obst:
+    customers: customers only
     forbidden: cars not allowed
     barrier: blocked
     gate_locked: locked gate
@@ -109,12 +110,14 @@ trip:
   no_escapes: no escape route (trail from the track to a road) in OSM
 
 iv:
+  access_from_town: "No start for the drive could be read ({file} is missing, empty, or closed to this session, e.g. by a sandbox): checked from {name}, the nearest town. For the arrival of the car that is enough."
   car_stop: car stop
   car_stop_end: car stop at the end
   the_car_stop: the car stop
   the_car_stop_end: the car stop at the end
   walk_not_counted: "{what} is {km} km from the nearest drivable road in OSM, and this walk is not in the distance: say where the car stops (car_stop in trip.yaml)"
   obst:
+    customers: "road or gate for customers only (e.g. of an inn)"
     forbidden: road closed to cars
     barrier: block a car cannot pass
     gate_locked: gate marked as closed
@@ -138,7 +141,7 @@ iv:
   access_set: "The car stop in trip.yaml was used. OSM may be outdated: what the user knows about the road wins."
   start_name: Start
   home_name: Home
-  no_start: "no start coordinates (HOME_LAT and HOME_LON, or CASA_LAT and CASA_LON, in {file}, or start: in trip.yaml); drive there and back not generated"
+  no_start: "no start coordinates (HOME_LAT and HOME_LON, or CASA_LAT and CASA_LON, in {file}, or start: in trip.yaml); drive there and back not generated; if the file is filled in, this session could not read it (sandbox?): run it outside"
   no_roads: no drivable road in the cut area; drive there and back not generated
   far_from_road: "{what} is {km} km from the nearest drivable road"
   the_start: the start
