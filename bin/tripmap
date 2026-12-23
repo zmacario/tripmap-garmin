@@ -56,6 +56,7 @@ case "$cmd" in
   test) rodar "$ROOT/tests/teste_rapido.sh" "$@" ;;
   base) rodar "$S/gerar_base.sh" "$@" ;;
   trip|generate) rodar "$S/gerar_roteiro.sh" "$@" ;;
+  access) rodar "$S/gerar_roteiro.sh" "$@" --so-acesso ;;   # how far the car gets, before generating
   preview) rodar "$S/previa_basecamp.sh" "$@" ;;
   install) rodar "$S/instalar.sh" "$@" ;;
   search) rodar "$S/procurar.sh" "$@" ;;

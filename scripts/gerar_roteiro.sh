@@ -10,10 +10,11 @@ source "$(dirname "$0")/lib.sh"
 DIR="${1:-}"; shift || true
 trip_py file "$DIR" > /dev/null 2>&1 || falha "$(msg sh.no_trip_yaml dir="$DIR")"
 DIR="$(cd "$DIR" && pwd)"
-ENTRADA=""; SEM_CNES=0; SEM_CURVAS=0; SEM_IDA_VOLTA=0
+ENTRADA=""; SEM_CNES=0; SEM_CURVAS=0; SEM_IDA_VOLTA=0; SO_ACESSO=0
 while [ $# -gt 0 ]; do case "$1" in
   --entrada) ENTRADA="$2"; shift 2;; --sem-cnes) SEM_CNES=1; shift;; --sem-curvas) SEM_CURVAS=1; shift;;
   --sem-ida-volta) SEM_IDA_VOLTA=1; shift;;
+  --so-acesso) SO_ACESSO=1; shift;;   # bin/tripmap access: só até onde o carro chega; não gera nem apaga nada
   *) falha "$(msg sh.unknown_option opt="$1")";; esac; done
 RT="$ROOT/scripts/roteiro.py"
 # campo CHAVE[.SUBCHAVE] do trip.yaml/roteiro.yaml, em inglês ou português (listas saem separadas por espaço)
@@ -21,8 +22,11 @@ campo() { trip_py field "$DIR" "$1"; }
 NOME=$(campo nome_curto); UFS=$(campo ufs)
 PASSO=$(campo curvas.passo); [ -n "$PASSO" ] || PASSO="$CURVAS_PASSO"
 [ "$(campo curvas)" = "False" ] && SEM_CURVAS=1
-W="$WORK/trips/$(basename "$DIR")"; rm -rf "${W:?}"; S="$(trip_py output "$DIR")"; mkdir -p "$W" "$S"
- rm -f "${S:?}"/*.img "${S:?}"/*.gpx "${S:?}"/*.txt
+if [ "$SO_ACESSO" = 1 ]; then W="$WORK/access/$(basename "$DIR")"; rm -rf "${W:?}"; mkdir -p "$W"
+else
+  W="$WORK/trips/$(basename "$DIR")"; rm -rf "${W:?}"; S="$(trip_py output "$DIR")"; mkdir -p "$W" "$S"
+  rm -f "${S:?}"/*.img "${S:?}"/*.gpx "${S:?}"/*.txt
+fi
 T0=$(date +%s)
 "$ROOT/scripts/doctor.sh" --quick   # falta alguma ferramenta, disco ou memória? para aqui, com o comando de instalação
 
@@ -50,7 +54,7 @@ export PARQUES="${PARQUES:-$PARQUES_PACOTE}"
 [ -n "$ENTRADA" ] || ENTRADA=$("$ROOT/scripts/baixar_osm.sh" $(rv urls) | tail -1)
 # Idade do mapa base: só avisa; a atualização é sob demanda (scripts/gerar_base.sh)
 BASE_DIAS=""; BASE_MES=""
-if [ -n "${PACOTE:-}" ]; then
+if [ -n "${PACOTE:-}" ] && [ "$SO_ACESSO" = 0 ]; then
   aviso_base "$PACOTE"
   read -r BASE_DIAS BASE_MES <<<"$(idade_base "$PACOTE")" || true
 fi
@@ -71,6 +75,10 @@ if [ -s "$W/membros.txt" ]; then
   MEMBROS="$W/membros.geojsonseq"
 fi
 "$PY" -I "$RT" poligono "$DIR" "$W" "$W/feicoes.geojsonseq" ${MEMBROS:+"$MEMBROS"}
+if [ "$SO_ACESSO" = 1 ]; then   # a mensagem para o usuário sai pela saída padrão; o andamento, pela de erro
+  "$PY" -I "$ROOT/scripts/ida_volta.py" --acesso "$DIR" "$W" "$ENTRADA" "$CASA" || falha "$(msg sh.no_access)"
+  exit 0
+fi
 osmium extract --overwrite -s smart -p "$W/poligono.geojson" -o "$W/area.osm.pbf" "$W/regiao.osm.pbf"
 # Limites oficiais de áreas protegidas que a trilha atravessa (só o nome e a categoria vão para a ficha)
 rm -f "$W/areas_oficiais.geojson"

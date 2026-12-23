@@ -44,6 +44,15 @@ gpx:
     fim: FIN
     ida: IDA
     volta: VUELTA
+    carro: AUTO
+    obstaculo: OBSTACULO
+  obst:
+    forbidden: prohibido autos
+    barrier: bloqueo
+    gate_locked: porton cerrado
+    private: via privada
+    gate_private: porton privado
+    "4x4": solo 4x4
   field:
     type: tipo
     tel: tel
@@ -64,6 +73,14 @@ gpx:
   health_post: puesto de salud, no es hospital
 
 trip:
+  bad_car_stop: "trip.yaml: {field} necesita lat y lon numéricos, p. ej. {field}: {{name: Estacionamiento, lat: -22.46, lon: -43.01}}"
+  car_not_cut: "la traza pasa por '{name}' (donde queda el auto), pero empezar o terminar ahí dejaría afuera un punto del viaje: la traza entera quedó como caminata; revise dónde queda el auto y el orden de los puntos"
+  car_walk_straight: "la caminata entre '{name}' (donde queda el auto) y el sendero tiene {km} km en línea recta (sin camino en OSM): la distancia real puede ser mayor"
+  starts_on_road: "los primeros {km} km de la traza siguen un camino (o camino de tierra) abierto a autos y cuentan como caminata; si hace ese tramo en auto, diga dónde se detiene (car_stop en trip.yaml)"
+  gpx_driven: "los primeros {km} km del GPX se grabaron a velocidad de auto y todavía cuentan como caminata; el auto parece haberse detenido en {lat}, {lon} (confirme y póngalo en car_stop)"
+  gpx_driven_end: "los últimos {km} km del GPX se grabaron a velocidad de auto y todavía cuentan como caminata; el auto parece haber salido de {lat}, {lon} (confirme y póngalo en car_stop, o car_stop_end en una travesía)"
+  car_cut: "{km} km de la traza se hacen en auto y salieron de la caminata"
+  car_walk: "{km} km a pie entre el auto y el sendero, sumados a la caminata"
   missing_field: "trip.yaml: falta el campo '{field}'"
   relation: "relación {id}: {name} ({n} tramos)"
   not_connected: los puntos inicial y final no están unidos por el sendero de OSM; se usó el sendero entero
@@ -92,6 +109,33 @@ trip:
   no_escapes: ninguna ruta de escape (sendero del recorrido a un camino) en OSM
 
 iv:
+  car_stop: donde queda el auto
+  car_stop_end: donde espera el auto al final
+  the_car_stop: el lugar donde queda el auto
+  the_car_stop_end: el lugar donde espera el auto al final
+  walk_not_counted: "{what} queda a {km} km del camino para autos más cercano en OSM, y esa caminata no está en la distancia: diga dónde se detiene el auto (car_stop en trip.yaml)"
+  obst:
+    forbidden: camino prohibido para autos
+    barrier: bloqueo por donde no pasa un auto
+    gate_locked: portón marcado como cerrado
+    private: camino privado (requiere permiso)
+    gate_private: portón privado (requiere permiso)
+    "4x4": tramo para 4x4
+    rough: camino muy malo (mejor un vehículo alto)
+    gate: portón
+  obstacle: "OpenStreetMap muestra, en el camino del auto: {what} en el km {km}, {left} km antes del final del trayecto"
+  obstacle_back: "OpenStreetMap muestra, en la vuelta en auto: {what} a {km} km del final del sendero"
+  more_obstacles: "y {n} lugares más por donde el auto quizá no pase (vea el GPX de ida y vuelta)"
+  gates: "{n} portón(es) en el camino del auto sin información sobre si se abre(n); el último en el km {km}, {left} km antes del final del trayecto"
+  gates_back: "{n} portón(es) en la vuelta en auto sin información sobre si se abre(n); el primero en el km {km}"
+  detour: "el auto hace un desvío de {km} km (+{min} min) para evitar: {what}. Si sabe que está abierto, el camino directo es más corto"
+  detour_back: "en la vuelta, el auto hace un desvío de {km} km (+{min} min) para evitar: {what}. Si sabe que está abierto, el camino directo es más corto"
+  access: "En auto hasta {name} ({lat}, {lon}), {km} km. En OpenStreetMap:"
+  access_back: "Vuelta en auto desde {name} ({lat}, {lon}), {km} km. En OpenStreetMap:"
+  access_clear: nada marcado que impida el paso del auto (OSM puede estar incompleto)
+  access_parking: "estacionamiento: {name}, a {km} km en línea recta ({lat}, {lon})"
+  access_ask: "Pregunte al usuario hasta dónde llega el auto y escriba car_stop: {name, lat, lon} en trip.yaml antes de generar."
+  access_set: "Se usó el car_stop de trip.yaml. OSM puede estar desactualizado: vale lo que el usuario sabe del camino."
   start_name: Partida
   home_name: Casa
   no_start: "sin coordenadas de partida (HOME_LAT y HOME_LON, o CASA_LAT y CASA_LON, en {file}, o start: en trip.yaml); ida y vuelta no generada"
@@ -170,6 +214,7 @@ sheet:
     east: E
     when: "{val} {side} en {month}/{year}"
   label:
+    car: Auto
     trip: Viaje
     destination: Destino
     altitude: Altitud
@@ -225,6 +270,7 @@ sheet:
       one: "{n} fuente en regions/br/dados/parques.yaml"
       other: "{n} fuentes en regions/br/dados/parques.yaml"
   leg:
+    car_stop: donde queda el auto
     trail: sendero
     trailhead: inicio del sendero
     trail_end: final del sendero
@@ -360,6 +406,12 @@ sheet:
     none: relieve no disponible
     trail: "inicio {start} m · máxima {max} m · destino {end} m · subida acumulada {up} m · bajada {down} m"
   sum:
+    car_stop: "queda en {name} ({coord})"
+    car_walk: "; {km} km a pie hasta el sendero, ya sumados a la distancia"
+    car_unknown: "parada del auto no informada: el trayecto va hasta el camino más cercano al inicio del sendero"
+    obstacle: "en el camino del auto, OpenStreetMap muestra: {txt}. Confirme antes de salir"
+    obstacle_at: "{what}, {left} km antes del final del trayecto"
+    obstacle_at_back: "{what}, km {km} de la vuelta"
     water:
       one: "{n} punto a menos de 1 km del sendero (mapa y lista en las páginas siguientes)"
       other: "{n} puntos a menos de 1 km del sendero (mapa y lista en las páginas siguientes)"
@@ -385,6 +437,7 @@ sheet:
     no_drive: "no generada: no se encontró camino en auto en OpenStreetMap. Planifique el trayecto y revise las rutas antes de salir"
     drive: "{km} km en auto {frm}"
     to_trailhead: " al inicio del sendero"
+    to_car_stop: " hasta donde queda el auto"
     each_way: " cada sentido"
     last_fuel: "; última estación: {name} (km {km})"
     last_fuel_dirt: "; última estación: {name} (km {km}, antes del ripio)"
@@ -399,6 +452,7 @@ sheet:
     no_contacts: "ningún contacto de confianza completado en {file}"
 
 sh:
+  no_access: no se pudo revisar el acceso del auto
   tool_failed: "{tool} falló ({name})"
   pyhgtmap_failed: pyhgtmap falló
   mkgmap_errors: "mkgmap informó fallas ({name})"
@@ -481,7 +535,7 @@ sh:
   no_viewer: "ningún programa para ver la vista previa de los mapas. Instale uno de estos y ejecute de nuevo:{cmds}\nMientras tanto, la ficha de emergencia muestra el mapa y el perfil: {sheet}"
 
 cli:
-  usage: "uso: bin/tripmap COMANDO [argumentos]\n  setup                              instala Java, osmium, mkgmap, splitter y las bibliotecas Python\n  doctor [--network]                 revisa esta computadora: qué falta y cómo instalarlo\n  test                               prueba rápida, sin internet\n  base [--country XX]                genera el mapa base liviano de un país (por defecto br)\n  trip trips/AAAA-MM-DD_nombre [--input ARCH.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     mapas, curvas, GPX y ficha de emergencia de una ruta\n  sheet trips/DIR                    genera de nuevo solo la ficha de emergencia (ej.: bin/tripmap sheet DIR --lang en)\n  preview trips/DIR                  vista previa en BaseCamp (Mac) o QMapShack\n  install base [--country XX] [VOLUMEN] | install trip trips/DIR [VOLUMEN] | install tsbrasil [--file ZIP] [VOLUMEN]\n  search \"texto\" LAT LON [RADIO_KM]  busca lugares y senderos por nombre en OSM\n  check [XX ...] [--network]         verifica los paquetes de país\n  open ARCHIVO                       abre un archivo (ficha, GPX) con el programa del sistema\n  lang                               idioma en uso (en, pt-BR o es)\n  --lang xx (con cualquier comando)  ese idioma solo esta vez (en, pt-BR, es)"
+  usage: "uso: bin/tripmap COMANDO [argumentos]\n  setup                              instala Java, osmium, mkgmap, splitter y las bibliotecas Python\n  doctor [--network]                 revisa esta computadora: qué falta y cómo instalarlo\n  test                               prueba rápida, sin internet\n  base [--country XX]                genera el mapa base liviano de un país (por defecto br)\n  trip trips/AAAA-MM-DD_nombre [--input ARCH.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     mapas, curvas, GPX y ficha de emergencia de una ruta\n  sheet trips/DIR                    genera de nuevo solo la ficha de emergencia (ej.: bin/tripmap sheet DIR --lang en)\n  access trips/DIR                   hasta dónde llega el auto, según OSM (portones, prohibiciones, 4x4), antes de generar\n  preview trips/DIR                  vista previa en BaseCamp (Mac) o QMapShack\n  install base [--country XX] [VOLUMEN] | install trip trips/DIR [VOLUMEN] | install tsbrasil [--file ZIP] [VOLUMEN]\n  search \"texto\" LAT LON [RADIO_KM]  busca lugares y senderos por nombre en OSM\n  check [XX ...] [--network]         verifica los paquetes de país\n  open ARCHIVO                       abre un archivo (ficha, GPX) con el programa del sistema\n  lang                               idioma en uso (en, pt-BR o es)\n  --lang xx (con cualquier comando)  ese idioma solo esta vez (en, pt-BR, es)"
   bad_index: "índice de Geofabrik vacío o inválido: {file}"
   no_points: "{file}: sin puntos"
   no_extract_country: "ningún extracto de Geofabrik para el país {iso}"

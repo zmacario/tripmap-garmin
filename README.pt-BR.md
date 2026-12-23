@@ -49,6 +49,7 @@ bin/tripmap test                 # teste de fumaça, sem internet (tests/teste_r
 bin/tripmap base                 # baixa o OSM do Brasil e gera base/brasil-base_AAAA-MM.img
 bin/tripmap base --country pe    # base de outro país com pacote (regions/pe): base/pe-base_AAAA-MM.img
 bin/tripmap trip trips/AAAA-MM-DD_nome-curto    # mapas, curvas, GPX e ficha de emergência de um roteiro
+bin/tripmap access trips/AAAA-MM-DD_nome-curto  # até onde o carro chega, segundo o OSM, antes de gerar
 bin/tripmap sheet trips/AAAA-MM-DD_nome-curto   # só a ficha de novo (poucos segundos)
 bin/tripmap preview trips/AAAA-MM-DD_nome-curto # prévia no BaseCamp (Mac) ou no QMapShack
 bin/tripmap install base         # copia para o 64s (USB, armazenamento em massa), confere SHA-256
@@ -58,6 +59,14 @@ bin/tripmap search "texto" LAT LON [RAIO_KM]    # lugares e trilhas pelo nome no
 ```
 O instalador só remove do aparelho arquivos que ele mesmo instalou (`Garmin/tripmap-garmin.manifest`; o antigo `roteiro-garmin.manifest` é renomeado na próxima instalação) e só
 depois de conferir a cópia nova. Mapas de outras origens não são tocados.
+
+### Onde o carro para
+`car_stop: {name, lat, lon}` no `trip.yaml` diz onde o carro fica (`car_stop_end`, onde ele espera no fim de uma
+travessia; `vehicle: 4x4`, se for o caso). A caminhada começa ali: o trecho a pé até a trilha é somado, e a parte de um
+GPX gravada desde o carro é retirada. O trajeto de carro lê portões, proibições, vias particulares e trechos para 4x4 do
+OpenStreetMap. Eles nunca fecham o caminho, porque o OSM é incompleto e às vezes erra: o carro dá a volta quando o desvio
+é razoável e, se não for, passa por ali; nos dois casos o relatório diz por quê, e um obstáculo que fica no caminho vai
+também para a ficha e o GPX. `bin/tripmap access` mostra o mesmo antes de gerar.
 
 ### Sistemas
 macOS (Intel e Apple Silicon) e Linux; Windows não é suportado.

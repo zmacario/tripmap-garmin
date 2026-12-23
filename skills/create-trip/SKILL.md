@@ -65,10 +65,25 @@ that already has `saida/` keeps writing there.
      `route: traverse` [travessia] (ends somewhere else: the drive back leaves from the end of the trail) or
      `route: loop` [circuito]. Always write it for a hike: without it the script guesses from the distance
      between the ends of the track, and a one-way track to a summit or lake looks like a traverse.
+   - `car_stop: {name, lat, lon}` [carro_ate]: where the car is left. Always write it for a hike, even when it is the
+     trailhead itself. The walk starts there: if the car stops before the trail, the walk to it is added; if a GPX
+     was recorded from the car, the driven part is taken out. In a traverse, `car_stop_end` [carro_fim]: where the
+     car (or the ride) waits at the end.
+   - `vehicle: 4x4` [veiculo], only if the user says so: rough and 4x4 stretches stop counting as obstacles.
    - optional `contours: {step: 10}` [curvas: {passo}] (contour step), `start:` [partida] (start; otherwise the
      drive starts from home). When the user sleeps near the trail (hotel, town), use that place as `start`.
-4. **Show the proposal to the user and wait for confirmation** before generating (points, segment, type, route
-   out-and-back/traverse, start of the drive, radii). Also say in which language the sheet and the names on the
+4. **How far does the car get?** For a hike, run `bin/tripmap access trips/DIR` (a few minutes; it generates
+   nothing). It lists what OSM shows on the way of the car (closed or private gates, roads closed to cars, 4x4
+   stretches, with coordinates), nearby car parks, and whether the GPX seems to have been recorded from the car. Tell the user
+   what it found in one or two sentences and **ask, as its own question in the proposal, how far the car gets**, suggesting the most
+   likely place (the trailhead, a car park, the point before the obstacle). OSM is incomplete and sometimes wrong: a
+   gate on the map may be always open, and no gate on the map does not mean the way is free. So never move the car
+   stop on your own because of OSM, and never hide what it shows; what the user knows about the road wins. If
+   `access` fails or there is no start for the drive, ask anyway. If the user does not know, use the trailhead, leave
+   `car_stop` out and say that the point is not confirmed. If the answer changes `car_stop` or `vehicle`, write it down; there is no need to
+   run `access` again.
+5. **Show the proposal to the user and wait for confirmation** before generating (points, segment, type, route
+   out-and-back/traverse, start of the drive, where the car stops, radii). Also say in which language the sheet and the names on the
    device will come out (`bin/tripmap lang`); if that is not the language the user writes in, offer to generate
    in theirs (`bin/tripmap trip trips/DIR --lang pt-BR`, or `es`/`en`) and tell them how to fix it for good
    (`TRIPMAP_LANG` in `home.local.env`, which they edit themselves).
@@ -105,7 +120,9 @@ To regenerate only the sheet (e.g. in another language), on a trip already gener
 `bin/tripmap sheet trips/DIR --lang en` (a few seconds).
 
 **Warnings in the report** (`aviso:` lines) go to the user in plain words, above all: no drive route
-(`drive there and back not generated`), a drive found only with a wide margin (check the route), a trip treated as
+(`drive there and back not generated`), a drive found only with a wide margin (check the route), an obstacle on the way of the car or a detour to avoid one
+(say what, where and how far from the trail, and that it comes from OSM), a walk between the car and the trail that
+is not counted, a GPX recorded at car speed, a trip treated as
 a traverse (if they come back the same way, add `route: out-and-back` and generate again), nearest hospital far
 away, no escape route. Do not work around a failed step with your own scripts: say what failed and offer a fix in
 the repository. If the result looks wrong (track in pieces, hospitals only across the border...), explain it and

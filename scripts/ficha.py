@@ -19,6 +19,7 @@ import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
+import acesso  # noqa: E402
 import fontes  # noqa: E402
 import i18n  # noqa: E402
 import trip  # noqa: E402
@@ -344,7 +345,8 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
         (L_("altitude"), resumo["altitude"]),
         (L_("water"), resumo["agua"]),
         (L_("fuel"), resumo["combustivel"]),
-    ] + ([(L_("escape"), resumo["fuga"])] if resumo.get("fuga") else [])
+    ] + ([(L_("car"), resumo["carro_para"])] if resumo.get("carro_para") else []) \
+      + ([(L_("escape"), resumo["fuga"])] if resumo.get("fuga") else [])
     curados = {sem_acento_(pq["nome"]) for pq in resumo.get("parques") or []}
     for a_ in resumo.get("areas") or []:   # limites oficiais (areas_oficiais.py): em que área protegida a trilha passa
         if not any(sem_acento_(a_["nome"]) in c or c in sem_acento_(a_["nome"]) for c in curados):
@@ -364,6 +366,7 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
       + ([(L_("on_device"), resumo["aparelho"])] if resumo.get("aparelho") else []) \
       + ([(L_("declination"), t("sheet.p1.declination", txt=texto_declinacao(resumo["dec"], date.today())[0]))]
          if resumo.get("dec") else []) \
+      + ([(atencao, resumo["obstaculos"])] if resumo.get("obstaculos") else []) \
       + ([(atencao, resumo["falhas"])] if resumo.get("falhas") else [])
     import textwrap
     # coluna dos valores logo depois do rótulo mais largo (ex.: "Área protegida:"), medido em negrito
@@ -953,7 +956,8 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
     ax.plot(*pos["saida"], "o", color="green", markersize=9, markeredgecolor="white", zorder=5, label=t("sheet.p2.leg_departure"))
     # Rótulos por ordem de importância: início e fim da trilha, postos e terra, hospitais, saída e, por último, cidades
     fio(ax, dest, pos["dest"], "black")
-    ax.plot(*pos["dest"], "s", color="black", markersize=9, zorder=5, label=t("sheet.leg.trailhead") if trilha else t("sheet.leg.destination"))
+    ax.plot(*pos["dest"], "s", color="black", markersize=9, zorder=5,
+            label=t("sheet.leg.car_stop") if trilha and resumo.get("carro_para") else t("sheet.leg.trailhead") if trilha else t("sheet.leg.destination"))
     rotulo_dentro(ax, pos["dest"], resumo["ini_nome" if trilha else "fim_nome"][:32], lim, fontsize=8.5, weight="bold", zorder=6)
     if fim_t:
         fio(ax, fim_t, pos["fim"], "#8e44ad")
@@ -1509,10 +1513,25 @@ def main(d, work, hgt_dir, contatos=None):
         "ini_nome": p_ini["nome"], "ini": (coords[0][1], coords[0][0]),
         "fim_nome": p_fim["nome"], "fim": (ref[1], ref[0]) if carro else (coords[-1][1], coords[-1][0]),
     }
+    # Onde o carro fica (car_stop): o traçado já começa ali (roteiro.py soma ou tira o trecho até a trilha)
+    cj_arq = work / "carro.json"
+    cj = json.loads(cj_arq.read_text(encoding="utf-8")) if cj_arq.exists() else {}
+    if not carro and r.get("carro_ate"):
+        q = r["carro_ate"]
+        resumo["carro_para"] = t("sheet.sum.car_stop", name=q.get("nome") or t("iv.car_stop"), coord=coord(float(q["lat"]), float(q["lon"])))
+        if cj.get("a_pe_km", 0) >= 0.1:
+            resumo["carro_para"] += t("sheet.sum.car_walk", km=D(cj["a_pe_km"]))
+        if q.get("nome") and max(cj.get("a_pe_km", 0), cj.get("cortado_km", 0)) >= 0.1:
+            resumo["ini_nome"] = q["nome"]
+    q = r.get("carro_fim")
+    if not carro and q and q.get("nome") and max(cj.get("a_pe_fim_km", 0), cj.get("cortado_fim_km", 0)) >= 0.1:
+        resumo["fim_nome"] = q["nome"]
     # Circuito: declarado (route: loop) ou traçado que volta ao ponto de partida
     resumo["circuito"] = not carro and (r.get("percurso") == "circuito" or (
         len(coords) > 2 and km[-1] > 0.5 and math.hypot((coords[0][0] - coords[-1][0]) * 111.3 * math.cos(math.radians(coords[0][1])),
                                                         (coords[0][1] - coords[-1][1]) * 110.6) < 0.3))
+    if resumo["circuito"]:      # o traçado acaba onde começa: o destino é o ponto do roteiro, não a ponta do traçado
+        resumo["fim"] = (float(p_fim["lat"]), float(p_fim["lon"]))
     if carro:
         alt_dest = relevo.altura(ref[1], ref[0])
         resumo["altitude"] = (t("sheet.alt.car", min=f"{np.nanmin(alt):.0f}", max=f"{np.nanmax(alt):.0f}")
@@ -1591,7 +1610,17 @@ def main(d, work, hgt_dir, contatos=None):
         de = t("sheet.sum.from_home") if casa else t("sheet.sum.from_place", place=iv["partida"])
         para = t("sheet.sum.home") if casa else iv["partida"]
         vv = iv.get("volta")
-        txt = t("sheet.sum.drive", km=f"{iv['km']:.0f}", frm=de) + (t("sheet.sum.to_trailhead") if vv else "") + \
+        if not carro and not iv.get("carro_ate"):
+            resumo["carro_para"] = t("sheet.sum.car_unknown")
+        obst = [(o, "sheet.sum.obstacle_at") for o in sorted(iv.get("obstaculos") or [], key=lambda o: o["faltam_km"])] \
+            + [(o, "sheet.sum.obstacle_at_back") for o in (vv or {}).get("obstaculos") or []]
+        obst = [(o, ch) for o, ch in obst if o["tipo"] in acesso.GRAVES]
+        if obst:
+            resumo["obstaculos"] = t("sheet.sum.obstacle", txt="; ".join(
+                t(ch, what=t("iv.obst." + o["tipo"]), left=D(o["faltam_km"]), km=D(o["km"])) for o, ch in obst[:3])
+                + (f" (+{len(obst) - 3})" if len(obst) > 3 else ""))
+        txt = t("sheet.sum.drive", km=f"{iv['km']:.0f}", frm=de) + (t("sheet.sum.to_car_stop") if resumo.get("carro_para") and iv.get("carro_ate")
+                                                                                else t("sheet.sum.to_trailhead") if vv else "") + \
               f", ~{hm(iv['min'])}" + ("" if vv else t("sheet.sum.each_way"))
         if iv.get("ultimo_posto"):
             u = iv["ultimo_posto"]

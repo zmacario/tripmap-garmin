@@ -23,6 +23,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_regiao.py"
 "$PY" -I "$ROOT/tests/teste_relevo.py" > /dev/null
 "$PY" -I "$ROOT/tests/teste_rede.py"
+"$PY" -I "$ROOT/tests/teste_acesso.py"
 "$PY" -I "$ROOT/tests/teste_saude_oficial.py"
 "$PY" -I "$ROOT/tests/teste_areas.py"
 "$PY" -I "$ROOT/tests/teste_saude_longe.py"
@@ -176,6 +177,13 @@ grep -q "volta_km:" "$RT_/output/relatorio.txt" || { echo "FALHA: relatório sem
 grep -q "<name>SAIDA km" "$RT_/output/travessia-teste_rota.gpx" || { echo "FALHA: travessia sem rota de fuga"; exit 1; }
 [ "$(head -c 4 "$RT_/output/travessia-teste_ficha.pdf")" = "%PDF" ] || { echo "FALHA: ficha da travessia"; exit 1; }
 grep -qE "Ficticio|44891|99487" "$T/travessia.log" && { echo "FALHA: dado pessoal no log da travessia"; exit 1; }
+# bin/tripmap access: só responde até onde o carro chega; não apaga o que já foi gerado nem mostra a casa
+CASA="$T/casa.env" "$ROOT/bin/tripmap" access "$RT_" --input "$T/amostra.osm.pbf" > "$T/acesso.log" 2>&1 \
+  || { tail -20 "$T/acesso.log"; echo "FALHA: tripmap access"; exit 1; }
+grep -q "De carro até Portaria Teste" "$T/acesso.log" && grep -q "Volta de carro a partir de Fim Teste" "$T/acesso.log" \
+  && grep -q "car_stop" "$T/acesso.log" || { cat "$T/acesso.log"; echo "FALHA: resposta do tripmap access"; exit 1; }
+[ -s "$RT_/output/travessia-teste_mapa.img" ] || { echo "FALHA: tripmap access apagou o roteiro gerado"; exit 1; }
+grep -qE "44891|99487" "$T/acesso.log" && { echo "FALHA: coordenadas da casa no tripmap access"; exit 1; }
 # Região e pacote regional no relatório; roteiro com pontos no mar para com mensagem clara
 grep -q "^regioes: brazil/sudeste" "$R/saida/relatorio.txt" && grep -q "^pacote: br" "$R/saida/relatorio.txt" \
   || { echo "FALHA: relatório sem região/pacote"; exit 1; }

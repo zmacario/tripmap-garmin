@@ -44,6 +44,15 @@ gpx:
     fim: END
     ida: OUT
     volta: BACK
+    carro: CAR
+    obstaculo: OBSTACLE
+  obst:
+    forbidden: cars not allowed
+    barrier: blocked
+    gate_locked: locked gate
+    private: private road
+    gate_private: private gate
+    "4x4": 4x4 only
   field:
     type: type
     tel: tel
@@ -64,6 +73,14 @@ gpx:
   health_post: health post, not a hospital
 
 trip:
+  bad_car_stop: "trip.yaml: {field} needs numeric lat and lon, e.g. {field}: {{name: Parking, lat: -22.46, lon: -43.01}}"
+  car_not_cut: "the track passes by '{name}' (car stop), but starting or ending there would leave out a point of the trip: whole track kept as walking; check the car stop and the order of the points"
+  car_walk_straight: "the walk between the car stop '{name}' and the trail has {km} km in a straight line (no path in OSM): the real distance may be longer"
+  starts_on_road: "the first {km} km of the track follow a road or dirt road open to cars and count as walking; if you drive there, say where the car stops (car_stop in trip.yaml)"
+  gpx_driven: "the first {km} km of the GPX were recorded at car speed and still count as walking; the car seems to have stopped at {lat}, {lon} (confirm and put it in car_stop)"
+  gpx_driven_end: "the last {km} km of the GPX were recorded at car speed and still count as walking; the drive seems to have started at {lat}, {lon} (confirm and put it in car_stop, or car_stop_end in a traverse)"
+  car_cut: "{km} km of the track are done by car and left the walking distance"
+  car_walk: "{km} km on foot between the car and the trail, added to the walking distance"
   missing_field: "trip.yaml: the field '{field}' is missing"
   relation: "relation {id}: {name} ({n} segments)"
   not_connected: the start and end points are not connected by the OSM trail; used the whole trail
@@ -92,6 +109,33 @@ trip:
   no_escapes: no escape route (trail from the track to a road) in OSM
 
 iv:
+  car_stop: car stop
+  car_stop_end: car stop at the end
+  the_car_stop: the car stop
+  the_car_stop_end: the car stop at the end
+  walk_not_counted: "{what} is {km} km from the nearest drivable road in OSM, and this walk is not in the distance: say where the car stops (car_stop in trip.yaml)"
+  obst:
+    forbidden: road closed to cars
+    barrier: block a car cannot pass
+    gate_locked: gate marked as closed
+    private: private road (needs permission)
+    gate_private: private gate (needs permission)
+    "4x4": 4x4 stretch
+    rough: very bad road (high vehicle recommended)
+    gate: gate
+  obstacle: "OpenStreetMap shows, on the way of the car: {what} at km {km}, {left} km before the end of the drive"
+  obstacle_back: "OpenStreetMap shows, on the drive back: {what} at km {km} from the end of the trail"
+  more_obstacles: "and {n} more places where the car may not pass (see the there-and-back GPX)"
+  gates: "{n} gate(s) on the way of the car with no information on whether they open; the last one at km {km}, {left} km before the end of the drive"
+  gates_back: "{n} gate(s) on the drive back with no information on whether they open; the first one at km {km}"
+  detour: "the car takes a detour of {km} km (+{min} min) to avoid: {what}. If you know it is open, the direct way is shorter"
+  detour_back: "on the way back the car takes a detour of {km} km (+{min} min) to avoid: {what}. If you know it is open, the direct way is shorter"
+  access: "Drive to {name} ({lat}, {lon}), {km} km. In OpenStreetMap:"
+  access_back: "Drive back from {name} ({lat}, {lon}), {km} km. In OpenStreetMap:"
+  access_clear: nothing marked that would stop the car (OSM may be incomplete)
+  access_parking: "parking: {name}, {km} km away in a straight line ({lat}, {lon})"
+  access_ask: "Ask the user how far the car gets, and write car_stop: {name, lat, lon} in trip.yaml before generating."
+  access_set: "The car stop in trip.yaml was used. OSM may be outdated: what the user knows about the road wins."
   start_name: Start
   home_name: Home
   no_start: "no start coordinates (HOME_LAT and HOME_LON, or CASA_LAT and CASA_LON, in {file}, or start: in trip.yaml); drive there and back not generated"
@@ -170,6 +214,7 @@ sheet:
     east: E
     when: "{val} {side} in {month} {year}"
   label:
+    car: Car
     trip: Trip
     destination: Destination
     altitude: Altitude
@@ -225,6 +270,7 @@ sheet:
       one: "{n} source in regions/br/dados/parques.yaml"
       other: "{n} sources in regions/br/dados/parques.yaml"
   leg:
+    car_stop: where the car stays
     trail: trail
     trailhead: trailhead
     trail_end: end of the trail
@@ -360,6 +406,12 @@ sheet:
     none: elevation unavailable
     trail: "start {start} m · highest {max} m · destination {end} m · total ascent {up} m · descent {down} m"
   sum:
+    car_stop: "stays at {name} ({coord})"
+    car_walk: "; {km} km on foot to the trail, already in the distance"
+    car_unknown: "car stop not informed: the drive goes to the road nearest to the start of the trail"
+    obstacle: "on the way of the car, OpenStreetMap shows: {txt}. Confirm before you go"
+    obstacle_at: "{what}, {left} km before the end of the drive"
+    obstacle_at_back: "{what}, km {km} of the way back"
     water:
       one: "{n} point within 1 km of the trail (map and list on the next pages)"
       other: "{n} points within 1 km of the trail (map and list on the next pages)"
@@ -385,6 +437,7 @@ sheet:
     no_drive: "not generated: no driving route found in OpenStreetMap. Plan the drive and check the roads before you go"
     drive: "{km} km by car {frm}"
     to_trailhead: " to the trailhead"
+    to_car_stop: " to where the car stays"
     each_way: " each way"
     last_fuel: "; last fuel station: {name} (km {km})"
     last_fuel_dirt: "; last fuel station: {name} (km {km}, before the dirt road)"
@@ -399,6 +452,7 @@ sheet:
     no_contacts: "no emergency contact filled in {file}"
 
 sh:
+  no_access: the access of the car could not be checked
   tool_failed: "{tool} failed ({name})"
   pyhgtmap_failed: pyhgtmap failed
   mkgmap_errors: "mkgmap reported errors ({name})"
@@ -481,7 +535,7 @@ sh:
   no_viewer: "no program to preview the maps. Install one of these and run it again:{cmds}\nMeanwhile, the emergency sheet shows the map and the profile: {sheet}"
 
 cli:
-  usage: "usage: bin/tripmap COMMAND [arguments]\n  setup                              install Java, osmium, mkgmap, splitter and the Python libraries\n  doctor [--network]                 check this computer: what is missing and how to install it\n  test                               quick test, no internet\n  base [--country XX]                build the light base map of a country (default br)\n  trip trips/YYYY-MM-DD_name [--input FILE.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     maps, contours, GPX and emergency sheet of a trip\n  sheet trips/DIR                    regenerate only the emergency sheet (e.g. bin/tripmap sheet DIR --lang es)\n  preview trips/DIR                  preview in BaseCamp (Mac) or QMapShack\n  install base [--country XX] [VOLUME] | install trip trips/DIR [VOLUME] | install tsbrasil [--file ZIP] [VOLUME]\n  search \"text\" LAT LON [RADIUS_KM]  find places and trails by name in OSM\n  check [XX ...] [--network]         check the country packages\n  open FILE                          open a file (sheet, GPX) with the system's app\n  lang                               language in use (en, pt-BR or es)\n  --lang xx (with any command)       that language just this once (en, pt-BR, es)"
+  usage: "usage: bin/tripmap COMMAND [arguments]\n  setup                              install Java, osmium, mkgmap, splitter and the Python libraries\n  doctor [--network]                 check this computer: what is missing and how to install it\n  test                               quick test, no internet\n  base [--country XX]                build the light base map of a country (default br)\n  trip trips/YYYY-MM-DD_name [--input FILE.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     maps, contours, GPX and emergency sheet of a trip\n  sheet trips/DIR                    regenerate only the emergency sheet (e.g. bin/tripmap sheet DIR --lang es)\n  access trips/DIR                   how far the car gets, per OSM (gates, bans, 4x4), before generating\n  preview trips/DIR                  preview in BaseCamp (Mac) or QMapShack\n  install base [--country XX] [VOLUME] | install trip trips/DIR [VOLUME] | install tsbrasil [--file ZIP] [VOLUME]\n  search \"text\" LAT LON [RADIUS_KM]  find places and trails by name in OSM\n  check [XX ...] [--network]         check the country packages\n  open FILE                          open a file (sheet, GPX) with the system's app\n  lang                               language in use (en, pt-BR or es)\n  --lang xx (with any command)       that language just this once (en, pt-BR, es)"
   bad_index: "Geofabrik index empty or invalid: {file}"
   no_points: "{file}: no points"
   no_extract_country: "no Geofabrik extract for country {iso}"

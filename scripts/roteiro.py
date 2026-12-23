@@ -24,6 +24,7 @@ import saude  # noqa: E402
 import atribuicao  # noqa: E402
 import i18n  # noqa: E402
 import trip  # noqa: E402
+import acesso  # noqa: E402
 T = i18n.t   # "t" aqui são as tags do OSM
 
 KM_GRAU_LAT = 110.54
@@ -38,6 +39,9 @@ def ler_roteiro(d):
     for campo in ("nome", "nome_curto", "pontos"):
         if not r.get(campo):
             sys.exit(T("trip.missing_field", field=campo))
+    for campo in trip.PARADAS:
+        if r.get(campo) is not None and not trip.parada_valida(r[campo]):
+            sys.exit(T("trip.bad_car_stop", field={"carro_ate": "car_stop", "carro_fim": "car_stop_end"}[campo]))
     r.setdefault("margem_km", 5)
     r.setdefault("busca_km", 30)
     r.setdefault("trilha", {})
@@ -53,7 +57,8 @@ def projetores(lat0):
 
 
 def bbox_pontos(r, extra_km):
-    lats = [p["lat"] for p in r["pontos"]]; lons = [p["lon"] for p in r["pontos"]]
+    pts = r["pontos"] + trip.paradas(r)
+    lats = [p["lat"] for p in pts]; lons = [p["lon"] for p in pts]
     dlat = extra_km / KM_GRAU_LAT
     dlon = extra_km / (111.32 * math.cos(math.radians(sum(lats) / len(lats))))
     return min(lons) - dlon, min(lats) - dlat, max(lons) + dlon, max(lats) + dlat
@@ -227,6 +232,161 @@ def recortar_entre(linhas, a, b, ida, volta, tol_km=0.03):
     return LineString([volta(*coord[c]) for c in cam]), aviso
 
 
+# ---------------- onde o carro para (car_stop) ----------------
+
+NA_TRILHA_KM = 0.15       # o carro parado a até isso do traçado está "na trilha"
+VIAS_CAMINHADA = ("path", "footway", "track", "bridleway", "steps", "secondary") + VIAS_LIGACAO
+GPX_CARRO_KMH = 18        # mais rápido que isso por JANELA_KM seguidos: não é caminhada
+JANELA_KM = 0.4
+ESTRADA_INICIO_KM = 1.0   # traçado que começa seguindo estrada por mais que isso: pergunta se é de carro
+
+
+def caminho_a_pe(arq_feicoes, a, b, ida, volta):
+    """Caminhada de a até b (lon, lat) por trilhas e estradas do OSM: (LineString de a até b, km em linha reta)."""
+    x = [a[0], b[0]]; y = [a[1], b[1]]
+    folga = max(0.03, math.dist(a, b))
+    perto = Polygon.from_bounds(min(x) - folga, min(y) - folga, max(x) + folga, max(y) + folga)
+    vias = [shape(f["geometry"]) for f in feicoes(arq_feicoes) if (f.get("geometry") or {}).get("type") == "LineString"
+            and f.get("properties", {}).get("highway") in VIAS_CAMINHADA]
+    linha, _ = recortar_entre([v for v in vias if v.intersects(perto)], a, b, ida, volta)
+    cs = [tuple(a)] + (list(linha.coords) if linha is not None else []) + [tuple(b)]
+    km = lambda p, q: math.dist(ida(*p), ida(*q))
+    reta = km(a, b) if linha is None else km(cs[0], cs[1]) + km(cs[-2], cs[-1])
+    # a rede do OSM pode dar uma volta absurda (falta a ligação no mapa): a reta avisada é mais honesta
+    if linha is not None and transform(ida, linha).length + reta > max(3.0, 6 * km(a, b)):
+        cs, reta = [tuple(a), tuple(b)], km(a, b)
+    return LineString([c for i, c in enumerate(cs) if i == 0 or c != cs[i - 1]]), reta
+
+
+def passagens(linha, pt, tol=NA_TRILHA_KM):
+    """Onde a linha (em km) passa a até tol do ponto: km do lugar mais próximo de cada passagem."""
+    n = max(2, int(linha.length / 0.02) + 1)
+    kms = [linha.length * i / (n - 1) for i in range(n)]
+    out, atual = [], None
+    for k in kms:
+        dd = linha.interpolate(k).distance(pt)
+        if dd > tol:
+            atual = None
+        elif atual is None:
+            out.append([k, dd]); atual = out[-1]
+        elif dd < atual[1]:
+            atual[0], atual[1] = k, dd
+    return [k for k, _ in out]
+
+
+def trecho_da_linha(linha, k0, k1):
+    from shapely.ops import substring
+    return substring(linha, k0, k1)
+
+
+def ajustar_ao_carro(r, linhas, arq_feicoes, ida, volta):
+    """O traçado a pé começa onde o carro para (car_stop) e, numa travessia, termina onde ele espera (car_stop_end).
+    Se o carro avança pela trilha, tira o trecho dirigido (ex.: GPX gravado desde o carro); se para antes dela, soma a
+    caminhada até o início. Devolve (linhas, info para carro.json, km em linha reta, avisos)."""
+    ate, fim = r.get("carro_ate"), r.get("carro_fim")
+    info = {"cortado_km": 0.0, "a_pe_km": 0.0, "cortado_fim_km": 0.0, "a_pe_fim_km": 0.0}
+    avisos, reta = [], 0.0
+    if not linhas or not (ate or fim):
+        return linhas, info, reta, avisos
+    ls = [transform(ida, l) for l in linhas]
+    metas = [Point(ida(p["lon"], p["lat"])) for p in r["pontos"][1:]]   # o carro nunca come o destino da caminhada
+    def mantem(antes, depois):
+        return depois.length >= 0.1 and all(depois.distance(m) <= max(0.3, antes.distance(m) + 0.2) for m in metas)
+    fechado = Point(ls[0].coords[0]).distance(Point(ls[-1].coords[-1])) <= 0.3
+    pt = lambda q: Point(ida(float(q["lon"]), float(q["lat"])))
+    # O fim primeiro: os km das passagens do início não mudam quando a ponta de lá é cortada
+    q_fim = fim or (ate if r.get("percurso") != "travessia" else None)
+    juntar_fim = None
+    if q_fim:
+        ps = passagens(ls[-1], pt(q_fim)); L = ls[-1].length
+        corte = trecho_da_linha(ls[-1], 0, ps[-1]) if ps else None
+        # sem car_stop_end, só corta o fim se o traçado volta ao carro: a caminhada fica entre duas passagens
+        volta_ao_carro = fim or (len(ps) > 1 and ps[-1] - ps[0] >= 0.5 and (metas or ps[-1] > L / 2))
+        if corte is not None and volta_ao_carro and mantem(ls[-1], corte):
+            info["cortado_fim_km"] = L - ps[-1]; ls[-1] = corte
+        elif fim and ps:
+            avisos.append(T("trip.car_not_cut", name=fim.get("nome", "car_stop_end")))
+        elif not ps and (fim or fechado):
+            juntar_fim = q_fim
+    juntar_ini = None
+    if ate:
+        ps = passagens(ls[0], pt(ate))
+        corte = trecho_da_linha(ls[0], ps[0], ls[0].length) if ps else None
+        if corte is not None and mantem(ls[0], corte):
+            info["cortado_km"] = ps[0]; ls[0] = corte
+        elif ps:
+            avisos.append(T("trip.car_not_cut", name=ate.get("nome", "car_stop")))
+        else:
+            juntar_ini = ate
+    linhas = [transform(volta, l) for l in ls]
+    def ligar(q, borda, nome):
+        nonlocal reta
+        cam, rt = caminho_a_pe(arq_feicoes, (float(q["lon"]), float(q["lat"])), borda, ida, volta)
+        reta += rt if rt > 0.1 else 0.0
+        if rt > 0.1:
+            avisos.append(T("trip.car_walk_straight", name=nome, km=f"{rt:.1f}"))
+        return cam, transform(ida, cam).length
+    if juntar_ini:
+        info["inicio_trilha"] = list(linhas[0].coords[0][:2])
+        cam, info["a_pe_km"] = ligar(ate, linhas[0].coords[0][:2], ate.get("nome", "car_stop"))
+        linhas[0] = LineString(list(cam.coords) + [c[:2] for c in linhas[0].coords[1:]])
+    if juntar_fim:
+        cam, info["a_pe_fim_km"] = ligar(juntar_fim, linhas[-1].coords[-1][:2], juntar_fim.get("nome", "car_stop"))
+        linhas[-1] = LineString([c[:2] for c in linhas[-1].coords[:-1]] + list(cam.coords)[::-1])
+    return linhas, info, reta, avisos
+
+
+def gpx_dirigido(d):
+    """GPX com horários: quanto do começo e do fim foi gravado em velocidade de carro.
+    Devolve ((km, lat, lon), (km, lat, lon)): onde o carro parou na ida e onde foi retomado na volta (km 0 = nada)."""
+    import gpxpy
+    pts = []
+    for g in sorted(trip.gpx_origem(d).glob("*.gpx")):
+        for t in gpxpy.parse(g.read_text(encoding="utf-8", errors="replace")).tracks:
+            pts += [p for s in t.segments for p in s.points if p.time]
+    def ponta(ps):
+        km = [0.0]
+        for a, b in zip(ps, ps[1:]):
+            km.append(km[-1] + a.distance_2d(b) / 1000)
+        fim, j, k_fim = 0.0, 0, 0
+        for i in range(len(ps)):
+            if km[i] > fim + 1.0:          # 1 km sem voltar a andar depressa: daí em diante é a pé
+                break
+            while j < len(ps) - 1 and km[j] - km[i] < JANELA_KM:
+                j += 1
+            h = abs((ps[j].time - ps[i].time).total_seconds()) / 3600
+            if km[j] - km[i] >= JANELA_KM and h > 0 and (km[j] - km[i]) / h >= GPX_CARRO_KMH:
+                fim, k_fim = km[j], j
+        return (fim, ps[k_fim].latitude, ps[k_fim].longitude) if fim >= 0.5 else (0.0, None, None)
+    if len(pts) < 3:
+        return (0.0, None, None), (0.0, None, None)
+    return ponta(pts), ponta(pts[::-1])
+
+
+def km_por_estrada(linha, arq_feicoes, ida):
+    """Quantos km do começo do traçado seguem uma via em que pode passar carro (tolera falhas de até 200 m)."""
+    from shapely.strtree import STRtree
+    lk = transform(ida, linha)
+    cx = Polygon.from_bounds(*linha.bounds).buffer(0.002) if linha.length else None
+    vias = []
+    for f in feicoes(arq_feicoes):
+        g, t = f.get("geometry") or {}, f.get("properties", {})
+        if g.get("type") == "LineString" and t.get("highway") in VIAS_LIGACAO + ("track", "secondary", "primary") \
+                and t.get("highway") != "pedestrian" and acesso.tipo_via(t) not in ("forbidden", "private"):
+            l = shape(g)
+            if cx is None or l.intersects(cx):
+                vias.append(transform(ida, l))
+    if not vias:
+        return 0.0
+    arv = STRtree(vias); ult = 0.0; k = 0.0
+    while k <= lk.length and k - ult <= 0.2:
+        p = lk.interpolate(k)
+        if vias[int(arv.nearest(p))].distance(p) <= 0.025:
+            ult = k
+        k += 0.05
+    return ult
+
+
 def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
     r = ler_roteiro(d); work = Path(work); work.mkdir(parents=True, exist_ok=True)
     avisos = []
@@ -283,10 +443,25 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
             print(T("trip.cut", a=pa["nome"], b=pb["nome"]), file=sys.stderr)
         if aviso:
             avisos.append(aviso)
-    geoms = [transform(ida, l) for l in linhas] + [transform(ida, Point(p["lon"], p["lat"])) for p in r["pontos"]]
+    # O traçado a pé vai de onde o carro para até onde ele é retomado
+    dirigido = gpx_dirigido(d) if origem == "gpx" else ((0.0, None, None),) * 2
+    if linhas and not r.get("carro_ate") and max(x[0] for x in dirigido) == 0:
+        km_est = km_por_estrada(linhas[0], arq_feicoes, ida)
+        if km_est >= ESTRADA_INICIO_KM:
+            avisos.append(T("trip.starts_on_road", km=f"{km_est:.1f}"))
+    linhas, carro, reta_carro, av_carro = ajustar_ao_carro(r, linhas, arq_feicoes, ida, volta)
+    reta_km += reta_carro; avisos += av_carro
+    for (km_d, la_, lo_), cortado, chave in ((dirigido[0], carro["cortado_km"], "trip.gpx_driven"),
+                                             (dirigido[1], carro["cortado_fim_km"], "trip.gpx_driven_end")):
+        if km_d > cortado + 0.5:
+            avisos.append(T(chave, km=f"{km_d:.1f}", lat=f"{la_:.5f}", lon=f"{lo_:.5f}"))
+    (work / "carro.json").write_text(json.dumps(carro), encoding="utf-8")
+    geoms = [transform(ida, l) for l in linhas] + [transform(ida, Point(p["lon"], p["lat"])) for p in r["pontos"] + trip.paradas(r)]
     area = unary_union(geoms).buffer(float(r["margem_km"]), resolution=8).simplify(0.05)
     poly = transform(volta, area)
-    trac = transform(volta, unary_union([transform(ida, l) for l in linhas])) if linhas else None
+    # Uma linha só fica como está: unary_union a partiria onde ela se cruza ou volta sobre si mesma (ida e volta no GPX)
+    trac = None if not linhas else linhas[0] if len(linhas) == 1 else MultiLineString(linhas) if origem == "gpx" \
+        else transform(volta, unary_union([transform(ida, l) for l in linhas]))
     (work / "poligono.geojson").write_text(json.dumps({"type": "Feature", "properties": {}, "geometry": mapping(poly)}))
     if trac is not None:
         (work / "tracado.geojson").write_text(json.dumps({"type": "Feature", "properties": {"origem": origem}, "geometry": mapping(trac)}))
@@ -301,7 +476,14 @@ def cmd_poligono(d, work, arq_feicoes, arq_membros=None):
     comp = sum(transform(ida, l).length for l in linhas)
     (work / "poligono.txt").write_text(
         f"tracado_origem: {origem}\ntracado_km: {comp:.1f}\ntracado_reta_km: {reta_km:.1f}\n"
-        f"area_km2: {km2:.0f}\n" + "".join(f"aviso: {a}\n" for a in avisos))
+        + "".join(f"{k}: {carro[c]:.1f}\n" for k, c in (("carro_cortado_do_tracado_km", "cortado_km"), ("carro_a_pe_ate_a_trilha_km", "a_pe_km"),
+                                                       ("carro_cortado_do_fim_km", "cortado_fim_km"), ("carro_a_pe_no_fim_km", "a_pe_fim_km"))
+                  if carro[c] >= 0.1)
+        + f"area_km2: {km2:.0f}\n" + "".join(f"aviso: {a}\n" for a in avisos))
+    if carro["cortado_km"] + carro["cortado_fim_km"] >= 0.1:
+        print(T("trip.car_cut", km=f"{carro['cortado_km'] + carro['cortado_fim_km']:.1f}"), file=sys.stderr)
+    if carro["a_pe_km"] + carro["a_pe_fim_km"] >= 0.1:
+        print(T("trip.car_walk", km=f"{carro['a_pe_km'] + carro['a_pe_fim_km']:.1f}"), file=sys.stderr)
     print(T("trip.track", origin=origem, km=f"{comp:.1f}", km2=f"{km2:.0f}"), file=sys.stderr)
     for a in avisos:
         print(T("warn") + a, file=sys.stderr)

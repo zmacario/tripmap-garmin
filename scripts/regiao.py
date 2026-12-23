@@ -140,7 +140,7 @@ def cmd_escolher(d, indice, casa_env=None):
     pontos = [(float(p["lon"]), float(p["lat"])) for p in r.get("pontos") or []]
     if not pontos:
         sys.exit(T("cli.no_points", file=trip.arquivo(d).name))
-    extras = []
+    extras = [(float(q["lon"]), float(q["lat"])) for q in trip.paradas(r)]
     if r.get("partida"):
         extras.append((float(r["partida"]["lon"]), float(r["partida"]["lat"])))
     else:

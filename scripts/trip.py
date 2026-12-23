@@ -30,9 +30,12 @@ LOCAIS = {"home": ("home.local.env", "casa.local.env"), "contacts": ("contacts.l
 CHAVES = {
     "": {"name": "nome", "short_name": "nome_curto", "map_name": "nome_mapa", "type": "tipo", "states": "ufs",
          "margin_km": "margem_km", "search_km": "busca_km", "points": "pontos", "trail": "trilha",
-         "contours": "curvas", "start": "partida", "route": "percurso"},
+         "contours": "curvas", "start": "partida", "route": "percurso",
+         "car_stop": "carro_ate", "car_stop_end": "carro_fim", "vehicle": "veiculo"},
     "pontos": {"name": "nome"},
     "partida": {"name": "nome"},
+    "carro_ate": {"name": "nome"},
+    "carro_fim": {"name": "nome"},
     "trilha": {"names": "nomes", "segment": "trecho", "network": "rede", "osm_relations": "osm_relacoes"},
     "curvas": {"step": "passo"},
 }
@@ -41,6 +44,8 @@ PERCURSOS = {"out-and-back": "ida-e-volta", "out_and_back": "ida-e-volta", "ida-
              "ida e volta": "ida-e-volta", "traverse": "travessia", "travesia": "travessia", "loop": "circuito",
              "circuit": "circuito"}
 TIPOS = {"car": "carro", "road": "carro", "road_trip": "carro", "hiking": "trekking", "hike": "trekking"}
+# car_stop / carro_ate: where the car is left; car_stop_end / carro_fim: where it waits at the end of a traverse
+VEICULOS = {"4wd": "4x4", "awd": "4x4", "suv 4x4": "4x4"}
 # English variables of the local settings -> internal ones
 VARS = {"HOME_LAT": "CASA_LAT", "HOME_LON": "CASA_LON", "HOLDER_NAME": "TITULAR_NOME",
         "HOLDER_BLOOD_TYPE": "TITULAR_TIPO_SANGUINEO", "HOLDER_ALLERGIES": "TITULAR_ALERGIAS",
@@ -102,7 +107,22 @@ def normalizar(r):
     if isinstance(r.get("percurso"), str):
         p = r["percurso"].strip().lower()
         r["percurso"] = PERCURSOS.get(p, p)
+    if r.get("veiculo") is not None:
+        v = str(r["veiculo"]).strip().lower()
+        r["veiculo"] = VEICULOS.get(v, v)
     return r
+
+
+PARADAS = ("carro_ate", "carro_fim")
+
+
+def parada_valida(q):
+    return isinstance(q, dict) and all(isinstance(q.get(k), (int, float)) for k in ("lat", "lon"))
+
+
+def paradas(r):
+    """The car stops given in the trip (car_stop, car_stop_end), as points. Badly written ones: see roteiro.ler_roteiro."""
+    return [r[c] for c in PARADAS if parada_valida(r.get(c))]
 
 
 def ler(d):

@@ -51,6 +51,7 @@ bin/tripmap test                 # smoke test, no internet (tests/teste_rapido.s
 bin/tripmap base                 # downloads the Brazil OSM extract and builds base/brasil-base_YYYY-MM.img
 bin/tripmap base --country pe    # base map of another country with a package (regions/pe): base/pe-base_YYYY-MM.img
 bin/tripmap trip trips/YYYY-MM-DD_short-name   # maps, contours, GPX and emergency sheet of a trip
+bin/tripmap access trips/YYYY-MM-DD_short-name   # how far the car gets, per OSM, before generating
 bin/tripmap sheet trips/YYYY-MM-DD_short-name  # only the emergency sheet again (a few seconds)
 bin/tripmap preview trips/YYYY-MM-DD_short-name   # preview in BaseCamp (Mac) or QMapShack
 bin/tripmap install base         # copies to the device (USB, mass storage), checks SHA-256
@@ -61,6 +62,14 @@ bin/tripmap search "text" LAT LON [RADIUS_KM]  # places and trails by name in OS
 The installer only removes from the device files it installed itself (`Garmin/tripmap-garmin.manifest`; the older `roteiro-garmin.manifest` is renamed on the next install), and
 only after checking the new copy. Maps from other sources are never touched. With Claude Code, the
 `create-trip` and `install-trip` skills (in `skills/`) do all of this from a conversation, in your language.
+
+### Where the car stops
+`car_stop: {name, lat, lon}` in `trip.yaml` says where the car is left (`car_stop_end`, where it waits at the end of a
+traverse; `vehicle: 4x4`, if it is one). The walk starts there: the way on foot to the trail is added, and the part of a
+GPX recorded from the car is taken out. The drive reads gates, access bans, private roads and 4x4 stretches from
+OpenStreetMap. They never close the route, because OSM is incomplete and sometimes wrong: the drive goes around them when
+the detour is reasonable, and otherwise goes through; in both cases the report says why, and an obstacle left on the route
+also goes to the sheet and the GPX. `bin/tripmap access` shows the same before generating.
 
 ### Systems
 macOS (Intel and Apple Silicon) and Linux; Windows is not supported.
