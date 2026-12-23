@@ -1,58 +1,69 @@
-# Pacotes regionais
+# Country packages
 
-Cada país tem um pacote em `regions/<iso>/` (código ISO 3166-1 de 2 letras, minúsculo). O país onde o roteiro
-começa escolhe o pacote; sem pacote, vale o núcleo global (`regions/_global.yaml`). O plugin não distribui mapas:
-o pacote só diz **de onde** baixar os dados oficiais daquele país, em que ordem, e quais números de emergência
-vão na ficha.
+Each country has a folder in `regions/`, named after its 2-letter ISO 3166-1 code in lower case. The country where the trip
+starts chooses the package. Without a package, `regions/_global.yaml` applies.
+
+A package holds no maps. It says **where** to download the official data of that country, in what order, and which emergency
+numbers go on the sheet.
 
 ## region.yaml
+
+The field names are in Portuguese and cannot be translated, because the scripts read them. The comments below explain each one.
+
 ```yaml
-# Pacote regional do Chile. Diretriz: fontes oficiais chilenas primeiro; OSM e fontes globais como reserva.
-# Mantenedor: <login no GitHub>. Números conferidos em <página oficial> (AAAA-MM-DD).
-nome: Chile                     # nome do país, como aparece para o usuário
-iso: CL                         # ISO 3166-1 alfa-2, igual ao nome da pasta
-idioma: es                      # idioma de quem socorre (pt-BR, es, en): a parte de emergência da ficha se repete nele
-mapa:
-  pais_nome: Chile              # gravado no .img
-  pais_abrev: CHL               # ISO 3166-1 alfa-3
-  mao: right                    # mão de direção: right ou left
-  tags_nome: name,name:es,int_name   # tags do OSM para o nome, em ordem, sem espaço
-emergencia:                     # rótulo: "número" (sempre entre aspas). Substitui a lista global inteira.
+# Country package of Chile.
+# Mantenedor: <GitHub login>. Numbers checked at <official page> (YYYY-MM-DD).
+nome: Chile                     # name of the country, as the user sees it
+iso: CL                         # ISO 3166-1 alpha-2, same as the folder name
+idioma: es                      # language of whoever comes to help (pt-BR, es, en): the emergency part of the sheet repeats in it
+mapa:                           # map
+  pais_nome: Chile              # country name written in the .img
+  pais_abrev: CHL               # ISO 3166-1 alpha-3
+  mao: right                    # side of the road: right or left
+  tags_nome: name,name:es,int_name   # OpenStreetMap tags for the name, in order, no spaces
+  familia_base: 6332            # optional: Garmin family of the base map, 6300 to 6399, different in each country
+emergencia:                     # emergency: label and "number", always in quotes. Replaces the whole global list
   SAMU: "131"
   Bomberos: "132"
-fontes:                         # ids de scripts/fontes.py, em ordem de preferência
-  saude: [deis_cl, osm]
-  areas_protegidas: [snaspe_cl, osm]
-  relevo: [anadem, copernicus, view1, view3]
-parques: dados/parques.yaml     # opcional: parques curados à mão (licença ODbL 1.0 em dados/LICENSE)
+fontes:                         # sources: ids of scripts/fontes.py, in order of preference
+  saude: [deis_cl, osm]                         # health
+  areas_protegidas: [snaspe_cl, osm]            # protected areas
+  relevo: [anadem, copernicus, view1, view3]    # elevation
+parques: dados/parques.yaml     # optional: parks curated by hand (ODbL 1.0, with dados/LICENSE)
 ```
 
-Regras que o validador confere (`scripts/validar_pacote.py`):
-- só as chaves acima; `iso` igual à pasta; `pais_abrev` com 3 letras; `mao` right/left;
-- números entre aspas e com cara de telefone;
-- cada fonte existe em `scripts/fontes.py` e é global ou do mesmo país;
-- reserva no fim: `osm` em saúde e áreas protegidas, `view1`/`view3` no relevo (aviso, se faltar);
-- `parques.yaml`, se houver: `id`, `nome`, `verificado_em`, `fontes` (links) e lat/lon válidos.
+Keep the word `Mantenedor:` (maintainer) and the date in the comment: the check looks for them.
 
-## Fontes disponíveis
-| id | o quê | país |
+`bin/tripmap check <country>` verifies that:
+
+- there are only the fields above, `iso` matches the folder, and `pais_abrev` has 3 letters;
+- the numbers are in quotes and look like phone numbers;
+- each source exists in `scripts/fontes.py` and is global or from the same country;
+- there is a fallback at the end: `osm` for health and protected areas, `view1`/`view3` for elevation (only a warning);
+- `parques.yaml`, if there is one, has `id`, `nome`, `verificado_em` (date of the check), `fontes` (links) and valid coordinates.
+
+Without `familia_base` the country works, but `bin/tripmap base --country` cannot build its base map.
+
+## Sources available
+
+| id | What it is | Country |
 |---|---|---|
-| `cnes` | CNES/DataSUS, estabelecimentos de saúde | BR |
-| `deis_cl` | DEIS/MINSAL, Base de Establecimientos de Salud | CL |
-| `refes_ar` | REFES/SISA, estabelecimentos georreferenciados | AR |
-| `ipress_pe` | IPRESS/SUSALUD (datosabiertos.gob.pe), categoria, horário e telefone; ~40% com coordenada | PE |
-| `asse_uy` | ASSE, unidades asistenciales (catalogodatos.gub.uy), só a rede pública | UY |
-| `curados` | `dados/parques.yaml` do próprio pacote | todos |
-| `snaspe_cl` | SNASPE/CONAF na IDE da SMA | CL |
-| `ign_ar` | IGN, área protegida (WFS) | AR |
-| `anp_pe` | ANP do SERNANP, cópia de 2023 no ArcGIS Online do Banco Mundial (o WFS do SERNANP estava fora do ar) | PE |
-| `snap_uy` | SNAP, Ministerio de Ambiente (shapefile nacional c531) | UY |
-| `siam_py` | SIAM/MADES, áreas silvestres protegidas (página de cada área; país inteiro em cache por 180 dias) | PY |
-| `sernap_bo` | SERNAP, áreas protegidas nacionais, cópia da MapBiomas Bolivia (CC BY 4.0, shapefile nacional) | BO |
-| `anadem` | ANADEM v1, terreno sem vegetação, 30 m | América do Sul |
-| `copernicus` | Copernicus DEM GLO-30 | mundo |
-| `view1`, `view3` | Viewfinder Panoramas (pyhgtmap) | mundo |
-| `osm` | OpenStreetMap (sempre a base do desenho) | mundo |
+| `cnes` | CNES/DataSUS, health facilities | BR |
+| `deis_cl` | DEIS/MINSAL, health facilities | CL |
+| `refes_ar` | REFES/SISA, health facilities with coordinates | AR |
+| `ipress_pe` | IPRESS/SUSALUD, with category, opening hours and phone. About 40% have coordinates | PE |
+| `asse_uy` | ASSE, health facilities of the public network only | UY |
+| `curados` | the package's own `dados/parques.yaml` | any |
+| `snaspe_cl` | SNASPE/CONAF, from the server of the environment authority (SMA) | CL |
+| `ign_ar` | IGN, protected areas | AR |
+| `anp_pe` | SERNANP, 2023 copy published by the World Bank (SERNANP's own server was down) | PE |
+| `snap_uy` | SNAP, Ministry of Environment | UY |
+| `siam_py` | SIAM/MADES. Reads one page per area, and keeps the whole country for 180 days | PY |
+| `sernap_bo` | SERNAP, national areas, copy published by MapBiomas Bolivia (CC BY 4.0) | BO |
+| `anadem` | ANADEM v1, ground without vegetation, 30 m | South America |
+| `copernicus` | Copernicus DEM GLO-30 | world |
+| `view1`, `view3` | Viewfinder Panoramas | world |
+| `osm` | OpenStreetMap, always the base of the drawing | world |
 
-Uma fonte nova de outro país precisa de código para ler o formato dela (ex.: um conversor em
-`scripts/saude_oficial.py`) e de uma entrada em `scripts/fontes.py`. Veja `CONTRIBUTING.md`.
+A new source needs an entry in `scripts/fontes.py` and code that reads its format, for example in
+`scripts/saude_oficial.py`. See [CONTRIBUTING.md](../CONTRIBUTING.md).

@@ -1,0 +1,12 @@
+# Example: a road trip, with no trail. Montevideo to Quebrada de los Cuervos, Uruguay.
+# The coordinates come from OpenStreetMap. Check access, rules and conditions before you go: this is an example, not a guide.
+name: Quebrada de los Cuervos
+short_name: quebrada-cuervos
+type: car
+margin_km: 2
+search_km: 10
+start: {name: Montevideo, lat: -34.9067, lon: -56.2000}
+points:
+  - {name: Quebrada de los Cuervos, lat: -32.90768, lon: -54.44793}
+contours:
+  step: 20

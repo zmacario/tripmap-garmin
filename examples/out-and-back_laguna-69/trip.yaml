@@ -1,0 +1,18 @@
+# Example: a day hike, out and back. Laguna 69, Huascarán National Park, Peru.
+# The coordinates come from OpenStreetMap. Check access, rules and conditions before you go: this is an example, not a guide.
+name: Laguna 69
+short_name: laguna-69
+type: trekking
+route: out-and-back          # comes back the same way
+margin_km: 2                 # detailed map this far around the track
+search_km: 10                # looks for hospitals, police and fuel this far around it
+start: {name: Huaraz, lat: -9.5297, lon: -77.5285}         # the drive starts here; without it, at your home
+car_stop: {name: Cebollapampa, lat: -9.04684, lon: -77.60952}
+points:
+  - {name: Cebollapampa, lat: -9.04684, lon: -77.60952}
+  - {name: Laguna 69, lat: -9.01197, lon: -77.61044}
+trail:
+  network: true              # follows the trails of OpenStreetMap through the points, in order
+  segment: [0, 1]            # from point 0 to point 1
+contours:
+  step: 20                   # metres

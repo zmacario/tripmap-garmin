@@ -1,36 +1,36 @@
 tripmap-garmin
-Copyright (c) 2026 zmacario. Código, skills e estilos sob a licença MIT (LICENSE).
-Dados curados em regions/*/dados/ sob a ODbL 1.0 (regions/br/dados/LICENSE).
+Copyright (c) 2026 zmacario. Code, skills and styles under the MIT licence (LICENSE).
+Curated data in regions/*/dados/ under the ODbL 1.0 (regions/br/dados/LICENSE).
 
-Este projeto não inclui nem redistribui programas ou dados de terceiros. As ferramentas abaixo são
-baixadas ou instaladas na máquina do usuário por scripts/setup.sh e chamadas como programas externos:
+This project does not include or redistribute third-party programs or data. scripts/setup.sh downloads or installs the
+tools below on the user's computer, and they run as external programs:
 
-  mkgmap e splitter    GPL-2.0          https://www.mkgmap.org.uk/
+  mkgmap and splitter  GPL-2.0          https://www.mkgmap.org.uk/
   osmium-tool          GPL-3.0          https://osmcode.org/osmium-tool/
   pyhgtmap             GPL-3.0          https://github.com/agrenott/pyhgtmap
-  Eclipse Temurin JDK  GPL-2.0 com Classpath Exception   https://adoptium.net/
-  Bibliotecas Python (shapely, gpxpy, PyYAML, scipy, matplotlib, pygeomag e outras): licenças próprias, via pip.
+  Eclipse Temurin JDK  GPL-2.0 with Classpath Exception   https://adoptium.net/
+  Python libraries (shapely, gpxpy, PyYAML, scipy, matplotlib, pygeomag and others): their own licences, through pip.
 
-Fontes de dados usadas na hora de gerar os mapas (baixadas pelo usuário, nunca versionadas):
+Data sources used when a map is built (downloaded by the user, never stored in this repository):
 
-  OpenStreetMap (via Geofabrik)   ODbL 1.0   © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
-  CNES / DataSUS                  dados abertos do Ministério da Saúde
-  DEIS / MINSAL (Chile)           dados abertos, datos.gob.cl (estabelecimentos de saúde)
-  REFES / SISA (Argentina)        dados abertos do Ministerio de Salud, sisa.msal.gov.ar
-  SNASPE / SMA (Chile)            IDE do Ministerio del Medio Ambiente, ideserver.sma.gob.cl (áreas protegidas)
-  IGN Argentina                   dados abertos com atribuição, wms.ign.gob.ar (áreas protegidas)
-  IPRESS / SUSALUD (Perú)         datos abiertos, datosabiertos.gob.pe (estabelecimentos de saúde)
-  SERNANP (Perú)                  áreas naturais protegidas; cópia de 2023 publicada no ArcGIS Online do Banco Mundial
-  ASSE (Uruguay)                  datos abiertos, catalogodatos.gub.uy (unidades asistenciales)
-  SNAP / Ministerio de Ambiente   ambiente.gub.uy/geoservicios (áreas protegidas do Uruguai)
-  SIAM / MADES (Paraguay)         apps.mades.gov.py/siam (áreas silvestres protegidas; licença não declarada)
-  SERNAP (Bolivia) / MapBiomas    áreas protegidas nacionais do SERNAP, cópia da MapBiomas Bolivia, CC BY 4.0 (bolivia.mapbiomas.org)
-  Viewfinder Panoramas            uso livre com atribuição, http://viewfinderpanoramas.org/
-  ANADEM v1 (ANA/UFRGS)           dados abertos, https://hge-iph.github.io/anadem/ (Laipelt et al. 2024, doi:10.3390/rs16132321)
-  Copernicus DEM GLO-30           licença Copernicus DEM (uso livre com atribuição), https://registry.opendata.aws/copernicus-dem/
-  Natural Earth (1:10m)           domínio público, https://www.naturalearthdata.com/ (contorno dos países)
-  NASA SRTM                       domínio público
-  TS-Brasil (Tracksource)         CC BY-NC-ND, opcional, nunca redistribuído pelo projeto
+  OpenStreetMap (through Geofabrik)  ODbL 1.0   © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+  CNES / DataSUS (Brazil)         open data of the Ministry of Health (health facilities)
+  DEIS / MINSAL (Chile)           open data, datos.gob.cl (health facilities)
+  REFES / SISA (Argentina)        open data of the Ministry of Health, sisa.msal.gov.ar (health facilities)
+  IPRESS / SUSALUD (Peru)         open data, datosabiertos.gob.pe (health facilities)
+  ASSE (Uruguay)                  open data, catalogodatos.gub.uy (public health facilities)
+  SNASPE / SMA (Chile)            spatial data of the environment authority, ideserver.sma.gob.cl (protected areas)
+  IGN (Argentina)                 open data with attribution, wms.ign.gob.ar (protected areas)
+  SERNANP (Peru)                  protected areas; 2023 copy published by the World Bank on ArcGIS Online
+  SNAP / Ministerio de Ambiente (Uruguay)   ambiente.gub.uy/geoservicios (protected areas)
+  SIAM / MADES (Paraguay)         apps.mades.gov.py/siam (protected areas; licence not stated)
+  SERNAP (Bolivia) / MapBiomas    national protected areas, copy published by MapBiomas Bolivia, CC BY 4.0 (bolivia.mapbiomas.org)
+  ANADEM v1 (ANA/UFRGS)           open data, https://hge-iph.github.io/anadem/ (Laipelt et al. 2024, doi:10.3390/rs16132321)
+  Copernicus DEM GLO-30           Copernicus DEM licence (free use with attribution), https://registry.opendata.aws/copernicus-dem/
+  Viewfinder Panoramas            free use with attribution, http://viewfinderpanoramas.org/
+  NASA SRTM                       public domain
+  Natural Earth (1:10m)           public domain, https://www.naturalearthdata.com/ (country outlines)
+  TS-Brasil (Tracksource)         CC BY-NC-ND, optional, never redistributed by this project
 
-Os mapas .img, os GPX e as fichas gerados são "Produced Works" do OpenStreetMap: levam a atribuição acima.
-Quem compartilhar esses arquivos ou um banco de dados derivado assume as obrigações da ODbL.
+The generated .img maps, GPX files and sheets are OpenStreetMap "Produced Works" and carry the attribution above.
+Whoever shares these files or a derived database takes on the obligations of the ODbL.

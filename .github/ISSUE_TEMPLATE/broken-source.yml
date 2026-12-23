@@ -1,0 +1,66 @@
+name: "Broken or moved source"
+description: "An official source of a country package failed or changed. / Fonte quebrada ou que mudou. / Fuente rota o que cambió."
+title: "Broken source: "
+labels: ["broken-source"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The report of `bin/tripmap trip` ends with a link that fills in most of this form.
+        **Do not paste** your home coordinates, contacts, the sheet, GPX files or the name of your trip. Only data about the source.
+
+        *Pode escrever em português. Não cole coordenadas da sua casa, contatos, ficha nem GPX.*
+        *Puede escribir en español. No pegue las coordenadas de su casa, contactos, la ficha ni archivos GPX.*
+  # The ids below are used by the link that scripts/fontes.py builds: do not rename them.
+  - type: input
+    id: pacote
+    attributes:
+      label: "Country package"
+      description: "Folder in regions/, e.g. br, cl, ar (or global)"
+    validations:
+      required: true
+  - type: input
+    id: fonte
+    attributes:
+      label: "Source (id)"
+      description: "Id in scripts/fontes.py, e.g. deis_cl, refes_ar, snaspe_cl, ign_ar, cnes, anadem"
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: "Address that failed"
+  - type: textarea
+    id: erro
+    attributes:
+      label: "Error"
+      description: "The 'error:' line of the report"
+      render: text
+  - type: input
+    id: reserva
+    attributes:
+      label: "What was used instead"
+      description: "E.g. cache from 11/2026, OpenStreetMap only, next source: copernicus"
+  - type: dropdown
+    id: frequencia
+    attributes:
+      label: "How often does it happen?"
+      options:
+        - "Once (it may be temporary)"
+        - "In more than one run, on different days"
+        - "Always: the source changed or is gone"
+    validations:
+      required: true
+  - type: textarea
+    id: novo
+    attributes:
+      label: "New address or suggested fix, if you know it"
+      description: "Link to the official page that shows the new address, the new format or the shutdown notice"
+  - type: checkboxes
+    id: confere
+    attributes:
+      label: "Checks"
+      options:
+        - label: "I ran `bin/tripmap check --network <package>` and the source still does not answer (or I could not run it)"
+        - label: "I did not paste personal data (home, contacts, sheet, GPX)"
+          required: true

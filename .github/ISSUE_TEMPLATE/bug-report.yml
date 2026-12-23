@@ -1,0 +1,42 @@
+name: "Something does not work"
+description: "A command fails, or a map, GPX or sheet comes out wrong. / Algo não funciona. / Algo no funciona."
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you paste anything, remove personal data:** your home coordinates, contacts, and phone numbers.
+        Do not attach the emergency sheet, the there-and-back GPX or files from `work/`: they show where you live.
+
+        *Pode escrever em português. Tire antes os dados pessoais. / Puede escribir en español. Quite antes los datos personales.*
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened, and what did you expect?"
+      description: "If you can, show it with one of the trips in examples/, which have no personal data"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: "Command and message"
+      render: text
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "Output of `bin/tripmap doctor`"
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: "Garmin model, if it matters"
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Checks"
+      options:
+        - label: "I removed personal data (home, contacts, sheet, GPX)"
+          required: true

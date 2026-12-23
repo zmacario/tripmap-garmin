@@ -183,7 +183,7 @@ sources:
   fix: "where to fix: scripts/fontes.py (address) and {script}"
   report: "report: {url}"
   recheck: "If the failure repeats, check with: bin/tripmap check --network "
-  contrib: "How to propose the fix: CONTRIBUTING.md (section 'Fonte quebrada ou mudou')."
+  contrib: "How to propose the fix: CONTRIBUTING.md (section 'Broken or moved source')."
   used: "{name} (used: {what})"
   a_fallback: fallback
   unavailable_one: "official source unavailable in this run: "

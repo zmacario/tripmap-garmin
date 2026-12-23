@@ -159,9 +159,9 @@ def ler(arq):
 
 
 def link_issue(r):
-    """Issue já preenchida (modelo .github/ISSUE_TEMPLATE/fonte-quebrada.yml); só dados da fonte, nada do roteiro."""
-    q = {"template": "fonte-quebrada.yml", "title": f"Fonte quebrada: {r['fonte']} ({r.get('pacote') or 'global'})",
-         "labels": "fonte-quebrada", "pacote": r.get("pacote") or "global", "fonte": r["fonte"],
+    """Issue já preenchida (modelo .github/ISSUE_TEMPLATE/broken-source.yml); só dados da fonte, nada do roteiro."""
+    q = {"template": "broken-source.yml", "title": f"Broken source: {r['fonte']} ({r.get('pacote') or 'global'})",
+         "labels": "broken-source", "pacote": r.get("pacote") or "global", "fonte": r["fonte"],
          "url": r.get("url", ""), "erro": r.get("erro", ""), "reserva": r.get("reserva", "")}
     return f"{REPO}/issues/new?" + urllib.parse.urlencode(q)
 

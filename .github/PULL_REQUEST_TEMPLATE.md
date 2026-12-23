@@ -1,13 +1,14 @@
-## O que muda
-<!-- Pacote(s) e fonte(s) afetados, ex.: regions/cl, deis_cl. Ligue a issue: "Corrige #12". -->
+<!-- Pode escrever em português. / Puede escribir en español. -->
 
-## De onde veio
-<!-- Link da página oficial e data em que conferiu (AAAA-MM-DD). Fonte nova: termos de acesso, cadastro/chave, licença e atribuição. -->
+## What changes
+<!-- For a country package, name it and the source, e.g. regions/cl, deis_cl. Link the issue: "Fixes #12". -->
 
-## Conferências
-- [ ] `scripts/validar_pacote.py <pacote>` sem erros
-- [ ] `scripts/validar_pacote.py --rede <pacote>` com a fonte respondendo (ou explique por que não deu para testar)
-- [ ] Endereço novo em `scripts/fontes.py` (não espalhado pelos scripts)
-- [ ] Comentário do pacote com a data de conferência atualizada
-- [ ] Só dados públicos; nenhum dado pessoal, GPX, ficha ou mapa gerado (`tests/teste_privacidade.sh`)
-- [ ] Se mexeu em scripts: `tests/teste_rapido.sh` passa
+## Where the data comes from
+<!-- For data only: link to the official page and the date you checked it (YYYY-MM-DD). For a new source, also its terms, sign-up or key, licence and credit. -->
+
+## Checks
+- [ ] Only public data. No personal data, GPX, sheets or generated maps (`tests/teste_privacidade.sh`)
+- [ ] Country package: `bin/tripmap check <package>` has no errors
+- [ ] Country package: `bin/tripmap check --network <package>` shows the source answering (or I explain why I could not test it)
+- [ ] Country package: the new address is in `scripts/fontes.py`, and the date in the package comment is updated
+- [ ] Scripts: `bin/tripmap test` passes

@@ -183,7 +183,7 @@ sources:
   fix: "onde corrigir: scripts/fontes.py (endereço) e {script}"
   report: "avisar: {url}"
   recheck: "Se a falha se repetir, confira com: bin/tripmap check --network "
-  contrib: "Como propor a correção: CONTRIBUTING.md (seção 'Fonte quebrada ou mudou')."
+  contrib: "Como propor a correção: CONTRIBUTING.md (seção 'Broken or moved source')."
   used: "{name} (usado: {what})"
   a_fallback: reserva
   unavailable_one: "fonte oficial indisponível nesta geração: "

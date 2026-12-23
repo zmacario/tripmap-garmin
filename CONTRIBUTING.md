@@ -1,62 +1,107 @@
-# Como contribuir
+# How to contribute
 
-> **Español:** las correcciones de paquetes regionales (fuentes oficiales, números de emergencia, parques) son
-> bienvenidas. Abra un *issue* con la plantilla "Fonte quebrada ou mudou" o "Correção ou novo pacote regional",
-> o un *pull request* siguiendo la lista de abajo. Todo pasa por revisión antes de entrar. Nunca publique datos personales.
+Issues and pull requests are welcome in English, Portuguese or Spanish. The maintainer reviews everything before it goes in.
+
+> **Português:** pode abrir issues e pull requests em português. O que mais ajuda é corrigir os pacotes de países: fontes
+> oficiais, números de emergência e parques. Nunca publique dados pessoais.
 >
-> **English:** fixes to regional packages (official sources, emergency numbers, parks) are welcome. Open an issue
-> with the "Fonte quebrada ou mudou" or "Correção ou novo pacote regional" template, or a pull request following
-> the checklist below. Everything is reviewed before it is merged. Never publish personal data.
+> **Español:** puede abrir issues y pull requests en español. Lo que más ayuda es corregir los paquetes de países: fuentes
+> oficiales, números de emergencia y parques. Nunca publique datos personales.
 
-O tripmap-garmin não distribui mapas. Cada pessoa gera os seus no próprio computador, baixando os dados das
-fontes oficiais de cada país (pacotes em `regions/<país>/`). Quando um governo muda um endereço ou o formato de
-um arquivo, o pacote daquele país precisa de correção. É aí que a ajuda de quem usa vale mais.
+## Never publish personal data
 
-## Fonte quebrada ou mudou
-Quando uma fonte oficial falha, a geração **não para**: usa o cache, a fonte seguinte da lista ou o
-OpenStreetMap, termina o mapa e avisa no fim do relatório (e na ficha, em vermelho, quando afeta hospitais ou
-áreas protegidas), por exemplo:
+Before you open an issue or a pull request, make sure it does not include:
+
+- the coordinates of your home (`home.local.env`);
+- your contacts and medical data (`contacts.local.env`);
+- emergency sheets, GPX files (including the ones from Wikiloc) and generated maps;
+- your own trips (`trips/`) and anything from `work/`.
+
+In your clone, turn on the check that refuses most of these files before each commit:
+
 ```
-ATENÇÃO: o mapa foi gerado, mas estas fontes oficiais falharam e precisam de revisão:
-- DEIS/MINSAL (Chile) [deis_cl, pacote cl]
-    endereço: https://datos.gob.cl/api/3/action/package_show?id=...
-    erro: HTTP Error 404: Not Found
-    no lugar entrou: cache de 11/2026
-    onde corrigir: scripts/fontes.py (endereço) e scripts/saude_oficial.py
-    avisar: https://github.com/zmacario/tripmap-garmin/issues/new?template=fonte-quebrada.yml&...
+git config core.hooksPath .githooks
 ```
-1. Confira se não foi instabilidade: `scripts/validar_pacote.py --rede cl` (testa as fontes do pacote agora).
-2. Se continuar, abra a issue pelo link `avisar:` (os campos já vêm preenchidos, só com dados da fonte).
-3. Sabe o endereço novo? Mande a correção num pull request (abaixo). Os endereços ficam todos em
-   `scripts/fontes.py`; os scripts que baixam os dados leem dali.
 
-## Corrigir ou criar um pacote (pull request)
-1. Faça um fork e uma branch a partir de `develop` (a `main` só recebe versões testadas).
-2. Edite `regions/<país>/region.yaml` (formato em `regions/README.md`) e, se for o caso, `scripts/fontes.py`.
-   Atualize no comentário do pacote a data em que conferiu os dados.
-3. Rode:
+It does not catch a `trip.yaml`, so look at what you are about to commit.
+
+## Broken or moved source
+
+Governments change addresses and file formats. This is where users help the most. When an official source fails, the map is
+still built, and the report ends like this:
+
+```
+ATTENTION: the map was generated, but these official sources failed and need a review:
+- DEIS/MINSAL (Chile) [deis_cl, package cl]
+    address: https://datos.gob.cl/api/3/action/package_show
+    error: HTTP Error 404: Not Found
+    used instead: cache from 11/2026
+    where to fix: scripts/fontes.py (address) and scripts/saude_oficial.py
+    report: https://github.com/zmacario/tripmap-garmin/issues/new?template=broken-source.yml&...
+```
+
+1. Check whether it was only temporary: `bin/tripmap check --network cl`.
+2. If it still fails, open the issue with the `report:` link. It is already filled in, with data about the source only.
+3. If you know the new address, send the fix in a pull request.
+
+## Fix or add a country package
+
+1. Fork the repository and create a branch from `develop`. The `main` branch only receives tested versions.
+2. Edit `regions/<country>/region.yaml`. The format is in [regions/README.md](regions/README.md). Addresses go in
+   `scripts/fontes.py`, and nowhere else.
+3. Update the date in the comment at the top of the package: when you checked the data, and on which official page.
+4. Run the checks:
    ```
-   tools/venv/bin/python3 -I scripts/validar_pacote.py <país>          # formato, sem internet
-   tools/venv/bin/python3 -I scripts/validar_pacote.py --rede <país>   # as fontes respondem?
-   tests/teste_privacidade.sh                                           # nada pessoal no commit
-   tests/teste_rapido.sh                                                # se mexeu em scripts
+   bin/tripmap check cl               # format, no internet
+   bin/tripmap check --network cl     # do the sources answer?
+   tests/teste_privacidade.sh         # nothing personal in the files
    ```
-4. Abra o pull request para `develop`. O modelo traz a lista de conferências; o GitHub roda o teste completo e o
-   mantenedor revisa antes de aceitar.
+5. Open the pull request against `develop`.
 
-### O que uma fonte oficial nova precisa ter
-- **Termos de acesso** que permitam baixar e usar os dados (nada de raspar sites que proíbem, como Google Maps).
-- **Cadastro ou chave**: diga se precisa; fontes sem cadastro são preferidas (a pessoa que gera o mapa não deve
-  precisar de conta para o básico).
-- **Atribuição**: o texto de crédito exigido pela licença (vai para a ficha e para o mapa).
-- **Atualização**: com que frequência o órgão publica; o cache do plugin é mensal para saúde e de 30 dias para
-  áreas protegidas.
-- Sempre com o `osm` no fim da lista, como reserva.
+Emergency numbers need an official page as the source. People will call them.
 
-## Nunca publique
-Coordenadas da sua casa (`casa.local.env`), contatos e dados médicos (`contatos.local.env`), fichas PDF, GPX
-(inclusive os do Wikiloc), mapas `.img` ou a pasta `roteiros/*/saida/`. O `.gitignore` e o
-`tests/teste_privacidade.sh` (ative com `git config core.hooksPath .githooks`) recusam esses arquivos.
+### What a new official source needs
 
-## Licenças
-Código: MIT. Dados curados em `regions/*/dados/`: ODbL 1.0. Ao contribuir, você concorda em publicar sob essas licenças.
+- **Terms** that allow downloading and using the data. Scraping a site that forbids it, such as Google Maps, is not accepted.
+- **No sign-up**, if possible. Say so if it needs an account or a key.
+- **Credit:** the text its licence asks for. It goes on the sheet and in the map.
+- **Updates:** how often the agency publishes. Health data is cached for a month, and protected areas for 30 days or more.
+- **A fallback:** `osm` is always last in the list.
+
+A source in a new format also needs code to read it, for example in `scripts/saude_oficial.py`.
+
+## Change the code
+
+Set up your computer with `bin/tripmap setup`, and run the full test before you open a pull request:
+
+```
+bin/tripmap test
+```
+
+It takes one to five minutes, needs no internet, uses made-up data and builds real maps. GitHub runs it again on Linux for
+each pull request.
+
+- The scripts must work with bash 3.2, the version that macOS ships.
+- Anything that depends on the operating system goes in `scripts/platform.sh`.
+- Code, comments, file names in `scripts/` and package fields are in Portuguese, for historical reasons. New comments may
+  be in English.
+- `bin/tripmap`, the fields of `trip.yaml` and everything the user reads have English names.
+
+If you test on another device or system, tell us how it went, even if everything worked.
+
+## Improve or add a language
+
+The messages are in `locales/`: `en.yaml`, `pt-BR.yaml` and `es.yaml`. The three files have the same keys and the same
+`{fields}`, and `tests/teste_idiomas.py` checks that. Fixes to the wording are easy: edit the file and run
+`tools/venv/bin/python3 -I tests/teste_idiomas.py`. For a new language, open an issue first, because `scripts/i18n.py` also
+has to know about it.
+
+If you change a guide in `docs/` or the README, change the Portuguese version too, or say in the pull request that it is
+missing.
+
+## Licences
+
+Code is under MIT, and the curated data in `regions/*/dados/` is under ODbL 1.0. By contributing, you agree to publish your
+work under these licences.
+
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).

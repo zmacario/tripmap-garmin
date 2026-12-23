@@ -37,3 +37,6 @@ contatos*
 contacts*.env
 home*.env
 *.env.local
+# Outputs of the examples, if someone generates them in place
+examples/*/output/
+examples/*/source-gpx/

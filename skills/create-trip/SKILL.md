@@ -47,7 +47,7 @@ that already has `saida/` keeps writing there.
 2. Find the coordinates in the local OSM, without internet:
    `bin/tripmap search "text (regex, no accents)" LAT LON [RADIUS_KM]`.
 3. Write `trips/YYYY-MM-DD_short-name/trip.yaml` (day unknown: `trips/YYYY-MM_short-name`, or no date at all; do
-   not invent a day) (template: `tests/trip-car/trip.yaml`). Fields (the
+   not invent a day) (templates: `examples/*/trip.yaml`). Fields (the
    Portuguese name in brackets also works):
    - `name` [nome], `short_name` [nome_curto] (used for the file names), optional `map_name` [nome_mapa]
      (≤ 20 ASCII characters; default: readable form of `short_name`), `type: trekking` or `type: car` [tipo:

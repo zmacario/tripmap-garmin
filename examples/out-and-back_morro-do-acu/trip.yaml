@@ -1,0 +1,20 @@
+# Example: a hike in Brazil, out and back, following a trail by its name in OpenStreetMap.
+# Morro do Açu from the Petrópolis entrance (Bonfim) of Serra dos Órgãos National Park, Rio de Janeiro.
+# The coordinates come from OpenStreetMap. Check access, rules and conditions before you go: this is an example, not a guide.
+name: Morro do Açu
+short_name: morro-do-acu
+type: trekking
+route: out-and-back          # comes back the same way
+states: [RJ]                 # Brazil only: states to look up in the national health database (CNES)
+margin_km: 3                 # detailed map this far around the track
+search_km: 15                # looks for hospitals, police and fuel this far around it
+start: {name: Petrópolis, lat: -22.5050, lon: -43.1786}      # town centre: the drive starts here
+car_stop: {name: Bonfim gate, lat: -22.46002, lon: -43.09945}
+points:
+  - {name: Bonfim gate, lat: -22.46002, lon: -43.09945}
+  - {name: Morro do Açu, lat: -22.48511, lon: -43.06201}
+trail:
+  names: ["petropolis.*teresopolis"]     # search pattern, without accents: the Petrópolis-Teresópolis route
+  segment: [0, 1]            # only from point 0 to point 1, not the whole route
+contours:
+  step: 20                   # metres

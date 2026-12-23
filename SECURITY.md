@@ -1,23 +1,37 @@
-# Security policy / Política de segurança
+# Security policy
 
-## Reporting a vulnerability
-Please do **not** open a public issue for security problems or for personal data found in this
-repository. Use GitHub's private reporting instead: *Security > Report a vulnerability* on this
-repository. You should get an answer within 7 days.
+## Report a problem
 
-## Personal data rules
-This project never stores personal data in Git. The following stay only on the user's machine and are
-blocked by `.gitignore`, by the pre-commit hook (`.githooks/pre-commit`) and by CI:
+Do **not** open a public issue for a security problem or for personal data you found in this repository. On the GitHub page
+of the repository, use *Security > Report a vulnerability*. You should get an answer within 7 days.
 
-- `*.local.env` (starting point, credentials, emergency contacts)
-- `*.gpx` (tracks downloaded from services such as Wikiloc are for personal use only)
-- generated maps (`*.img`, `*.gmap`), emergency sheets (`*_ficha.pdf`), `roteiros/*/saida/`, `backup/`
+If you published your own data by accident, report it the same way. Deleting the file in a new commit is not enough, because
+it stays in the history.
 
-To enable the hook in a clone: `git config core.hooksPath .githooks`
+## Personal data
+
+These files stay on your computer and must never go into Git:
+
+- `*.local.env`: your home, contacts, medical data and passwords;
+- `*.gpx`: the drive there and back starts at your door, and tracks from Wikiloc are for personal use only;
+- generated maps (`*.img`, `*.gmap`) and emergency sheets (`*_ficha.pdf`);
+- `trips/`, `work/` and `backup/`.
+
+`.gitignore`, the pre-commit hook and the automatic tests refuse most of them. **They do not refuse a `trip.yaml`**, which
+says where you are going and may say where you start.
+
+To turn on the hook in your clone: `git config core.hooksPath .githooks`
 
 ---
 
-## Como reportar uma falha
-Não abra issue pública para falhas de segurança ou dados pessoais encontrados no repositório. Use o
-relato privado do GitHub: *Security > Report a vulnerability*. Resposta em até 7 dias.
-Dados pessoais nunca vão para o Git; veja a lista acima. Para ativar o hook: `git config core.hooksPath .githooks`
+## Português
+
+Não abra uma issue pública para falhas de segurança nem para dados pessoais encontrados neste repositório. Na página do
+repositório no GitHub, use *Security > Report a vulnerability*. A resposta vem em até 7 dias. A lista acima diz quais arquivos
+nunca devem ir para o Git.
+
+## Español
+
+No abra un issue público para problemas de seguridad ni para datos personales encontrados en este repositorio. En la página
+del repositorio en GitHub, use *Security > Report a vulnerability*. La respuesta llega en un máximo de 7 días. La lista de
+arriba dice qué archivos nunca deben ir a Git.

@@ -1,0 +1,54 @@
+name: "Fix or add a country package"
+description: "Wrong emergency number, new official source, park or country. / Corrigir ou criar pacote de país. / Corregir o crear un paquete de país."
+title: "Package: "
+labels: ["country-package"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do you already have the fix? Follow CONTRIBUTING.md and open a pull request. Everything is reviewed before it goes in.
+        Send only public data, with a link to where it came from.
+
+        *Pode escrever em português. / Puede escribir en español.*
+  - type: input
+    id: pacote
+    attributes:
+      label: "Country package"
+      description: "Folder in regions/, e.g. br, cl, pe. For a new country, its 2-letter ISO code"
+    validations:
+      required: true
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: "What changes"
+      options:
+        - "Emergency number"
+        - "New or replaced official source (health, protected areas, elevation)"
+        - "Curated park or protected area (contacts, gates, rules, shelters)"
+        - "New country"
+        - "Other"
+    validations:
+      required: true
+  - type: textarea
+    id: mudanca
+    attributes:
+      label: "The change"
+      description: "What it says today and what it should say"
+    validations:
+      required: true
+  - type: textarea
+    id: fontes
+    attributes:
+      label: "Official source (links) and the date you checked it"
+      description: "Page of the government or the responsible agency. For a new source, also its terms of use and data licence"
+    validations:
+      required: true
+  - type: checkboxes
+    id: confere
+    attributes:
+      label: "Checks"
+      options:
+        - label: "The data is public and its licence allows this use"
+          required: true
+        - label: "I did not paste personal data"
+          required: true

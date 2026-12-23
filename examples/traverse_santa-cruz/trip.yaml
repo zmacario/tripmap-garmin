@@ -1,0 +1,22 @@
+# Example: a traverse of several days. Santa Cruz trek, Huascarán National Park, Peru.
+# The coordinates come from OpenStreetMap. Check access, rules and conditions before you go: this is an example, not a guide.
+name: Santa Cruz trek
+short_name: santa-cruz
+type: trekking
+route: traverse              # ends somewhere else, so the drive back leaves from there
+margin_km: 2
+search_km: 10
+start: {name: Huaraz, lat: -9.5297, lon: -77.5285}
+car_stop: {name: Cashapampa, lat: -8.95726, lon: -77.77769}
+car_stop_end: {name: Vaquería, lat: -9.01064, lon: -77.53097}   # where the ride waits at the end
+points:
+  - {name: Cashapampa, lat: -8.95726, lon: -77.77769}
+  - {name: Llamacorral, lat: -8.94596, lon: -77.70164}
+  - {name: Taullipampa, lat: -8.91820, lon: -77.60482}
+  - {name: Punta Unión, lat: -8.91257, lon: -77.58174}
+  - {name: Vaquería, lat: -9.01064, lon: -77.53097}
+trail:
+  network: true
+  segment: [0, 4]
+contours:
+  step: 20
