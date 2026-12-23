@@ -73,6 +73,7 @@ def rotulo_saude(ids):
 def ler_pacote_env(work):
     """WORK/pacote.env (regiao.py env, gravado por gerar_roteiro.sh): o pacote do país mesmo quando a ficha é
     gerada de novo sozinha, sem as variáveis de ambiente da geração."""
+    import codecs
     import shlex
     arq, vals = Path(work) / "pacote.env", {}
     if arq.exists():
@@ -80,7 +81,9 @@ def ler_pacote_env(work):
             k, _, v = linha.partition("=")
             if k.isidentifier():
                 try:
-                    vals[k] = " ".join(shlex.split(v))
+                    # printf %q do bash escreve acentos como $'Per\\303\\272' quando o terminal não é UTF-8
+                    vals[k] = (codecs.escape_decode(v[2:-1].encode())[0].decode("utf-8") if v.startswith("$'") and v.endswith("'")
+                               else " ".join(shlex.split(v)))
                 except ValueError:
                     pass
     return vals
@@ -248,6 +251,48 @@ def texto(fig, x, y, s, **kw):
     return fig.text(x, y, s, **kw)
 
 
+def tamanho_que_cabe(fig, s, tam, larg, minimo=7):
+    """O maior tamanho de letra (até tam) em que s cabe numa linha de largura larg."""
+    while tam > minimo and largura_texto(fig, s, tam) > larg:
+        tam -= 0.5
+    return tam
+
+
+def telefone(fig, x, y, tel, tam, larg):
+    """Telefone na coluna; se houver vários e não couberem, o primeiro inteiro e quantos faltam: "2236-6600 (+1)"."""
+    nums = [n.strip() for n in re.split(r"[;/]", tel or "") if n.strip()]
+    s = tel or ""
+    k = len(nums)
+    while k > 1 and largura_texto(fig, s, tam) * 0.93 > larg:
+        k -= 1
+        s = "; ".join(nums[:k]) + f" (+{len(nums) - k})"
+    texto(fig, x, y, s, fontsize=tamanho_que_cabe(fig, s, tam, larg / 0.93, 6))
+
+
+def linhas_que_cabem(fig, s, tam, larg):
+    """Quebra s em linhas de largura larg, medida; uma palavra maior que a linha é partida."""
+    linhas, atual = [], ""
+    for pal in s.split():
+        while largura_texto(fig, pal, tam) > larg:
+            k = len(pal)
+            while k > 1 and largura_texto(fig, pal[:k], tam) > larg:
+                k -= 1
+            if atual:
+                linhas.append(atual); atual = ""
+            linhas.append(pal[:k]); pal = pal[k:]
+        if atual and largura_texto(fig, f"{atual} {pal}", tam) > larg:
+            linhas.append(atual); atual = pal
+        else:
+            atual = f"{atual} {pal}".strip()
+    return linhas + [atual] if atual or not linhas else linhas
+
+
+PE_P1 = 0.045             # nada da página 1 desce daqui: abaixo fica o rodapé
+# Sem espaço para o apoio mais próximo na página 1, estas linhas do percurso vão para a última página, nesta ordem
+SAEM_P1 = ("on_device", "base_map", "declination", "protected_area", "park", "fuel", "altitude", "round_trip", "outbound",
+           "return", "trip", "distance", "car", "escape", "water", "start", "destination", "warning")
+
+
 def pagina_emergencia(pdf, r, env, pts, resumo):
     fig = plt.figure(figsize=A4)
     # Quem socorre pode não ler o idioma do usuário: o bloco de emergência se repete no idioma do país
@@ -257,7 +302,8 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     if dup and dup("sheet.p1.title") != titulo:
         texto(fig, 0.06 + largura_texto(fig, titulo, 20) + 0.02, 0.958, dup("sheet.p1.title"), fontsize=12, weight="bold",
               color=VERMELHO)
-    texto(fig, 0.06, 0.93, r["nome"], fontsize=13, weight="bold")
+    texto(fig, 0.06, 0.93, r["nome"], fontsize=tamanho_que_cabe(fig, r["nome"], 13, 0.88), weight="bold")
+    resto = resumo["resto_p1"] = {"medicos": [], "linhas": [], "apoio": []}   # o que não couber sai na última página
     tipo_ = r.get("tipo", "trekking")
     tipo_ = tipo_ if t(f"sheet.kind.{tipo_}").startswith("sheet.") else t(f"sheet.kind.{tipo_}")
     texto(fig, 0.06, 0.908, t("sheet.p1.generated", kind=tipo_,
@@ -278,31 +324,46 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
             contatos.append((nome or "", env.get(f"CONTATO{i}_RELACAO", ""), tel or ""))
     if contatos:
         for nome, rel, tel in contatos:
-            texto(fig, 0.08, y, tel, fontsize=14, weight="bold", family="DejaVu Sans Mono")
-            texto(fig, 0.42, y, nome + (f"  ({rel})" if rel else ""), fontsize=12)
-            y -= 0.032
+            texto(fig, 0.08, y, tel, fontsize=min(14, 14 * 23 / max(len(tel), 1)), weight="bold", family="DejaVu Sans Mono")
+            quem = nome + (f"  ({rel})" if rel else "")
+            tam = tamanho_que_cabe(fig, quem, 12, 0.51, 9)
+            partes = [quem] if largura_texto(fig, quem, tam) <= 0.51 else linhas_que_cabem(fig, quem, tam, 0.51)
+            for k, parte in enumerate(partes):
+                texto(fig, 0.42, y - 0.014 * k, parte, fontsize=tam)
+            y -= 0.032 + 0.014 * (len(partes) - 1)
     else:
-        texto(fig, 0.08, y, t("sheet.p1.no_contacts"), fontsize=11, weight="bold", color=VERMELHO)
+        texto(fig, 0.08, y, t("sheet.p1.no_contacts"), fontsize=tamanho_que_cabe(fig, t("sheet.p1.no_contacts"), 11, 0.86), weight="bold", color=VERMELHO)
         y -= 0.032
     y -= 0.006
     titular = env.get("TITULAR_NOME") or t("sheet.p1.holder_missing")
     rot_t = t("sheet.p1.holder") + (f" · {dup('sheet.p1.holder')}" if dup else "")
-    texto(fig, 0.08, y, f"{rot_t}: {titular}", fontsize=11, weight="bold")
-    y -= 0.027
+    partes = linhas_que_cabem(fig, f"{rot_t}: {titular}", 11, 0.86)
+    for k, parte in enumerate(partes):
+        texto(fig, 0.08, y - 0.017 * k, parte, fontsize=11, weight="bold")
+    y -= 0.027 + 0.017 * (len(partes) - 1)
     medicos = [("blood", "TITULAR_TIPO_SANGUINEO"), ("allergies", "TITULAR_ALERGIAS"),
                ("conditions", "TITULAR_CONDICOES"), ("medication", "TITULAR_MEDICAMENTOS"),
                ("insurance", "TITULAR_PLANO_SAUDE")]
     for rot, chave in medicos:
         if env.get(chave):
             texto(fig, 0.08, y, t(f"sheet.p1.{rot}") + ":", fontsize=10, weight="bold")
-            if rot == "blood":   # o que quem socorre mais precisa ver: maior, em vermelho
-                texto(fig, 0.31, y, env[chave][:30], fontsize=13, weight="bold", color=VERMELHO)
-            else:
-                texto(fig, 0.31, y, env[chave][:70], fontsize=10)
+            sangue = rot == "blood"   # o que quem socorre mais precisa ver: maior, em vermelho
+            tam = 13 if sangue else 10
+            estilo = {"weight": "bold", "color": VERMELHO} if sangue else {}
+            partes = linhas_que_cabem(fig, env[chave], tam, 0.62)
+            limite = 4 if len(contatos) <= 4 else 2
+            if len(partes) > limite:   # texto muito longo: o começo fica aqui, e o texto inteiro, na última página
+                resto["medicos"].append((t(f"sheet.p1.{rot}") + (f" · {dup(f'sheet.p1.{rot}')}" if dup else ""), env[chave]))
+                aviso = "… " + t("sheet.p1.full_last_page") + (f" · {dup('sheet.p1.full_last_page')}" if dup else "")
+                partes = partes[:limite - 1] + [aviso]
+            for k, parte in enumerate(partes):
+                cor = {"color": VERMELHO, "weight": "bold", "fontsize": tamanho_que_cabe(fig, parte, 9, 0.62)} \
+                    if parte.startswith("… ") else {"fontsize": tam, **estilo}
+                texto(fig, 0.31, y - 0.017 * k, parte, **cor)
             if dup:   # o rótulo no idioma de quem socorre, logo abaixo, menor
                 texto(fig, 0.08, y - 0.0145, dup(f"sheet.p1.{rot}"), fontsize=8, style="italic", color=CINZA)
                 y -= 0.011
-            y -= 0.022
+            y -= 0.022 + max(0, 0.017 * (len(partes) - 1) - (0.011 if dup else 0))
     base = y - 0.006
     fig.patches.append(plt.Rectangle((0.05, base), 0.90, topo - base, transform=fig.transFigure,
                                      fill=False, edgecolor=VERMELHO, linewidth=2.5))
@@ -372,31 +433,65 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     # coluna dos valores logo depois do rótulo mais largo (ex.: "Área protegida:"), medido em negrito
     xv = max(0.20, 0.08 + max(largura_texto(fig, rot + ":", 9) for rot, _ in linhas) + 0.012)
     cab = int(98 * (0.94 - xv) / (0.94 - 0.20))
-    for rot, val in linhas:
-        cor = {"color": VERMELHO} if rot == atencao else {}   # fonte oficial que falhou nesta geração
-        texto(fig, 0.08, y, rot + ":", weight="bold", **cor)
-        for i, parte in enumerate(textwrap.wrap(val, cab) or [""]):
-            texto(fig, xv, y, parte, **cor); y -= 0.02
+    quebrar = lambda val: textwrap.wrap(val, cab) or [""]
 
     # Pontos de apoio: 3 por grupo se couber, senão 2
-    y -= 0.012
-    texto(fig, 0.06, y, t("sheet.p1.support_car" if carro else "sheet.p1.support_trail"), fontsize=12, weight="bold")
-    y -= 0.024
     km_ = lambda p: 99 if p["km"] is None else p["km"]   # 0.0 km (na própria trilha) é o mais perto, não "sem distância"
     grupos = [(t, sorted([p for p in pts if p["pref"] == pref], key=lambda p: km_(p))) for pref, t in GRUPOS_P1]
     grupos = [(t, sem_duplicata_generica(g)) for t, g in grupos if g]
-    if not grupos:   # nada no OSM: diga isso e mostre ao menos as portarias/guarda-parques, se houver
+    sem_apoio = not grupos
+    port = sorted([p for p in pts if p["pref"] == "PORT"], key=lambda p: km_(p))
+    if not sem_apoio:   # guarda-parque junto da trilha (ex.: Torotoro, no início) também é apoio: rádio, primeiros socorros
+        port = [p for p in port if km_(p) <= 2]
+    if port:
+        grupos.append((t("sheet.group.gates"), port))
+
+    # O apoio mais próximo tem lugar garantido: se faltar espaço, saem antes linhas do percurso (SAEM_P1), que vão
+    # para a última página, com um aviso aqui
+    mais_ = lambda n: n < 3 and any(len(g) > n for _, g in grupos)      # há mais pontos do que os mostrados
+    altura_apoio = lambda n: (0.036 + (0.024 if sem_apoio else 0) + (0.014 if mais_(n) else 0)
+                              + sum(0.023 + 0.016 * min(n, len(g)) for _, g in grupos))
+    altura_linhas = lambda: sum(0.02 * len(quebrar(v)) for _, v in linhas) + (0.02 if resto["linhas"] else 0)
+    cabe = lambda n: y - altura_linhas() - altura_apoio(n) >= PE_P1
+    ordem = {}
+    for k, chave in enumerate(SAEM_P1):
+        ordem.setdefault(L_(chave), k)
+    todas = list(linhas)
+    for lin in sorted(todas, key=lambda x: ordem.get(x[0], len(SAEM_P1))):
+        if cabe(2):
+            break
+        linhas.remove(lin); resto["linhas"].append(lin)
+    # uma linha comprida que saiu pode ter aberto espaço demais: volta o que ainda couber, do mais importante ao menos
+    for lin in reversed(list(resto["linhas"])):
+        antes = list(linhas), list(resto["linhas"])
+        resto["linhas"].remove(lin); linhas.append(lin); linhas.sort(key=todas.index)
+        if not cabe(2):
+            linhas[:], resto["linhas"][:] = antes
+    resto["linhas"].sort(key=todas.index)
+    for rot, val in linhas:
+        cor = {"color": VERMELHO} if rot == atencao else {}   # fonte oficial que falhou nesta geração
+        texto(fig, 0.08, y, rot + ":", weight="bold", **cor)
+        for parte in quebrar(val):
+            texto(fig, xv, y, parte, **cor); y -= 0.02
+    if resto["linhas"]:
+        texto(fig, 0.08, y, t("sheet.p1.route_last_page", what=", ".join(dict.fromkeys(rot.lower() for rot, _ in resto["linhas"]))),
+              fontsize=tamanho_que_cabe(fig, t("sheet.p1.route_last_page", what=", ".join(
+                  dict.fromkeys(rot.lower() for rot, _ in resto["linhas"]))), 8.5, 0.86, 6), color=CINZA)
+        y -= 0.02
+
+    por = next((n for n in (3, 2, 1) if y - altura_apoio(n) >= PE_P1), 1)
+    y -= 0.012
+    if y - 0.024 >= PE_P1:
+        texto(fig, 0.06, y, t("sheet.p1.support_car" if carro else "sheet.p1.support_trail"), fontsize=12, weight="bold")
+    y -= 0.024
+    if sem_apoio and y - 0.024 >= PE_P1:
         texto(fig, 0.08, y, t("sheet.p1.no_support"), fontsize=9, weight="bold", color=VERMELHO); y -= 0.024
-        port = sorted([p for p in pts if p["pref"] == "PORT"], key=lambda p: km_(p))
-        grupos = [(t("sheet.group.gates"), port)] if port else []
-    else:   # guarda-parque junto da trilha (ex.: Torotoro, no início) também é apoio: rádio, primeiros socorros
-        port = sorted([p for p in pts if p["pref"] == "PORT" and (km_(p)) <= 2], key=lambda p: km_(p))
-        if port:
-            grupos.append((t("sheet.group.gates"), port))
-    por = next((n for n in (3, 2, 1) if y - 0.045 - len(grupos) * (0.023 + n * 0.016) > 0), 1)
-    for titulo, grupo in grupos:
-        if y - 0.018 - 0.016 < 0.045:             # não cabe mais nada acima do rodapé
-            texto(fig, 0.08, y, t("sheet.p1.more_in_gpx"), fontsize=8, color=CINZA)
+    for i_g, (titulo, grupo) in enumerate(grupos):
+        falta = len(grupos) > i_g + 1
+        if y - 0.018 - 0.016 * min(por, len(grupo)) - (0.014 if falta or mais_(por) else 0) < PE_P1:
+            # não cabe mais nada acima do rodapé (contatos e textos médicos enormes): o resto do apoio vai inteiro para a última página
+            resto["apoio"] = [(g_t, g[:3]) for g_t, g in grupos[i_g:]]
+            texto(fig, 0.08, max(y, PE_P1), t("sheet.p1.support_last_page"), fontsize=9, weight="bold", color=VERMELHO)
             break
         texto(fig, 0.08, y, titulo, fontsize=9.5, weight="bold", color=VERMELHO); y -= 0.018
         for p in grupo[:por]:
@@ -417,12 +512,14 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
                 if x_t < 0.52:
                     texto(fig, x_t, y, f"({t_})", fontsize=7, color=CINZA)
             else:
-                texto(fig, 0.10, y, p["nome"][:44], fontsize=8.5)
+                texto(fig, 0.10, y, p["nome"] if len(p["nome"]) <= 44 else p["nome"][:43].rstrip() + "…", fontsize=8.5)
             texto(fig, 0.54, y, km, fontsize=8.5)
-            texto(fig, 0.63, y, p["tel"], fontsize=8.5)
+            telefone(fig, 0.63, y, p["tel"], 8.5, 0.165)
             texto(fig, 0.80, y, coord(p["lat"], p["lon"]), fontsize=7.5, color=CINZA)
             y -= 0.016
         y -= 0.005
+    if mais_(por) and not resto["apoio"]:
+        texto(fig, 0.08, y, t("sheet.p1.more_in_gpx"), fontsize=8, color=CINZA)
     rodape(fig, t("sheet.footer_sources", sources=f"{FONTE_SAUDE}{CREDITO_RELEVO[0]}"))
     pdf.savefig(fig); plt.close(fig)
 
@@ -444,9 +541,9 @@ def largura_texto(fig, s, tam):
 
 
 def rodape(fig, s, largura=150):
-    """Rodapé em uma ou duas linhas, sem passar da margem."""
+    """Rodapé em até três linhas, sem passar da margem."""
     import textwrap
-    partes = textwrap.wrap(s, largura)[:2]
+    partes = textwrap.wrap(s, largura)[:3]
     for k, p in enumerate(partes):
         texto(fig, 0.06, 0.022 - 0.011 * k + (0.011 if len(partes) > 1 else 0), p, fontsize=6.5, color=CINZA)
 CREDITO_RELEVO = [t("sheet.relief") + " Viewfinder Panoramas"]   # trocado em main() pelo relevo realmente usado
@@ -1030,7 +1127,7 @@ def pagina_geral(pdf, r, ida, resumo, volta=None, trilha=None):
         texto(fig, 0.07, y, h["id"], fontsize=9, weight="bold", color="#c0392b")
         texto(fig, 0.12, y, h["nome"][:42], fontsize=8.5)
         texto(fig, 0.50, y, f"{t('sheet.p2.leg_' + h['perna'])} {h['km']:.0f} · {D(h['dist_m'] / 1000)}", fontsize=8.5)
-        texto(fig, 0.65, y, (h["tel"] or "-")[:17], fontsize=8)
+        telefone(fig, 0.65, y, h["tel"] or "-", 8, 0.14)
         texto(fig, 0.82, y, coord(h["lat"], h["lon"]), fontsize=7.5, color=CINZA)
         y -= 0.017
     if not hosp:
@@ -1444,7 +1541,7 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             texto(fig, 0.07, y, p["id"], fontsize=10, weight="bold", color=LARANJA)
             texto(fig, 0.12, y, p["nome"][:30], fontsize=10)
             texto(fig, 0.40, y, t("sheet.p4.straight_km", km=f"{D(dist_km(ref, (p['lon'], p['lat'])))}"), fontsize=9.5)
-            texto(fig, 0.62, y, p["tel"] or "-", fontsize=9.5)
+            telefone(fig, 0.62, y, p["tel"] or "-", 9.5, 0.145)
             texto(fig, 0.77, y, coord(p["lat"], p["lon"]), fontsize=9, family="DejaVu Sans Mono")
             y -= 0.021
         texto(fig, 0.07, y, t("sheet.p4.fuel_note_car") if carro else t("sheet.p4.fuel_note"), fontsize=7.5, color=CINZA)
@@ -1463,10 +1560,47 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             texto(fig, 0.065, y, f"km {p['km']:.0f}", fontsize=8.5, weight="bold", color=LARANJA)
             texto(fig, 0.135, y, ((t("sheet.p4.last") + p["nome"])[:26] if e_ult else p["nome"][:28]), fontsize=9.5, weight=peso)
             texto(fig, 0.40, y, t("sheet.p4.from_end", km=f"{D(iv['km'] - p['km'])}"), fontsize=9)
-            texto(fig, 0.62, y, p.get("tel") or "-", fontsize=9)
+            telefone(fig, 0.62, y, p.get("tel") or "-", 9, 0.145)
             texto(fig, 0.77, y, coord(p["lat"], p["lon"]), fontsize=9, family="DejaVu Sans Mono")
             y -= 0.019
         y -= 0.004
+
+    # O que não coube na página 1 (pagina_emergencia): dados médicos longos, apoio e linhas do percurso
+    resto = resumo.get("resto_p1") or {}
+    if any(resto.values()):
+        y = quebra(y - 0.012, 0.06)
+        texto(fig, 0.06, y, t("sheet.p4.from_p1"), fontsize=12, weight="bold"); y -= 0.026
+    for rot, val in resto.get("medicos") or []:
+        y = quebra(y, 0.04)
+        texto(fig, 0.07, y, rot + ":", fontsize=9.5, weight="bold", color=VERMELHO); y -= 0.018
+        for parte in linhas_que_cabem(fig, val, 9.5, 0.84):
+            y = quebra(y, 0.018)
+            texto(fig, 0.09, y, parte, fontsize=9.5); y -= 0.018
+        y -= 0.004
+    for titulo, grupo in resto.get("apoio") or []:
+        y = quebra(y, 0.04)
+        texto(fig, 0.07, y, titulo, fontsize=9.5, weight="bold", color=VERMELHO); y -= 0.018
+        for p in grupo:
+            y = quebra(y, 0.03)
+            km = f"{D(p['km'])} km" if p["km"] is not None else ""
+            nome_ = p["nome"] + (f" ({p['tipo']})" if p.get("tipo") else "")
+            partes = linhas_que_cabem(fig, nome_, 8.5, 0.43)
+            for k, parte in enumerate(partes):
+                texto(fig, 0.09, y - 0.014 * k, parte, fontsize=8.5)
+            texto(fig, 0.54, y, km, fontsize=8.5)
+            telefone(fig, 0.63, y, p["tel"], 8.5, 0.165)
+            texto(fig, 0.80, y, coord(p["lat"], p["lon"]), fontsize=7.5, color=CINZA)
+            y -= 0.017 + 0.014 * (len(partes) - 1)
+        y -= 0.004
+    if resto.get("linhas"):
+        x_v = 0.07 + max(largura_texto(fig, rot + ":", 9) for rot, _ in resto["linhas"]) + 0.012
+        for rot, val in resto["linhas"]:
+            partes = linhas_que_cabem(fig, val, 9, 0.94 - x_v)
+            y = quebra(y, 0.018 * len(partes) + 0.002)
+            cor = {"color": VERMELHO} if rot == t("sheet.label.warning") else {}
+            texto(fig, 0.07, y, rot + ":", weight="bold", **cor)
+            for parte in partes:
+                texto(fig, x_v, y, parte, **cor); y -= 0.018
 
     texto(fig, 0.06, 0.022, t("sheet.footer_coords"), fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)

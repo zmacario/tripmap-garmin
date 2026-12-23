@@ -261,6 +261,9 @@ sheet:
     support_car: Ayuda más cercana (distancia en línea recta al destino)
     no_support: "Ningún hospital, policía, bombero o rescate conocido cerca de aquí: llame a los números de arriba."
     more_in_gpx: (más puntos de apoyo en el GPX del itinerario)
+    full_last_page: "Texto completo en la última página"
+    route_last_page: "(en la última página: {what})"
+    support_last_page: "Más puntos de apoyo en la última página y en el GPX de la ruta"
   park:
     title: "PARQUE: {name}"
     adm: Administración
@@ -361,6 +364,7 @@ sheet:
     tables_next: Tablas de agua, rutas de escape y combustible en la página siguiente.
   p4:
     continues: Continúa en la página siguiente.
+    from_p1: "Continuación de la página 1"
     continued: "{name}: continuación"
     title_car: combustible
     title_trail: agua y combustible

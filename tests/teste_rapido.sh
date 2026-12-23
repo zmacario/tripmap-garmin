@@ -31,6 +31,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_fontes.py"
 "$PY" -I "$ROOT/tests/teste_links.py"
 "$PY" -I "$ROOT/tests/teste_idiomas.py"
+"$PY" -I "$ROOT/tests/teste_ficha.py"
 "$ROOT/tests/teste_plataforma.sh"
 # --lang em qualquer posição vale só nesta execução, acima do idioma das configurações
 [ "$("$ROOT/bin/tripmap" --lang es lang)" = es ] && [ "$("$ROOT/bin/tripmap" lang --lang=en)" = en ] \
