@@ -76,9 +76,10 @@ grep -q "não é suportado" <<< "$r" || f "mensagem de sistema não suportado: $
 # Download interrompido: continua de onde parou; parcial inútil recomeça; sem rede devolve erro (servidor local)
 head -c 300000 /dev/zero | tr '\0' 'x' > "$T/grande"; head -c 1000 "$T/grande" > "$T/p1"; cp "$T/grande" "$T/p2"
 python3 -I "$ROOT/tests/servidor_range.py" "$T" > "$T/porta" & srv=$!; trap 'kill $srv 2>/dev/null || true' EXIT
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$T/porta" ] && break; sleep 0.3; done
+for _ in $(seq 100); do [ -s "$T/porta" ] && break; sleep 0.3; done   # no macOS o servidor pode demorar a abrir
+[ -s "$T/porta" ] || f "o servidor local não abriu"
 ( source "$ROOT/scripts/lib.sh"; export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1; U="http://127.0.0.1:$(cat "$T/porta")"
-  for p in p1 p2 p3; do baixar_arquivo "$U/grande" "$T/$p" 2>/dev/null && cmp "$T/grande" "$T/$p" || exit 1; done
+  for p in p1 p2 p3; do baixar_arquivo "$U/grande" "$T/$p" 2>"$T/curl.txt" && cmp "$T/grande" "$T/$p" || { cat "$T/curl.txt"; exit 1; }; done
   if baixar_arquivo "$U/nao-ha" "$T/p4" 2>/dev/null; then exit 1; fi ) || f "download com retomada"
 grep -q "bytes=1000-" "$T/pedidos" || f "não retomou o download do ponto em que parou"
 

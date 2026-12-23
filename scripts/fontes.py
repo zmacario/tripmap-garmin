@@ -5,7 +5,8 @@ O catálogo (FONTES) diz, para cada id usado em regions/*/region.yaml (fontes.sa
 fontes.relevo), o nome que aparece para o usuário, o país (vazio = global), o endereço do serviço e um endereço
 barato para testar se ele responde (scripts/validar_pacote.py --rede e, toda semana, scripts/verificar_links.py).
 "espera" diz o que a resposta precisa ter: um tipo de arquivo (zip, tif, json) ou um texto da página; sem isso, uma
-página de erro com código 200 passaria por boa. Endereço mudou? Corrija aqui: os scripts que baixam os dados leem daqui.
+página de erro com código 200 passaria por boa. "so_local" marca as que recusam os servidores do GitHub, mas atendem
+quem gera o mapa em casa (conferido em 2026-12-23). Endereço mudou? Corrija aqui: os scripts que baixam os dados leem daqui.
 
 Registro de falhas: gerar_roteiro.sh exporta FONTES_FALHAS (um arquivo .jsonl na pasta de trabalho) e
 FONTES_PACOTE. Cada script que cai numa reserva (cache antigo, fonte seguinte, OSM) chama registrar(). No fim, o
@@ -35,7 +36,7 @@ FONTES = {
     "cnes": {"nome": "CNES/DataSUS (Brasil)", "categoria": "saude", "pais": "BR",
              "url": "https://apidadosabertos.saude.gov.br/cnes/estabelecimentos",
              "teste": "https://apidadosabertos.saude.gov.br/cnes/estabelecimentos?codigo_uf=33&codigo_tipo_unidade=5&limit=1",
-             "espera": "json", "script": "scripts/fetch_cnes.py"},
+             "espera": "json", "so_local": True, "script": "scripts/fetch_cnes.py"},
     "deis_cl": {"nome": "DEIS/MINSAL (Chile)", "categoria": "saude", "pais": "CL",
                 "url": "https://datos.gob.cl/api/3/action/package_show?id=3bf4cf7c-f638-4735-9a01-f65faae4beca",
                 "espera": "json", "script": "scripts/saude_oficial.py"},
@@ -78,7 +79,7 @@ FONTES = {
     "anadem": {"nome": "ANADEM v1 (ANA/UFRGS)", "categoria": "relevo", "pais": "",
                "url": "https://metadados.snirh.gov.br/files/anadem_v1_tiles/",
                "teste": "https://metadados.snirh.gov.br/files/anadem_v1_tiles/anadem_v1_23K.tif",
-               "espera": "tif", "script": "scripts/relevo.py"},
+               "espera": "tif", "so_local": True, "script": "scripts/relevo.py"},
     "copernicus": {"nome": "Copernicus DEM GLO-30", "categoria": "relevo", "pais": "",
                    "url": "https://copernicus-dem-30m.s3.amazonaws.com/",
                    "teste": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S23_00_W044_00_DEM/"
