@@ -169,4 +169,10 @@ with tempfile.TemporaryDirectory() as tmp:
     (t / "trip/trip.yaml").write_text("name: T\nshort_name: t\npoints: [{name: A, lat: -22.5, lon: -42.96}]\ncar_stop: Portao\n")
     p = subprocess.run([sys.executable, "-I", str(RAIZ / "scripts/roteiro.py"), "bbox", str(t / "trip")], capture_output=True, text=True)
     assert p.returncode and "car_stop precisa de lat e lon" in p.stderr, p.stderr
+# Portão só para clientes no começo de uma via só para clientes: um aviso, não dois iguais
+sys.path.insert(0, str(RAIZ / "scripts"))
+import ida_volta
+_o = {"tipo": "customers", "km": 9.9, "km_fim": 9.9, "faltam_km": 0.1, "lat": -22.5, "lon": -42.98, "nome": "", "osm": "node/1"}
+assert len(ida_volta.avisos_de([_o, dict(_o, km_fim=10.0, osm="way/2")], None)) == 1
+assert len(ida_volta.avisos_de([_o, dict(_o, km=5.0, faltam_km=5.0)], None)) == 2
 print("teste_acesso ok")

@@ -105,9 +105,11 @@ def avisos_de(obst, desvio, volta=False, so_desvio=False):
         obst = []
     graves = [o for o in obst if o["tipo"] in acesso.GRAVES or o["tipo"] == "rough"]
     graves.sort(key=lambda o: (o["tipo"] == "rough", o["km"] if volta else o["faltam_km"]))
-    out = [texto_obstaculo(o, chave) for o in graves[:MAX_AVISOS_OBST]]
-    if len(graves) > MAX_AVISOS_OBST:
-        out.append(T("iv.more_obstacles", n=len(graves) - MAX_AVISOS_OBST))
+    # Um portão e a via que começa nele, do mesmo tipo, dão a mesma linha: ela sai uma vez só
+    textos = list(dict.fromkeys(texto_obstaculo(o, chave) for o in graves))
+    out = textos[:MAX_AVISOS_OBST]
+    if len(textos) > MAX_AVISOS_OBST:
+        out.append(T("iv.more_obstacles", n=len(textos) - MAX_AVISOS_OBST))
     portoes = [o for o in obst if o["tipo"] == "gate"]
     if portoes:
         q = (min if volta else max)(portoes, key=lambda o: o["km"])

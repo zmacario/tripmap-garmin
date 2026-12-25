@@ -48,8 +48,8 @@ that already has `saida/` keeps writing there.
 
 ## 1. From the description to trip.yaml
 1. Understand the trip: place, trailhead, destination/summit, out-and-back or traverse, days.
-2. Find the coordinates in the local OSM, without internet:
-   `bin/tripmap search "text (regex, no accents)" LAT LON [RADIUS_KM]`.
+2. Find the coordinates in OpenStreetMap: `bin/tripmap search "text (regex, no accents)" LAT LON [RADIUS_KM]`. If the map
+   data of the region is not on the computer yet, or is over 7 days old, `search` downloads it (50 MB to 1 GB): tell the user before the first one.
 3. Write `trips/YYYY-MM-DD_short-name/trip.yaml` (day unknown: `trips/YYYY-MM_short-name`, or no date at all; do
    not invent a day) (templates: `examples/*/trip.yaml`). Fields (the
    Portuguese name in brackets also works):
@@ -109,7 +109,7 @@ TS-Brasil (opaque, 25).
 ```
 bin/tripmap trip trips/YYYY-MM-DD_short-name
 ```
-Run `trip` and `base` outside the sandbox **from the first try** (ask for the user's approval as usual): inside it, the
+Run `trip`, `access`, `search` and `base` outside the sandbox **from the first try** (ask for the user's approval as usual): inside it, the
 official sources (health, protected areas, borders) are blocked and the map comes out with fallbacks. If a source
 failed with 403 or a proxy error, that was the sandbox, not the source: say so and offer to generate again outside
 it; do not report the source as broken. If the user does not approve, give them the command to run themselves.
@@ -150,6 +150,7 @@ the fix in `scripts/fontes.py` following `CONTRIBUTING.md`. Do not switch source
 without asking.
 
 ## 4. Preview
+Offer the preview and run it only after the user agrees: it adds maps to their BaseCamp or QMapShack.
 - BaseCamp: `bin/tripmap preview trips/DIR` (installs "<Name> - Trip/Contours/Road", in the user's language, in
   `~/Library/Application Support/Garmin/Maps/`). If BaseCamp is open, ask the user to quit it with Cmd+Q (do not
   quit it by script) and reopen it; the maps appear in the map selector, and the GPX is imported in
