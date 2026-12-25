@@ -13,6 +13,9 @@ emergencia:                                # nome como aparece na ficha: número
   Policía: "911"
   Bomberos: "132"                          # Cuerpo de Bomberos Voluntarios
   SEME: "141"                              # emergências médicas (Ministerio de Salud)
+emergencia_fonte:                          # sai em "Fontes e datas"; dados: data que a fonte informa (vazio se não informa)
+  nome: "MSPBS (141); lista de la Embajada de Alemania en Asunción, 2023 (911, 132)"
+  conferido: "2026-12-21"
 fontes:
   saude: [osm]                             # DIGIES/MSPBS e datos.gov.py fora do ar em dez/2026: só OSM por ora
   areas_protegidas: [siam_py, osm]         # SIAM/MADES: lista e página de cada área (país inteiro em cache por 180 dias)

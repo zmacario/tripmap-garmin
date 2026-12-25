@@ -24,7 +24,7 @@ source "$ROOT/config.env"
 [ -n "${BASE_MAX_DAYS:-}" ] && BASE_MAX_DIAS="$BASE_MAX_DAYS"
 # trip_py: pasta do roteiro com nomes novos ou antigos (trip.yaml/roteiro.yaml, output/saida, ...): scripts/trip.py
 trip_py() { "$PY" -I "$ROOT/scripts/trip.py" "$@"; }
-TOOLS="$ROOT/tools"; WORK="${WORK:-$ROOT/work}"; DATA="$ROOT/data"   # o teste rápido usa WORK próprio
+TOOLS="$ROOT/tools"; WORK="${WORK:-$ROOT/work}"; DATA="${TRIPMAP_DATA:-$ROOT/data}"   # os testes usam WORK e TRIPMAP_DATA próprios
 HGT_DIR="${HGT_DIR:-$DATA/hgt}"   # cache do relevo baixado pelo pyhgtmap
 mkdir -p "$TOOLS" "$WORK" "$DATA"
 MKGMAP="${MKGMAP_JAR:-$TOOLS/mkgmap.jar}"; SPLITTER="${SPLITTER_JAR:-$TOOLS/splitter.jar}"

@@ -28,13 +28,16 @@ tabelas de água, fuga e combustível. A pessoa e o contato são inventados. Dad
 
 ## Antes de confiar no mapa
 
-**Estes mapas não substituem carta em papel, bússola, planejamento nem um meio de pedir socorro.**
+**Material de apoio. Você é o responsável pela sua segurança: confira as informações antes de sair e leve carta, bússola e
+um meio de pedir socorro.**
 
 - A maior parte dos dados vem do OpenStreetMap, que é editado por voluntários. Ele é incompleto e às vezes erra. Uma
   nascente pode estar seca, um portão pode estar trancado e uma trilha pode não existir mais.
 - A ficha lista hospitais, telefones, água e rotas de fuga. O que falta nela pode existir, e o que está nela pode estar
   fechado. Confira você mesmo os números de emergência e o hospital mais próximo antes de sair.
 - As distâncias até o socorro são em linha reta, a não ser que a ficha diga outra coisa.
+- O bloco "Fontes e datas", no fim da ficha e no relatório, diz de quando é cada dado. Quando a fonte não informa a data, o
+  bloco diz isso.
 - Leia os avisos no fim de cada geração. Eles dizem o que não foi encontrado e qual fonte falhou.
 
 ## O que funciona hoje

@@ -45,6 +45,7 @@ def main():
             g = shape(f["geometry"]).buffer(0.02)      # ~2 km: a linha de costa da escala 1:10m é aproximada
             Path(a.saida).write_text(json.dumps({"type": "Feature", "properties": {"iso": iso, "fonte": "Natural Earth"},
                                                  "geometry": mapping(g)}), encoding="utf-8")
+            fontes.usar("natural_earth", baixado=fontes.dia(arq.stat().st_mtime))
             print(T("cli.border", name=p.get('NAME', iso)), file=sys.stderr)
             return
     sys.exit(T("cli.border_missing", iso=iso))

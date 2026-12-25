@@ -13,9 +13,15 @@ FONTES_PACOTE. Cada script que cai numa reserva (cache antigo, fonte seguinte, O
 relatório e a ficha dizem qual fonte falhou e o que entrou no lugar. Sem FONTES_FALHAS, registrar() não faz nada.
 O registro nunca guarda o roteiro, a partida nem a consulta completa: só o endereço base do serviço e o erro.
 
+Registro de uso: gerar_roteiro.sh exporta também FONTES_USADAS (fontes_usadas.jsonl na pasta de trabalho). Cada script
+chama usar() com a data dos dados (vazia se a origem não diz) e a do download; o bloco "Fontes e datas" do relatório
+e da ficha sai dali. "dados" no catálogo é a data fixa de uma fonte que não muda.
+
 Uso:
   fontes.py registrar FONTE RESERVA ERRO [--se-novo]   (para os scripts de shell)
   fontes.py relatorio ARQ.jsonl                         (bloco "fontes com falha" do fim da geração)
+  fontes.py usar FONTE DADOS BAIXADO [DETALHE] [CONFERIDO]   (datas AAAA[-MM[-DD]] ou vazias)
+  fontes.py datas ARQ.jsonl                             (aviso de responsabilidade e bloco "Fontes e datas")
 """
 import json
 import os
@@ -23,6 +29,7 @@ import re
 import sys
 import time
 import urllib.parse
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I não põe a pasta do script no path
@@ -61,7 +68,7 @@ FONTES = {
                "teste": "https://wms.ign.gob.ar/geoserver/ows?service=WFS&version=1.1.0&request=DescribeFeatureType&typeName=ign:area_protegida",
                "espera": "area_protegida", "script": "scripts/areas_oficiais.py"},
     "anp_pe": {"nome": "ANP do SERNANP (cópia de 2023 no ArcGIS Online do Banco Mundial)", "categoria": "areas_protegidas",
-               "pais": "PE",
+               "pais": "PE", "dados": "2023",
                "url": "https://services.arcgis.com/iQ1dY19aHwbSDYIF/ArcGIS/rest/services/Areas_naturales_protegidas/FeatureServer/0/query",
                "teste": "https://services.arcgis.com/iQ1dY19aHwbSDYIF/ArcGIS/rest/services/Areas_naturales_protegidas/FeatureServer/0?f=json",
                "espera": "json", "script": "scripts/areas_oficiais.py"},
@@ -80,7 +87,7 @@ FONTES = {
                "url": "https://metadados.snirh.gov.br/files/anadem_v1_tiles/",
                "teste": "https://metadados.snirh.gov.br/files/anadem_v1_tiles/anadem_v1_23K.tif",
                "espera": "tif", "so_local": True, "script": "scripts/relevo.py"},
-    "copernicus": {"nome": "Copernicus DEM GLO-30", "categoria": "relevo", "pais": "",
+    "copernicus": {"nome": "Copernicus DEM GLO-30", "categoria": "relevo", "pais": "", "dados": "2011-2015",
                    "url": "https://copernicus-dem-30m.s3.amazonaws.com/",
                    "teste": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S23_00_W044_00_DEM/"
                             "Copernicus_DSM_COG_10_S23_00_W044_00_DEM.tif",
@@ -158,6 +165,79 @@ def ler(arq):
     return list(vistos.values())
 
 
+def dia(quando):
+    """AAAA-MM-DD de um instante em segundos (mtime de um arquivo, por exemplo)."""
+    return time.strftime("%Y-%m-%d", time.localtime(quando))
+
+
+def usar(fonte, dados="", baixado="", detalhe="", conferido=""):
+    """Anota que FONTE entrou neste roteiro, com a data dos dados e a do download (no arquivo de FONTES_USADAS)."""
+    arq = os.environ.get("FONTES_USADAS")
+    if not arq:
+        return
+    reg = {"fonte": fonte, "dados": str(dados or FONTES.get(fonte, {}).get("dados", "")), "baixado": str(baixado or ""),
+           "conferido": str(conferido or ""), "detalhe": detalhe}
+    with open(arq, "a", encoding="utf-8") as f:
+        f.write(json.dumps(reg, ensure_ascii=False) + "\n")
+
+
+def data_local(s):
+    """2026-12-22 no formato do idioma; mês, ano ou período ficam como estão."""
+    try:
+        return date.fromisoformat(s[:10]).strftime(t("date_format"))
+    except ValueError:
+        return f"{s[5:]}/{s[:4]}" if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", s) else s
+
+
+def usadas(arq):
+    """Uma linha por fonte usada: o que é, nome, data dos dados e data do download. A data que falta é dita, não omitida."""
+    regs = {}
+    if arq and Path(arq).is_file():
+        for linha in Path(arq).read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(linha)
+            except ValueError:
+                continue
+            regs[(r["fonte"], r.get("detalhe"))] = r
+    ordem = ["osm", "emergencia"] + [k for k, v in FONTES.items() if v["categoria"]] + ["natural_earth"]
+    linhas = []
+    for r in sorted(regs.values(), key=lambda r: ordem.index(r["fonte"]) if r["fonte"] in ordem else len(ordem)):
+        f, detalhe = r["fonte"], r.get("detalhe") or ""
+        chave = FONTES.get(f, {}).get("categoria") or f
+        nome_ = {"osm": t("sources.name_osm", what=detalhe), "emergencia": detalhe or t("sources.name_no_emergency"),
+                 "curados": detalhe, "natural_earth": "Natural Earth", "anp_pe": t("sources.area_anp_pe")}.get(f) or nome(f)
+        d = r.get("dados") or ""
+        if not d:
+            quando = t("sources.no_data_date")
+        elif f == "emergencia" or not re.match(r"\d{4}-\d\d(-|$)", d):
+            quando = t("sources.data_of", d=data_local(d))
+        else:
+            quando = t("sources.data_until", d=data_local(d))
+        if r.get("conferido"):
+            quando += ", " + t("sources.checked_on", d=data_local(r["conferido"]))
+        elif f != "emergencia":
+            quando += ", " + (t("sources.downloaded_on", d=data_local(r["baixado"])) if r.get("baixado")
+                              else t("sources.no_download_date"))
+        linhas.append(t("sources.dates_item", what=t(f"sources.what_{chave}"), name=nome_, dates=quando))
+    return linhas
+
+
+def data_osm(arq):
+    """Data (no formato do idioma) dos dados do OSM usados; o extrato mais antigo, se houver vários; vazia se algum não diz."""
+    if not arq or not Path(arq).is_file():
+        return ""
+    regs = [json.loads(x) for x in Path(arq).read_text(encoding="utf-8").splitlines() if x.strip()]
+    ds = [r.get("dados") or "" for r in regs if r["fonte"] == "osm"]
+    return data_local(min(ds)) if ds and all(ds) else ""
+
+
+def datas(arq):
+    print(t("sources.notice"))
+    print(t("sources.dates_title") + ":")
+    for linha in usadas(arq) or [t("sources.dates_missing")]:
+        print("- " + linha)
+
+
 def link_issue(r):
     """Issue já preenchida (modelo .github/ISSUE_TEMPLATE/broken-source.yml); só dados da fonte, nada do roteiro."""
     q = {"template": "broken-source.yml", "title": f"Broken source: {r['fonte']} ({r.get('pacote') or 'global'})",
@@ -191,14 +271,16 @@ def relatorio(arq):
 
 def resumo_ficha(arq):
     """Uma linha curta para a ficha: o que falhou e o que entrou no lugar."""
-    falhas = [r for r in ler(arq) if FONTES.get(r["fonte"], {}).get("categoria")]
+    todas = ler(arq)
+    antigo = "".join(t("sources.osm_old", what=r.get("reserva") or "?") for r in todas if r["fonte"] == "osm")
+    falhas = [r for r in todas if FONTES.get(r["fonte"], {}).get("categoria")]
     if not falhas:
-        return ""
+        return antigo.strip()
     partes = [t("sources.used", name=r["nome"], what=r.get("reserva") or t("sources.a_fallback")) for r in falhas]
     txt = t("sources.unavailable_many" if len(falhas) > 1 else "sources.unavailable_one") + "; ".join(partes) + "."
     if any(FONTES[r["fonte"]]["categoria"] == "saude" for r in falhas):
         txt += t("sources.health_incomplete")
-    return txt
+    return txt + antigo
 
 
 if __name__ == "__main__":
@@ -209,5 +291,9 @@ if __name__ == "__main__":
         registrar(a[1], a[3], a[2], se_novo="--se-novo" in a[4:])
     elif len(a) == 2 and a[0] == "relatorio":
         relatorio(a[1])
+    elif 4 <= len(a) <= 6 and a[0] == "usar":
+        usar(*a[1:])
+    elif len(a) == 2 and a[0] == "datas":
+        datas(a[1])
     else:
         sys.exit(__doc__)

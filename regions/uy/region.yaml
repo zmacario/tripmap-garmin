@@ -14,6 +14,9 @@ emergencia:                                # nome como aparece na ficha: número
   Bomberos: "104"
   SAME (ASSE): "105"                       # emergência médica pública
   Prefectura: "106"                        # emergência no mar e nos rios
+emergencia_fonte:                          # sai em "Fontes e datas"; dados: data que a fonte informa (vazio se não informa)
+  nome: "URSEC, Resolución 765/2015 (impo.com.uy); SINAE y MSP (gub.uy)"
+  conferido: "2026-12-21"
 fontes:
   saude: [asse_uy, osm]                    # ASSE (catalogodatos.gub.uy): só a rede pública, com porta de emergência; as mutualistas vêm do OSM
   areas_protegidas: [snap_uy, osm]         # SNAP, Ministerio de Ambiente (shapefile nacional c531)

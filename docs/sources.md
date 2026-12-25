@@ -56,6 +56,19 @@ The map is still built. The script uses an older download, the next source or Op
 
 Try again later with `bin/tripmap check --network pe` (the code of the country). If it keeps failing, use the link.
 
+## How old is the data
+
+The report and the last page of the sheet have a "Sources and dates" block. For each source it shows:
+
+- **the date of the data**, when the source gives one: the date of the OpenStreetMap extract, the newest record of the health
+  register, the date of the file on the official portal. Otherwise the block says "Data date not stated by the source";
+- **the date of the download**, because some sources are kept on your computer and used again: OpenStreetMap for 7 days, the
+  health registers until the end of the month, protected areas for 30 days (180 in Paraguay), and elevation and country outlines
+  with no time limit;
+- for the emergency numbers and the hand-made parks, **the date someone checked them**.
+
+When a trip needs more than one OpenStreetMap extract, page 1 shows the date of the oldest one.
+
 ## Credits
 
 - **OpenStreetMap:** © OpenStreetMap contributors, ODbL 1.0, through Geofabrik.

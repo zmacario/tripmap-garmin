@@ -49,6 +49,31 @@ with tempfile.TemporaryDirectory() as t:
     f = fontes.resumo_ficha(arq)
     assert "Natural Earth" not in f and "DEIS/MINSAL (Chile) (usado: cache de 11/2026)" in f and "ligue" in f, f
 
+    # OSM antigo, porque o download falhou: também vai para a ficha
+    osm_f = t / "osm.jsonl"; os.environ["FONTES_FALHAS"] = str(osm_f)
+    fontes.registrar("osm", "timeout", "x.osm.pbf baixado em 2026-11-01")
+    assert "arquivo antigo: x.osm.pbf baixado em 2026-11-01" in fontes.resumo_ficha(osm_f), fontes.resumo_ficha(osm_f)
+    os.environ["FONTES_FALHAS"] = str(arq)
+
+    # fontes usadas, com datas: a que falta é dita, nunca omitida
+    uso = t / "usadas.jsonl"
+    fontes.usar("osm", "2026-12-22T21:21:12Z", "2026-12-23", "br")      # sem FONTES_USADAS não faz nada
+    assert not uso.exists() and fontes.usadas(uso) == [] and fontes.data_osm(uso) == ""
+    os.environ["FONTES_USADAS"] = str(uso)
+    fontes.usar("natural_earth", baixado="2026-12-01")
+    fontes.usar("copernicus")
+    fontes.usar("emergencia", "2023-06-22", "", "Anatel", "2026-10-27")
+    fontes.usar("osm", "2026-12-22T21:21:12Z", "2026-12-23", "br")
+    fontes.usar("osm", "2026-12-20T21:21:12Z", "2026-12-23", "ar")
+    os.environ.pop("FONTES_USADAS")
+    assert fontes.usadas(uso) == [
+        "Mapa: OpenStreetMap (br). Dados até 22/12/2026, baixado em 23/12/2026.",
+        "Mapa: OpenStreetMap (ar). Dados até 20/12/2026, baixado em 23/12/2026.",
+        "Números de emergência: Anatel. Dados de 22/06/2023, conferido em 27/10/2026.",
+        "Relevo: Copernicus DEM GLO-30. Dados de 2011-2015, data do download desconhecida.",
+        "Contorno dos países: Natural Earth. Data dos dados não informada, baixado em 01/12/2026."], fontes.usadas(uso)
+    assert fontes.data_osm(uso) == "20/12/2026", "com vários extratos vale o mais antigo"
+
     # saude_oficial: servidor fora e sem cache registra a falha com o endereço do catálogo
     import saude_oficial as so
     so.CACHE = t / "saude"
@@ -73,6 +98,7 @@ with tempfile.TemporaryDirectory() as t:
     (ruim / "region.yaml").write_text("""nome: Teste
 iso: XY
 mapa: {pais_nome: Teste, pais_abrev: TS, mao: direita, tags_nome: "name, name:es"}
+emergencia_fonte: {nome: Teste, conferido: ontem}
 emergencia:
   Policia: 911
   Bomberos: "abc"
@@ -86,7 +112,7 @@ extra: 1
     erros, avisos = vp.validar(ruim / "region.yaml")
     junto = "\n".join(erros)
     for trecho in ("chave desconhecida 'extra'", "regions/xy/", "pais_abrev", "mao", "tags_nome", "entre aspas",
-                   "'Bomberos: abc'", "'deis_cl' é de outro país", "desconhecida 'nova_fonte'", "categoria desconhecida 'areas'",
+                   "'Bomberos: abc'", "emergencia_fonte precisa", "'deis_cl' é de outro país", "desconhecida 'nova_fonte'", "categoria desconhecida 'areas'",
                    "parques: arquivo"):
         assert trecho in junto, (trecho, erros)
     assert any("Mantenedor" in a for a in avisos) and any("view1/view3" in a for a in avisos), avisos

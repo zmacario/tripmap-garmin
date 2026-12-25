@@ -25,6 +25,10 @@ mapa:                           # map
 emergencia:                     # emergency: label and "number", always in quotes. Replaces the whole global list
   SAMU: "131"
   Bomberos: "132"
+emergencia_fonte:               # where the numbers come from, shown in the "Sources and dates" block
+  nome: "CONAF (conaf.cl)"      # name of the source, as the user sees it
+  dados: "2025-03"              # optional: date the source gives (YYYY, YYYY-MM or YYYY-MM-DD). Leave it out if it gives none
+  conferido: "2026-12-18"       # day you checked it
 fontes:                         # sources: ids of scripts/fontes.py, in order of preference
   saude: [deis_cl, osm]                         # health
   areas_protegidas: [snaspe_cl, osm]            # protected areas
@@ -37,7 +41,7 @@ Keep the word `Mantenedor:` (maintainer) and the date in the comment: the check 
 `bin/tripmap check <country>` verifies that:
 
 - there are only the fields above, `iso` matches the folder, and `pais_abrev` has 3 letters;
-- the numbers are in quotes and look like phone numbers;
+- the numbers are in quotes and look like phone numbers, and `emergencia_fonte` has a name and the date of the check;
 - each source exists in `scripts/fontes.py` and is global or from the same country;
 - there is a fallback at the end: `osm` for health and protected areas, `view1`/`view3` for elevation (only a warning);
 - `parques.yaml`, if there is one, has `id`, `nome`, `verificado_em` (date of the check), `fontes` (links) and valid coordinates.

@@ -34,6 +34,7 @@ PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" -I "$ROOT/tests/teste_idiomas.py"
 "$PY" -I "$ROOT/tests/teste_ficha.py"
 "$ROOT/tests/teste_plataforma.sh"
+"$ROOT/tests/teste_osm_datas.sh"
 # --lang em qualquer posição vale só nesta execução, acima do idioma das configurações
 [ "$("$ROOT/bin/tripmap" --lang es lang)" = es ] && [ "$("$ROOT/bin/tripmap" lang --lang=en)" = en ] \
   || { echo "FALHA: bin/tripmap --lang"; exit 1; }
@@ -100,6 +101,13 @@ done
 grep -q "tracado_origem: osm" "$R/saida/relatorio.txt" || { echo "FALHA: traçado não veio da trilha do OSM"; exit 1; }
 # O relatório sempre diz quantas fontes falharam (o teste não usa fontes oficiais de saúde nem de áreas)
 grep -q "^fontes_com_falha: [0-9]" "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem a contagem de fontes com falha"; exit 1; }
+# Aviso de responsabilidade e bloco "Fontes e datas"; a amostra não tem data, e isso tem de estar escrito
+for s in "Você é o responsável pela sua segurança" "Fontes e datas:" "osm: Data dos dados não informada" \
+         "Mapa: OpenStreetMap (amostra.osm.pbf). Data dos dados não informada, baixado em" \
+         "Números de emergência: Anatel" "Relevo: Viewfinder Panoramas 3" "Contorno dos países: Natural Earth" \
+         "Áreas protegidas: Parque Estadual Fictício de Teste"; do
+  grep -qF "$s" "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem '$s'"; exit 1; }
+done
 grep -q "^relevo_fontes: view3" "$R/saida/relatorio.txt" || { echo "FALHA: relatório sem as fontes do relevo"; exit 1; }
 grep -q "^fontes_com_falha: 0$" "$R/saida/relatorio.txt" || { echo "FALHA: o teste registrou fonte com falha (foi à rede?)"; grep -A6 "^ATENÇÃO" "$R/saida/relatorio.txt"; exit 1; }
 for p in "AGUA Nascente Teste" "PORT Portaria Teste" "ESTAC Estacionamento Teste" "PS Pronto Socorro Teste" "CUME Morro Teste"; do

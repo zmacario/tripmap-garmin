@@ -262,10 +262,12 @@ def siam_py(bbox):
             tmp = arq.with_suffix(".tmp")
             tmp.write_text(json.dumps({"quando": time.time(), "areas": dados}, ensure_ascii=False), encoding="utf-8")
             tmp.replace(arq)
-        except Exception:
+        except Exception as e:
             if not arq.exists():
                 raise
-            dados = json.loads(arq.read_text(encoding="utf-8"))["areas"]   # nacional antigo: melhor que nada
+            d = json.loads(arq.read_text(encoding="utf-8"))   # nacional antigo: melhor que nada
+            dados = d["areas"]
+            fontes.registrar("siam_py", e, t("sources.cache_days", n=f"{(time.time() - d['quando']) / 86400:.0f}"))
     caixa = Polygon([(bbox[0], bbox[1]), (bbox[2], bbox[1]), (bbox[2], bbox[3]), (bbox[0], bbox[3])])
     return [(a["nome"], a["categoria"], shape(a["geometry"])) for a in dados if shape(a["geometry"]).intersects(caixa)]
 
@@ -300,12 +302,21 @@ def gravar_cache(fonte, bbox, areas):
     tmp = arq.with_suffix(".tmp"); tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8"); tmp.replace(arq)
 
 
+def anotar_uso(fonte, quando):
+    """Data do download para o bloco "Fontes e datas" (a do SIAM é a da lista nacional, mais velha que a consulta)."""
+    nacional = pasta_cache(fonte) / "nacional.json"
+    if nacional.is_file():
+        quando = min(quando, json.loads(nacional.read_text(encoding="utf-8"))["quando"])
+    fontes.usar(fonte, baixado=fontes.dia(quando))
+
+
 def consultar(fonte, bbox):
     """Áreas no retângulo, pelo cache recente, pelo servidor ou, com o servidor fora, pelo cache antigo."""
     # retângulo arredondado para fora (0,05°): roteiros vizinhos aproveitam a mesma consulta
     bbox = (math.floor(bbox[0] * 20) / 20, math.floor(bbox[1] * 20) / 20, math.ceil(bbox[2] * 20) / 20, math.ceil(bbox[3] * 20) / 20)
     areas, idade = ler_cache(fonte, bbox)
     if areas is not None and idade <= float(os.environ.get("AREAS_DIAS", "30")):
+        anotar_uso(fonte, time.time() - idade * 86400)
         return areas, f"cache de {idade:.0f} dia(s)"
     try:
         novas = {"snaspe_cl": snaspe_cl, "ign_ar": ign_ar, "anp_pe": anp_pe, "snap_uy": snap_uy, "siam_py": siam_py,
@@ -315,8 +326,10 @@ def consultar(fonte, bbox):
             raise
         print(t("warn") + t("cli.source_cache_days", src=fonte, err=str(e)[:80], days=f"{idade:.0f}"), file=sys.stderr)
         fontes.registrar(fonte, e, t("sources.cache_days", n=f"{idade:.0f}"))
+        anotar_uso(fonte, time.time() - idade * 86400)
         return areas, f"cache antigo, {idade:.0f} dia(s)"
     gravar_cache(fonte, bbox, novas)
+    anotar_uso(fonte, time.time())
     return novas, "servidor"
 
 

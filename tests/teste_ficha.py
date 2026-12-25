@@ -62,6 +62,11 @@ for local in ("en", "es"):
                 p1 = "\n".join(s for _, _, s, _ in pdf.textos)
                 # nada (fora o rodapé) desce da margem de baixo nem passa da direita
                 corpo = [(y, s, c) for y, va, s, c in pdf.textos if va == "top" and y > 0.034]
+                # aviso de responsabilidade: inteiro, sempre na página 1, sem encostar no que está em volta
+                av = [(s, c) for y, va, s, c in pdf.textos if va == "center" and y < ficha.PE_P1]
+                assert " ".join(s for s, _ in av) == ficha.t("sources.notice"), (caso, av)
+                assert max(c.y1 for _, c in av) < min(c.y0 for _, _, c in corpo), (caso, "aviso encosta no corpo")
+                assert min(c.y0 for _, c in av) > max(c.y1 for y, va, _, c in pdf.textos if va == "top" and y <= 0.034), (caso, "rodapé")
                 assert min(y for y, _, _ in corpo) >= ficha.PE_P1 - 0.001, (caso, min(corpo)[:2])
                 assert max(c.x1 for _, _, c in corpo) <= pdf.larg * 0.985, (caso, max((c.x1, s) for _, s, c in corpo))
                 assert max(c.x1 for _, _, _, c in pdf.textos) <= pdf.larg, (caso, "rodapé")

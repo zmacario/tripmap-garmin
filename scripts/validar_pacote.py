@@ -24,7 +24,7 @@ T = i18n.t
 
 RAIZ = Path(__file__).resolve().parent.parent
 REGIOES = RAIZ / "regions"
-CHAVES = {"nome", "iso", "idioma", "mapa", "emergencia", "fontes", "parques", "terceiros"}
+CHAVES = {"nome", "iso", "idioma", "mapa", "emergencia", "emergencia_fonte", "fontes", "parques", "terceiros"}
 CHAVES_MAPA = {"pais_nome", "pais_abrev", "mao", "tags_nome", "familia_base"}
 OPCIONAIS_MAPA = {"familia_base"}
 NUMERO = re.compile(r"^\+?[0-9][0-9 -]{1,14}$")
@@ -89,6 +89,14 @@ def validar(arq, global_=False):
                 avisos.append(T("cli.val.long_label", label=rot))
         if len(em) > 9:
             avisos.append(T("cli.val.many_numbers", n=len(em)))
+    ef = p.get("emergencia_fonte")
+    if ef is None:
+        if not global_:
+            avisos.append(T("cli.val.no_emergency_source"))
+    elif (not isinstance(ef, dict) or set(ef) - {"nome", "dados", "conferido"} or not str(ef.get("nome") or "").strip()
+          or not re.fullmatch(r"20\d\d-\d\d-\d\d", str(ef.get("conferido") or ""))
+          or not re.fullmatch(r"(\d{4}(-\d\d(-\d\d)?)?)?", str(ef.get("dados") or ""))):
+        erros.append(T("cli.val.emergency_source"))
 
     fo = p.get("fontes")
     if not isinstance(fo, dict):

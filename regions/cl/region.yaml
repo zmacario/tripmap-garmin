@@ -17,6 +17,9 @@ emergencia:                                # nome como aparece na ficha: número
   Rescate marítimo: "137"
   Rescate aéreo: "138"                     # FACh
   CONAF incendios: "130"
+emergencia_fonte:                          # sai em "Fontes e datas"; dados: data que a fonte informa (vazio se não informa)
+  nome: "CONAF, uso público (conaf.cl)"
+  conferido: "2026-12-18"
 fontes:
   saude: [deis_cl, osm]                    # DEIS/MINSAL, Base de Establecimientos de Salud (datos.gob.cl, CC0), fundida com o OSM
   areas_protegidas: [snaspe_cl, osm]       # SNASPE/CONAF (IDE da SMA): nome e categoria oficiais na ficha; desenho do OSM

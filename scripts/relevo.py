@@ -15,6 +15,8 @@ Uso:
     FONTES = lista separada por vírgulas (ex.: anadem,copernicus,view1,view3)
     SAIDA.txt recebe: "arquivo: <caminho .hgt>" por bloco, "fontes: <fontes usadas>" e "credito: <texto>".
     Sai com 0 se todos os blocos ficaram completos; 3 se algum bloco não pôde ser feito (use o pyhgtmap).
+  relevo.py datas POLIGONO.poly HGT_DIR FONTES
+    Anota em FONTES_USADAS (scripts/fontes.py) o relevo que o pyhgtmap baixou, com a data do download.
 Requer: numpy, rasterio.
 """
 import math
@@ -157,6 +159,7 @@ def preparar(poly, hgt_dir, fontes_lista, saida):
         return 3
     usar_view = any(f.startswith("view") for f in fontes_)
     linhas, usadas, falhou = [], [], False
+    baixados = {}   # fonte -> data do bloco mais antigo
     for la, lo in blocos(ler_poly(poly)):
         nome = nome_bloco(la, lo)
         arq = cache / f"{nome}.hgt"; meta = cache / f"{nome}.fontes"
@@ -201,13 +204,37 @@ def preparar(poly, hgt_dir, fontes_lista, saida):
         print(T("cli.dem_tile", tile=nome, srcs=", ".join(entrou)))
         linhas.append(f"arquivo: {arq}")
         usadas += [f for f in entrou if f not in usadas]
+        for f in entrou:
+            baixados[f] = min(baixados.get(f, math.inf), arq.stat().st_mtime)
     credito = "Relevo: " + "; ".join(CREDITOS[f] for f in usadas) if usadas else ""
     linhas += [f"fontes: {','.join(usadas)}", f"credito: {credito}"]
     Path(saida).write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    if not falhou:   # senão o pyhgtmap refaz tudo com outras fontes (ver datas)
+        for f in usadas:
+            if f == "viewfinder":
+                datas(poly, hgt_dir, fontes_lista)
+            else:
+                fontes.usar(f, baixado=fontes.dia(baixados[f]))
     return 3 if falhou else 0
+
+
+def datas(poly, hgt_dir, fontes_lista):
+    """Fontes do pyhgtmap: em cada bloco vale a primeira da lista que já está em HGT_DIR."""
+    ids = [f.strip() for f in fontes_lista.split(",") if f.strip() and f.strip() not in REMOTAS]
+    achadas = {}
+    for la, lo in blocos(ler_poly(poly)):
+        for f in ids:
+            arq = Path(hgt_dir) / f.upper() / f"{nome_bloco(la, lo)}.hgt"
+            if arq.is_file():
+                achadas[f] = min(achadas.get(f, math.inf), arq.stat().st_mtime)
+                break
+    for f in achadas or ids:
+        fontes.usar(f, baixado=fontes.dia(achadas[f]) if f in achadas else "")
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 6 and sys.argv[1] == "preparar":
         sys.exit(preparar(*sys.argv[2:]))
+    if len(sys.argv) == 5 and sys.argv[1] == "datas":
+        sys.exit(datas(*sys.argv[2:]))
     sys.exit(__doc__)

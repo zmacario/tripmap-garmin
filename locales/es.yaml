@@ -172,6 +172,26 @@ iv:
   done: "{txt}; grafo {n} nodos; {file} {kb} KB; cálculo {s} s"
 
 sources:
+  notice: "Material de apoyo. Usted es responsable de su propia seguridad: verifique la información antes de salir y lleve mapa, brújula y un medio para pedir ayuda."
+  dates_title: "Fuentes y fechas"
+  dates_missing: "Este viaje se generó antes de que se guardaran las fechas. Genérelo de nuevo para verlas."
+  dates_item: "{what}: {name}. {dates}."
+  data_until: "Datos hasta {d}"
+  data_of: "Datos de {d}"
+  no_data_date: "Fecha de los datos no informada"
+  downloaded_on: "descargado el {d}"
+  no_download_date: "fecha de descarga desconocida"
+  checked_on: "verificado el {d}"
+  name_osm: "OpenStreetMap ({what})"
+  name_no_emergency: "sin fuente verificada para este país, confirme el número local"
+  osm_file: "{file} descargado el {date}"
+  osm_old: " La descarga de OpenStreetMap falló y se usó un archivo antiguo: {what}."
+  what_osm: "Mapa"
+  what_emergencia: "Números de emergencia"
+  what_saude: "Salud"
+  what_areas_protegidas: "Áreas protegidas"
+  what_relevo: "Relieve"
+  what_natural_earth: "Contorno de los países"
   area_anp_pe: "SERNANP (copia de 2023, ArcGIS Online del Banco Mundial)"
   area_osm_fallback: "OpenStreetMap (fuente oficial no disponible)"
   header: "ATENCIÓN: el mapa se generó, pero estas fuentes oficiales fallaron y necesitan revisión:"
@@ -199,7 +219,8 @@ sources:
 sheet:
   relief: relieve
   pdf_title: "Ficha de emergencia: {name}"
-  footer_sources: "Coordenadas en grados decimales (WGS84). Fuentes: OpenStreetMap (© colaboradores de OSM, ODbL), {sources}."
+  footer_sources: "Coordenadas en grados decimales (WGS84). Fuentes: OpenStreetMap (© colaboradores de OSM, ODbL{osm_date}), {sources}."
+  footer_osm_date: ", datos hasta {d}"
   footer_osm: "Coordenadas en grados decimales (WGS84). Fuentes: OpenStreetMap (© colaboradores de OSM, ODbL)"
   footer_coords: Coordenadas en grados decimales (WGS84). Distancias en línea recta.
   kind:
@@ -647,6 +668,8 @@ cli:
     folder: "la carpeta debe llamarse regions/{dir}/ (iso: {iso})"
     no_lang: "'idioma' ausente o sin catálogo en locales/ (pt-BR, es, en): la parte de emergencia de la ficha se repite en inglés para quien auxilia"
     no_maintainer: "comentario de cabecera sin 'Mantenedor:' (quién mantiene el paquete)"
+    no_emergency_source: "sin emergencia_fonte: indique de dónde vienen los números de emergencia y cuándo se verificaron"
+    emergency_source: "emergencia_fonte necesita nome y conferido (AAAA-MM-DD); dados es opcional (AAAA, AAAA-MM o AAAA-MM-DD)"
     no_date: "ninguna fecha de verificación (AAAA-MM-DD) en los comentarios: diga cuándo se verificaron los números y las fuentes"
     map_dict: "'mapa' debe ser un mapa de claves"
     map_unknown: "mapa: clave desconocida '{k}'"

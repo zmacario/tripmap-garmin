@@ -17,6 +17,9 @@ emergencia:                                # nome como aparece na ficha: número
   Ambulancia La Paz (SEMA): "165"
   Ambulancia El Alto (SUMA): "161"
   Ambulancia Santa Cruz (SISME): "160"
+emergencia_fonte:                          # sai em "Fontes e datas"; dados: data que a fonte informa (vazio se não informa)
+  nome: "policia.bo; MinSalud, Norma Nacional de Caracterización del Sistema Nacional de Emergencias en Salud (2017)"
+  conferido: "2026-12-22"
 fontes:
   saude: [osm]                             # SNIS/MinSalud sem resposta, datos.gob.bo 403 e GeoBolivia sem DNS em dez/2026: só OSM por ora
   areas_protegidas: [sernap_bo, osm]       # SERNAP (nacionais), cópia da MapBiomas Bolivia, CC BY 4.0

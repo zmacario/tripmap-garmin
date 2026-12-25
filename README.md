@@ -27,13 +27,16 @@ up. Map data © OpenStreetMap contributors.*
 
 ## Before you rely on it
 
-**These maps do not replace a paper map, a compass, planning, or a way to call for help.**
+**For support only. You are responsible for your own safety: check the information before you leave, and carry a map, a
+compass and a way to call for help.**
 
 - Most of the data comes from OpenStreetMap, which volunteers edit. It is incomplete and sometimes wrong. A spring may be
   dry, a gate may be locked, and a trail may no longer exist.
 - The sheet lists hospitals, phone numbers, water and escape routes. Something missing from the sheet may still exist, and
   something on it may be closed. Check the emergency numbers and the nearest hospital yourself before you leave.
 - Distances to help are in a straight line, unless the sheet says otherwise.
+- The "Sources and dates" block, at the end of the sheet and in the report, says how old each piece of data is. When a source
+  does not state a date, the block says so.
 - Read the warnings at the end of each run. They say what was not found and which source failed.
 
 ## What works today

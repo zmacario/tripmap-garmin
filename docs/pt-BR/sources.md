@@ -56,6 +56,19 @@ O mapa sai mesmo assim. O programa usa um download mais antigo, a fonte seguinte
 
 Tente de novo mais tarde com `bin/tripmap check --network pe` (o código do país). Se continuar falhando, use o link.
 
+## De quando são os dados
+
+O relatório e a última página da ficha têm um bloco "Fontes e datas". Para cada fonte, ele mostra:
+
+- **a data dos dados**, quando a fonte informa: a do extrato do OpenStreetMap, a do registro mais novo do cadastro de saúde, a
+  do arquivo no portal oficial. Quando não informa, o bloco diz "Data dos dados não informada";
+- **a data do download**, porque algumas fontes ficam guardadas no seu computador e são reaproveitadas: o OpenStreetMap por 7
+  dias, os cadastros de saúde até o fim do mês, as áreas protegidas por 30 dias (180 no Paraguai), e o relevo e o contorno
+  dos países sem prazo;
+- para os números de emergência e os parques cadastrados à mão, **a data em que alguém os conferiu**.
+
+Quando o roteiro precisa de mais de um extrato do OpenStreetMap, a página 1 mostra a data do mais antigo.
+
 ## Créditos
 
 - **OpenStreetMap:** © OpenStreetMap contributors, ODbL 1.0, pela Geofabrik.

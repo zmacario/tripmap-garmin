@@ -57,8 +57,8 @@ def baixar(url, destino, tries=4):
             time.sleep(2 ** i)
 
 
-def url_do_csv(fonte):
-    """Endereço atual do CSV de uma fonte publicada num portal CKAN (o portal troca o endereço a cada edição)."""
+def recurso_csv(fonte):
+    """Recurso atual (endereço e datas) do CSV de uma fonte publicada num portal CKAN (o portal troca o endereço a cada edição)."""
     cfg = FONTES[fonte]
     with urllib.request.urlopen(urllib.request.Request(cfg["ckan"], headers=UA), timeout=60) as r:
         pkg = json.load(r)["result"]
@@ -69,7 +69,21 @@ def url_do_csv(fonte):
         csvs = [x for x in csvs if (x.get("name") or "").strip().lower() == cfg["recurso"].lower()] or csvs
     if not csvs:
         raise RuntimeError("o pacote do CKAN não tem recurso CSV")
-    return max(csvs, key=lambda x: x.get("last_modified") or x.get("created") or "")["url"]
+    return max(csvs, key=lambda x: x.get("last_modified") or x.get("created") or "")
+
+
+def url_do_csv(fonte):
+    return recurso_csv(fonte)["url"]
+
+
+def data_dos_dados(arq):
+    """Data que a origem dá aos dados: a do CSV no portal (guardada ao baixar) ou a do arquivo dentro do zip; ou vazia."""
+    if arq.suffix == ".zip":
+        with zipfile.ZipFile(arq) as z:
+            ds = [i.date_time[:3] for i in z.infolist() if i.filename.lower().endswith((".csv", ".txt"))]
+        return "{:04d}-{:02d}-{:02d}".format(*ds[0]) if ds and ds[0][0] > 1980 else ""   # 1980 = zip sem data
+    lado = arq.with_name("origem.json")
+    return json.loads(lado.read_text(encoding="utf-8")).get("dados", "") if lado.is_file() else ""
 
 
 def arquivo_do_mes(fonte):
@@ -81,7 +95,12 @@ def arquivo_do_mes(fonte):
     cfg = FONTES[fonte]
     try:
         if "ckan" in cfg:
-            return baixar(url_do_csv(fonte), pasta / "dados.csv"), False
+            rec = recurso_csv(fonte)
+            arq = baixar(rec["url"], pasta / "dados.csv")
+            quando = str(rec.get("last_modified") or rec.get("created") or "")
+            quando = quando[:10] if re.match(r"\d{4}-\d\d-\d\d", quando) else ""   # outro formato: ambíguo, fica sem data
+            (pasta / "origem.json").write_text(json.dumps({"dados": quando}), encoding="utf-8")
+            return arq, False
         return baixar(cfg["url"], pasta / "dados.zip"), False
     except Exception as e:  # noqa: BLE001
         antigos = sorted((CACHE / fonte).glob("*/dados.*"))
@@ -324,6 +343,7 @@ def main():
           + (T("cli.health_country", n=n_todos) if ft else "")
           + T("cli.health_no_coords", e=sem_coord_emerg, o=sem_coord - sem_coord_emerg),
           file=sys.stderr)
+    fontes.usar(a.fonte, data_dos_dados(arq), fontes.dia(arq.stat().st_mtime))
     print(f"rotulo: {FONTES[a.fonte]['rotulo']}")
     if n == 0:
         print(T("warn") + T("cli.health_none", src=a.fonte), file=sys.stderr)

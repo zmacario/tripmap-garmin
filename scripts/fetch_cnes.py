@@ -52,7 +52,7 @@ def get(params, tries=5):
 
 def baixar(cod, tipo):
     """Todas as linhas de uma UF e tipo, do cache do mês ou da API."""
-    arq = CACHE / time.strftime("%Y%m") / f"{cod}_{tipo}.json"
+    arq = arquivo(cod, tipo)
     if arq.exists():
         return json.loads(arq.read_text(encoding="utf-8")), True
     linhas, off = [], 0
@@ -66,6 +66,10 @@ def baixar(cod, tipo):
     arq.parent.mkdir(parents=True, exist_ok=True)
     tmp = arq.with_suffix(".tmp"); tmp.write_text(json.dumps(linhas, ensure_ascii=False), encoding="utf-8"); tmp.replace(arq)
     return linhas, False
+
+
+def arquivo(cod, tipo):
+    return CACHE / time.strftime("%Y%m") / f"{cod}_{tipo}.json"
 
 
 def no_osm(f, nid, r, tags, rot):
@@ -99,6 +103,7 @@ def main():
     ap.add_argument("--saida-ufs")
     a = ap.parse_args()
     nid, n, n_uf = ID_INICIAL, 0, 0
+    dados, baixados = "", []   # data do cadastro mais novo e do download mais antigo
     cab = "<?xml version='1.0' encoding='UTF-8'?>\n<osm version='0.6' generator='tripmap-garmin fetch_cnes'>\n"
     f = open(a.saida, "w", encoding="utf-8"); f.write(cab)
     fu = open(a.saida_ufs, "w", encoding="utf-8") if a.saida_ufs else None
@@ -109,6 +114,8 @@ def main():
         for tipo in a.tipos:
             tags, rot = TIPOS[tipo]
             rows, do_cache = baixar(cod, tipo)
+            dados = max([dados] + [str(r.get("data_atualizacao") or "")[:10] for r in rows])
+            baixados.append(arquivo(cod, tipo).stat().st_mtime)
             for r in rows:
                 c = coords(r)
                 if not c:
@@ -123,6 +130,8 @@ def main():
     for arq in (f, fu):
         if arq:
             arq.write("</osm>\n"); arq.close()
+    if baixados:
+        fontes.usar("cnes", dados, fontes.dia(min(baixados)))
     print(T("cli.cnes_done", n=n, file=a.saida) + (T("cli.cnes_states", n=n_uf, file=a.saida_ufs) if fu else ""),
           file=sys.stderr)
 

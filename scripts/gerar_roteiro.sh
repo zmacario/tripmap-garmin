@@ -47,11 +47,18 @@ log "$(msg sh.region names="$(rv nomes)" country="$(rv pais)" pkg="$PACOTE_ID")"
 # Fontes que falharem daqui em diante (cache antigo, fonte seguinte ou OSM no lugar) ficam anotadas aqui;
 # o fim da geração e a ficha avisam qual fonte precisa de revisão (scripts/fontes.py)
 export FONTES_FALHAS="$W/fontes_falhas.jsonl" FONTES_PACOTE="${PACOTE:-}"; : > "$FONTES_FALHAS"
+# Fontes que entraram, com a data dos dados e a do download: bloco "Fontes e datas" do relatório e da ficha
+export FONTES_USADAS="$W/fontes_usadas.jsonl"; : > "$FONTES_USADAS"
+usar_fonte() { "$PY" -I "$ROOT/scripts/fontes.py" usar "$@" || true; }
+usar_fonte emergencia "$EMERGENCIA_DADOS" "" "$EMERGENCIA_FONTE" "$EMERGENCIA_CONFERIDO"
 falha_fonte() { "$PY" -I "$ROOT/scripts/fontes.py" registrar "$1" "$2" "${3:-$(msg sh.failed_console)}" --se-novo || true; }
 PAIS_NOME="${PAIS_NOME:-$(rv nomes | cut -d';' -f1)}"; PAIS_ABREV="${PAIS_ABREV:-$(rv pais)}"
 printf 'PAIS_NOME=%q\nPAIS_ABREV=%q\n' "$PAIS_NOME" "$PAIS_ABREV" >> "$W/pacote.env"   # a prévia relê este arquivo
 export PARQUES="${PARQUES:-$PARQUES_PACOTE}"
-[ -n "$ENTRADA" ] || ENTRADA=$("$ROOT/scripts/baixar_osm.sh" $(rv urls) | tail -1)
+data_osm() { osmium fileinfo -g header.option.osmosis_replication_timestamp "$ENTRADA" 2>/dev/null || true; }
+if [ -n "$ENTRADA" ]; then
+  usar_fonte osm "$(data_osm)" "$(plat_epoch_fmt "$(plat_mtime "$ENTRADA")" %Y-%m-%d)" "$(basename "$ENTRADA")"
+else ENTRADA=$("$ROOT/scripts/baixar_osm.sh" $(rv urls) | tail -1); fi
 # Idade do mapa base: só avisa; a atualização é sob demanda (scripts/gerar_base.sh)
 BASE_DIAS=""; BASE_MES=""
 if [ -n "${PACOTE:-}" ] && [ "$SO_ACESSO" = 0 ]; then
@@ -200,6 +207,9 @@ if [ "$SEM_CURVAS" = 0 ]; then
         --simplifyContoursEpsilon=0.00001 --void-range-max=-500 ${cred[@]+"${cred[@]}"} -o "$W/curvas/c" ) \
         > "$W/curvas/pyhgtmap.log" 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "$(msg sh.pyhgtmap_failed)"; }
   fi
+  if [ ${#HGTS[@]} -eq 0 ]; then
+    "$PY" -I "$ROOT/scripts/relevo.py" datas "$W/poligono.poly" "$HGT_DIR" "$FONTES_PYHGTMAP" || true
+  fi
   ls "$W"/curvas/c*.pbf >/dev/null 2>&1 || { tail -20 "$W/curvas/pyhgtmap.log"; falha "$(msg sh.no_contours)"; }
   osmium merge --overwrite -o "$W/curvas.osm.pbf" "$W"/curvas/c*.pbf
   COPYRIGHT_MAPA="$COPYRIGHT_RELEVO" ROTULO_MAPA="$NOME_MAPA_R - $(msg cli.label_contours)" compilar "Curvas" "$W/curvas.osm.pbf" "$FAMILY_ID_CURVAS" "$EST/curvas" "$S/${NOME}_curvas.img" \
@@ -243,7 +253,7 @@ EMERGENCIA="$EMERGENCIA" PACOTE="${PACOTE:-}" LINGUA_LOCAL="${LINGUA_LOCAL:-}" F
 
 {
   echo "roteiro: $(campo nome)"; echo "gerado: $(date '+%Y-%m-%d %H:%M')"
-  echo "osm: $(osmium fileinfo -g header.option.osmosis_replication_timestamp "$ENTRADA" 2>/dev/null || echo '?')"
+  OSM_DE=$(data_osm); echo "osm: ${OSM_DE:-$(msg sources.no_data_date)}"
   grep -E '^(regioes|pais|paises|pacote|fora_km2)=' "$W/regiao.txt" | sed 's/=/: /'
   cat "$W/poligono.txt" "$W/pontos.txt"
   # ida e volta: só distância, tempo e contagens (as coordenadas da partida ficam de fora)
@@ -253,6 +263,7 @@ EMERGENCIA="$EMERGENCIA" PACOTE="${PACOTE:-}" LINGUA_LOCAL="${LINGUA_LOCAL:-}" F
   for f in "$S"/*.txt; do [ -e "$f" ] && { echo "---"; cat "$f"; }; done
   echo "---"; contar_pois "$W/entrada.osm.pbf"
   echo "tempo_s: $(( $(date +%s) - T0 ))"
+  echo "---"; "$PY" -I "$ROOT/scripts/fontes.py" datas "$FONTES_USADAS"
   echo "---"; "$PY" -I "$ROOT/scripts/fontes.py" relatorio "$FONTES_FALHAS"
 } > "$W/relatorio.txt"
 rm -f "${S:?}"/*_mapa.txt "${S:?}"/*_curvas.txt

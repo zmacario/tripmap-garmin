@@ -15,6 +15,9 @@ emergencia:                                # nome como aparece na ficha: número
   SAME (donde exista): "107"               # emergencias médicas; não existe em todo o país
   Defensa Civil: "103"
   Náutica: "106"
+emergencia_fonte:                          # sai em "Fontes e datas"; dados: data que a fonte informa (vazio se não informa)
+  nome: "argentina.gob.ar/tema/emergencias"
+  conferido: "2026-12-18"
 fontes:
   saude: [refes_ar, osm]                   # REFES georreferenciado (SISA/Ministerio de Salud), fundido com o OSM; sem telefones
   areas_protegidas: [ign_ar, osm]          # IGN (área_protegida, inclui a APN): nome e categoria oficiais na ficha; desenho do OSM

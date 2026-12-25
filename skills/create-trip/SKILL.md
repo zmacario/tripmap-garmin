@@ -88,6 +88,10 @@ that already has `saida/` keeps writing there.
    device will come out (`bin/tripmap lang`); if that is not the language the user writes in, offer to generate
    in theirs (`bin/tripmap trip trips/DIR --lang pt-BR`, or `es`/`en`) and tell them how to fix it for good
    (`TRIPMAP_LANG` in `home.local.env`, which they edit themselves).
+6. **Responsibility:** end the proposal with this notice, in the user's language (`sources.notice` in `locales/`): "For support
+   only. You are responsible for your own safety: check the information before you leave, and carry a map, a compass and a way
+   to call for help." Say it again when you deliver the trip. Never tell the user that a route, a water source or a
+   crossing is safe: say what the data shows and how old it is.
 
 ## 2. Base map
 `bin/tripmap trip` warns if the base map of the trip's country does not exist or is older than `BASE_MAX_DIAS`
@@ -129,6 +133,10 @@ away, no escape route. Do not work around a failed step with your own scripts: s
 the repository. If the result looks wrong (track in pieces, hospitals only across the border...), explain it and
 propose the change; change what the user confirmed (points, segment, radii, route) and generate again only after
 they agree.
+
+**Dates of the data:** the "Sources and dates" block of the report says how old each source is. On delivery, tell the
+user the date of the OpenStreetMap data and anything old or with no date that matters for this trip (emergency numbers,
+hospitals, park rules). Do not guess a date the block says is not stated.
 
 **Failed sources:** if the report ends with `fontes_com_falha:` greater than 0, tell the user, prominently,
 which source failed (name, package, address, error) and what was used instead (cache, next source, OSM): the

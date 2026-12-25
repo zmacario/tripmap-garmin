@@ -288,7 +288,7 @@ def linhas_que_cabem(fig, s, tam, larg, peso="bold"):
     return linhas + [atual] if atual or not linhas else linhas
 
 
-PE_P1 = 0.045             # nada da página 1 desce daqui: abaixo fica o rodapé
+PE_P1 = 0.070             # nada da página 1 desce daqui: abaixo ficam o aviso de responsabilidade e o rodapé
 # Sem espaço para o apoio mais próximo na página 1, estas linhas do percurso vão para a última página, nesta ordem
 SAEM_P1 = ("on_device", "base_map", "declination", "protected_area", "park", "fuel", "altitude", "round_trip", "outbound",
            "return", "trip", "distance", "car", "escape", "water", "start", "destination", "warning")
@@ -317,7 +317,7 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
     if dup:
         y -= 0.022
         texto(fig, 0.07, y, dup("sheet.p1.call"), fontsize=10.5, weight="bold", color=VERMELHO)
-    y -= 0.037
+    y -= 0.032
     contatos = []
     for i in range(1, 10):
         nome, tel = env.get(f"CONTATO{i}_NOME"), env.get(f"CONTATO{i}_TELEFONE")
@@ -331,7 +331,7 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
             partes = [quem] if largura_texto(fig, quem, tam) <= 0.51 else linhas_que_cabem(fig, quem, tam, 0.51)
             for k, parte in enumerate(partes):
                 texto(fig, 0.42, y - 0.014 * k, parte, fontsize=tam)
-            y -= 0.032 + 0.014 * (len(partes) - 1)
+            y -= (0.032 if len(contatos) < 3 else 0.027) + 0.014 * (len(partes) - 1)
     else:
         texto(fig, 0.08, y, t("sheet.p1.no_contacts"), fontsize=tamanho_que_cabe(fig, t("sheet.p1.no_contacts"), 11, 0.86), weight="bold", color=VERMELHO)
         y -= 0.032
@@ -387,7 +387,7 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
         for k, parte in enumerate(linhas):
             fig.text(0.5, y0 - passo * k, "   ".join(parte), fontsize=tam, weight="bold", color="white",
                      ha="center", va="center")
-    y -= 0.07
+    y -= 0.065
 
     # Resumo do percurso
     texto(fig, 0.06, y, t("sheet.p1.route"), fontsize=12, weight="bold"); y -= 0.026
@@ -524,7 +524,19 @@ def pagina_emergencia(pdf, r, env, pts, resumo):
         y -= 0.005
     if mais_(por) and not resto["apoio"]:
         texto(fig, 0.08, y, t("sheet.p1.more_in_gpx"), fontsize=8, color=CINZA)
-    rodape(fig, t("sheet.footer_sources", sources=f"{FONTE_SAUDE}{CREDITO_RELEVO[0]}"))
+    # Aviso de responsabilidade: sempre aqui, no lugar reservado abaixo de PE_P1
+    aviso = t("sources.notice")
+    fig.patches.append(plt.Rectangle((0.05, 0.040), 0.90, 0.028, transform=fig.transFigure, facecolor="#fff3cd",
+                                     edgecolor="#b8860b", linewidth=1))
+    tam = 8.5
+    while len(linhas_que_cabem(fig, aviso, tam, 0.87)) > 2 and tam > 6:
+        tam -= 0.25
+    partes = linhas_que_cabem(fig, aviso, tam, 0.87)
+    for k, parte in enumerate(partes):
+        fig.text(0.5, 0.054 + 0.012 * ((len(partes) - 1) / 2 - k), parte, fontsize=tam, weight="bold", ha="center", va="center")
+    osm_de = resumo.get("osm_data")
+    rodape(fig, t("sheet.footer_sources", sources=f"{FONTE_SAUDE}{CREDITO_RELEVO[0]}",
+                  osm_date=t("sheet.footer_osm_date", d=osm_de) if osm_de else ""))
     pdf.savefig(fig); plt.close(fig)
 
 
@@ -1609,6 +1621,16 @@ def pagina_mapa(pdf, r, coords, pts, km, alt, resumo, relevo):
             for parte in partes:
                 texto(fig, x_v, y, parte, **cor); y -= 0.018
 
+    # Fontes e datas: de onde veio cada dado, de quando é e quando foi baixado
+    linhas_f = [linhas_que_cabem(fig, s, 8, 0.90, "normal") for s in resumo.get("fontes") or [t("sources.dates_missing")]]
+    y = quebra(y - 0.012, min(0.9, 0.03 + 0.014 * sum(map(len, linhas_f)) + 0.003 * len(linhas_f)))   # bloco inteiro na mesma página
+    texto(fig, 0.06, y, t("sources.dates_title"), fontsize=12, weight="bold"); y -= 0.024
+    for partes in linhas_f:
+        texto(fig, 0.07, y, "•", fontsize=8)
+        for parte in partes:
+            texto(fig, 0.082, y, parte, fontsize=8); y -= 0.014
+        y -= 0.003
+
     texto(fig, 0.06, 0.022, t("sheet.footer_coords"), fontsize=6.5, color=CINZA)
     pdf.savefig(fig); plt.close(fig)
 
@@ -1715,6 +1737,8 @@ def main(d, work, hgt_dir, contatos=None):
     ar_fs = json.loads(ar_arq.read_text(encoding="utf-8"))["features"] if ar_arq.exists() else []
     resumo["areas"] = [f["properties"] for f in ar_fs]
     resumo["areas_geo"] = [f.get("geometry") for f in ar_fs]   # alinhada com resumo["areas"]; None sem geometria
+    resumo["osm_data"] = fontes.data_osm(work / "fontes_usadas.jsonl")
+    resumo["fontes"] = fontes.usadas(work / "fontes_usadas.jsonl")   # vazia num roteiro gerado antes de existir o registro
     resumo["falhas"] = fontes.resumo_ficha(work / "fontes_falhas.jsonl")   # escrito pelos scripts das fontes
     pq_arq = work / "parques.json"     # parques cadastrados com portaria dentro do roteiro (roteiro.py gpx)
     resumo["parques"] = json.loads(pq_arq.read_text(encoding="utf-8")) if pq_arq.exists() else []

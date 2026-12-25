@@ -197,6 +197,7 @@ def cmd_env(pacote):
     mapa = p.get("mapa", {})
     fontes = p.get("fontes", {})
     dir_pacote = REGIOES / pacote if pacote and pacote != "nenhum" else None
+    em_fonte = p.get("emergencia_fonte") or {}
     vals = {
         "PACOTE": pacote if pacote and pacote != "nenhum" else "",
         "PACOTE_NOME": p.get("nome", ""),
@@ -206,6 +207,9 @@ def cmd_env(pacote):
         "MAO": mapa.get("mao", "right"),
         "TAGS_NOME": mapa.get("tags_nome", "name,int_name"),
         "EMERGENCIA": ";".join(f"{k}={v}" for k, v in (p.get("emergencia") or {}).items()),   # "Nome=número;..."
+        "EMERGENCIA_FONTE": em_fonte.get("nome", ""),           # de onde vieram os números, para "Fontes e datas"
+        "EMERGENCIA_DADOS": em_fonte.get("dados", ""),
+        "EMERGENCIA_CONFERIDO": em_fonte.get("conferido", ""),
         "FONTES_SAUDE": " ".join(fontes.get("saude", [])),
         "FONTES_AREAS": " ".join(fontes.get("areas_protegidas", [])),
         "FONTES_RELEVO": ",".join(fontes.get("relevo", [])),

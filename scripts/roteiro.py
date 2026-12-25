@@ -27,6 +27,7 @@ import atribuicao  # noqa: E402
 import i18n  # noqa: E402
 import trip  # noqa: E402
 import acesso  # noqa: E402
+import fontes  # noqa: E402
 T = i18n.t   # "t" aqui são as tags do OSM
 
 KM_GRAU_LAT = 110.54
@@ -799,6 +800,8 @@ def cmd_gpx(d, work, arq_feicoes, arq_cnes=None):
         for w in gpx.waypoints:
             if w.type == "abrigo" and f"{T('gpx.field.booking')}:" not in (w.description or ""):
                 w.description += "; " + T("gpx.booking_required")
+    for pq in parques:
+        fontes.usar("curados", detalhe=pq["nome"], conferido=pq.get("verificado_em") or "")
     (work / "parques.json").write_text(json.dumps(parques, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     for cat in (("hospital",) if r.get("tipo") == "carro" else ("hospital", "portaria", "agua")):
         if contagem.get(cat, 0) == 0:

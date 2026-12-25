@@ -172,6 +172,26 @@ iv:
   done: "{txt}; graph {n} nodes; {file} {kb} KB; computed in {s} s"
 
 sources:
+  notice: "For support only. You are responsible for your own safety: check the information before you leave, and carry a map, a compass and a way to call for help."
+  dates_title: "Sources and dates"
+  dates_missing: "This trip was generated before dates were recorded. Generate it again to see them."
+  dates_item: "{what}: {name}. {dates}."
+  data_until: "Data up to {d}"
+  data_of: "Data from {d}"
+  no_data_date: "Data date not stated by the source"
+  downloaded_on: "downloaded on {d}"
+  no_download_date: "download date unknown"
+  checked_on: "checked on {d}"
+  name_osm: "OpenStreetMap ({what})"
+  name_no_emergency: "no checked source for this country, confirm the local number"
+  osm_file: "{file} downloaded on {date}"
+  osm_old: " OpenStreetMap download failed, an older file was used: {what}."
+  what_osm: "Map"
+  what_emergencia: "Emergency numbers"
+  what_saude: "Health"
+  what_areas_protegidas: "Protected areas"
+  what_relevo: "Elevation"
+  what_natural_earth: "Country outlines"
   area_anp_pe: "SERNANP (2023 copy, World Bank ArcGIS Online)"
   area_osm_fallback: "OpenStreetMap (official source unavailable)"
   header: "ATTENTION: the map was generated, but these official sources failed and need a review:"
@@ -199,7 +219,8 @@ sources:
 sheet:
   relief: elevation
   pdf_title: "Emergency sheet: {name}"
-  footer_sources: "Coordinates in decimal degrees (WGS84). Sources: OpenStreetMap (© OpenStreetMap contributors, ODbL), {sources}."
+  footer_sources: "Coordinates in decimal degrees (WGS84). Sources: OpenStreetMap (© OpenStreetMap contributors, ODbL{osm_date}), {sources}."
+  footer_osm_date: ", data up to {d}"
   footer_osm: "Coordinates in decimal degrees (WGS84). Sources: OpenStreetMap (© OpenStreetMap contributors, ODbL)"
   footer_coords: Coordinates in decimal degrees (WGS84). Straight-line distances.
   kind:
@@ -647,6 +668,8 @@ cli:
     folder: "the folder must be called regions/{dir}/ (iso: {iso})"
     no_lang: "'idioma' missing or without a catalogue in locales/ (pt-BR, es, en): the emergency part of the sheet is repeated in English for rescuers"
     no_maintainer: "header comment without 'Mantenedor:' (who maintains the package)"
+    no_emergency_source: "no emergencia_fonte: say where the emergency numbers come from and when they were checked"
+    emergency_source: "emergencia_fonte needs nome and conferido (YYYY-MM-DD); dados is optional (YYYY, YYYY-MM or YYYY-MM-DD)"
     no_date: "no check date (YYYY-MM-DD) in the comments: say when the numbers and sources were checked"
     map_dict: "'mapa' must be a mapping"
     map_unknown: "mapa: unknown key '{k}'"
