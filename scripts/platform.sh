@@ -7,6 +7,26 @@
 #   TRIPMAP_OS=macos|linux        pretend to be another system (only for tests of the messages)
 #   TRIPMAP_DEVICE_ROOTS="a:b"    folders where mounted volumes are searched (default: the system's own)
 
+# --- where the user's files live ------------------------------------------------------------------
+# In a clone, everything stays in the clone. When Claude Code installs the plugin, the program is in a folder that Claude
+# Code manages: each version gets a new one, and the old one is deleted some days after an update or an uninstall. So
+# trips, contacts, home, downloads and tools go to a folder of the user: TRIPMAP_HOME, or ~/tripmap-garmin.
+plat_installed() {       # plat_installed ROOT: is this copy inside the plugin folder of Claude Code?
+  case "$1/" in */plugins/cache/*|*/plugins/synced/*|"${CLAUDE_CODE_PLUGIN_CACHE_DIR:-/nonexistent}"/*) return 0;; esac
+  return 1
+}
+plat_user_dir() {        # plat_user_dir ROOT -> folder with the user's files
+  if plat_installed "$1"; then echo "${TRIPMAP_HOME:-$HOME/tripmap-garmin}"; else echo "$1"; fi
+}
+plat_user_prepare() {    # plat_user_prepare ROOT USER_DIR: creates the folder (private) and points the Python caches at it
+  [ "$1" != "$2" ] || return 0
+  [ -d "$2" ] || { mkdir -p "$2" && chmod 700 "$2"; } || return 1
+  mkdir -p "$2/trips" || return 1
+  local d="${TRIPMAP_DATA:-$2/data}"
+  export CNES_CACHE="${CNES_CACHE:-$d/cnes}" SAUDE_CACHE="${SAUDE_CACHE:-$d/saude}"
+  export AREAS_CACHE="${AREAS_CACHE:-$d/areas}" FRONTEIRAS_CACHE="${FRONTEIRAS_CACHE:-$d/fronteiras}"
+}
+
 # --- system and processor ------------------------------------------------------------------------
 plat_os() {
   if [ -n "${TRIPMAP_OS:-}" ]; then echo "$TRIPMAP_OS"; return; fi

@@ -7,6 +7,11 @@
   },
   "license": "MIT",
   "repository": "https://github.com/zmacario/tripmap-garmin",
+  "homepage": "https://github.com/zmacario/tripmap-garmin#readme",
+  "documentationUrl": "https://github.com/zmacario/tripmap-garmin#readme",
+  "supportUrl": "https://github.com/zmacario/tripmap-garmin/issues",
+  "privacyPolicyUrl": "https://github.com/zmacario/tripmap-garmin#your-data-and-your-privacy",
+  "icon": "./.claude-plugin/icon.png",
   "keywords": [
     "claude-code",
     "garmin",

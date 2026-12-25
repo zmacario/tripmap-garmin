@@ -32,7 +32,7 @@ T0=$(date +%s)
 
 # Região: país do roteiro, pacote regional (regions/<país>) e extrato(s) da Geofabrik que cobrem a área de busca
 # e o caminho até a partida. A partida entra no cálculo, mas nunca é impressa.
-CASA="${CASA:-$(trip_py local "$ROOT" home)}"
+CASA="${CASA:-$(trip_py local "$USER_DIR" home)}"
 INDICE=$("$ROOT/scripts/indice_geofabrik.sh" | tail -1)
 "$PY" -I "$ROOT/scripts/regiao.py" escolher "$DIR" "$INDICE" "$CASA" > "$W/regiao.txt" || falha "$(msg sh.no_region)"
 rv() { sed -n "s/^$1=//p" "$W/regiao.txt"; }
@@ -244,7 +244,7 @@ if [ "$SEM_IDA_VOLTA" = 0 ]; then
 fi
 
 # Ficha de emergência em PDF (dados pessoais: o console só mostra contagens). Falha da ficha não derruba o roteiro.
-CONTATOS="${CONTATOS:-$(trip_py local "$ROOT" contacts)}"
+CONTATOS="${CONTATOS:-$(trip_py local "$USER_DIR" contacts)}"
 [ -f "$CONTATOS" ] || log "$(msg warn)$(msg sh.no_contacts_file file="$CONTATOS")"
 FICHA_SAUDE="$SAUDE_ROTULO"
 printf 'FICHA_SAUDE=%q\n' "$FICHA_SAUDE" >> "$W/pacote.env"   # para gerar a ficha de novo sozinha

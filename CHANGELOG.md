@@ -10,4 +10,5 @@ First public version, in preparation.
 - Messages and sheet in English, Portuguese and Spanish.
 - Safety notice and a "Sources and dates" block on the sheet and in the report.
 - macOS and Linux.
-- Plugin for Claude Code, with the skills `create-trip` and `install-trip`.
+- Plugin for Claude Code, with the skills `create-trip` and `install-trip`. Installed as a plugin, it keeps trips, contacts and
+  tools in `~/tripmap-garmin` (or `TRIPMAP_HOME`), so an update or an uninstall does not delete them.

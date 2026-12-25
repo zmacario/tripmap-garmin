@@ -89,6 +89,9 @@ each pull request.
 
 If you test on another device or system, tell us how it went, even if everything worked.
 
+Maintainer's commits: author and committer `zmacario <35939119+zmacario@users.noreply.github.com>`, with no mention of an
+assistant (no Co-Authored-By, no "Generated with"). Check with `git log -1 --format='%an <%ae>%n%B'`.
+
 ## Improve or add a language
 
 The messages are in `locales/`: `en.yaml`, `pt-BR.yaml` and `es.yaml`. The three files have the same keys and the same

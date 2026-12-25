@@ -57,7 +57,33 @@ Reports from other devices and systems are welcome: see [CONTRIBUTING.md](CONTRI
 ## Install
 
 You need macOS with [Homebrew](https://brew.sh), or Linux. Keep at least 2 GB free for a trip, or 10 GB for the base map
-of a large country.
+of a large country. There are two ways, and you only need one.
+
+### As a plugin, in Claude Code
+
+```
+claude plugin marketplace add zmacario/tripmap-garmin
+claude plugin install tripmap-garmin@tripmap-garmin
+```
+
+Then describe the trip, for example:
+
+- *"I'm hiking to Laguna 69 from Huaraz, out and back. Make the maps for my Garmin."*
+- *"Santa Cruz trek in Peru, four days, from Cashapampa to Vaquería. I need contour lines and the emergency sheet."*
+- *"Road trip from Montevideo to Quebrada de los Cuervos. Install the maps on the Garmin when they are ready."*
+
+The first time, Claude asks to run `setup`, which downloads the tools listed in
+[What it runs and downloads](#what-it-runs-and-downloads). Then it finds the places, shows you a proposal and asks how far
+the car gets. It builds the maps after you agree, and it installs them on the device only when you ask.
+
+Your files (trips, contacts, tools and downloads) are in `~/tripmap-garmin`, outside the plugin, so updating or removing the
+plugin does not touch them. To use another folder, set `TRIPMAP_HOME` to its path. To remove everything, uninstall the plugin
+and delete that folder.
+
+The plugin works in Claude Code on your own computer. It does not work in the Claude chat or in Cowork, because it builds
+the maps on your computer and copies them to a device connected by USB.
+
+### From the command line, without Claude
 
 ```
 git clone https://github.com/zmacario/tripmap-garmin.git
@@ -68,7 +94,10 @@ bin/tripmap doctor     # says what is still missing and how to install it
 
 On Linux, `setup` never uses `sudo`. It prints the command for your package manager, and you run it.
 
-Then fill in your own data, which stays on your computer:
+### Your own data
+
+Copy the two templates and fill them in. They stay on your computer. Do it in `~/tripmap-garmin` if you installed the plugin,
+or in the clone:
 
 ```
 cp home.local.env.example home.local.env             # where the drive starts
@@ -77,22 +106,9 @@ cp contacts.local.env.example contacts.local.env     # emergency contacts and me
 
 Both files are optional. Without the first, give each trip its own `start`. Without the second, the sheet has no contacts.
 
-### With Claude Code
-
-From the folder you cloned:
-
-```
-claude plugin marketplace add "$PWD"
-claude plugin install tripmap-garmin@tripmap-garmin
-```
-
-Then describe the trip, for example: *"I'm hiking to Laguna 69 from Huaraz, out and back. Make the maps for my Garmin."*
-Claude finds the places, shows you a proposal and asks how far the car gets. It builds the maps after you agree, and it
-installs them on the device only when you ask. To save it from asking where the folder is, set `TRIPMAP_HOME` to its path.
-
 ## Your first trip, step by step
 
-This uses a ready-made example. The first run downloads the map data of Peru (about 260 MB).
+These are the commands, in a clone. This uses a ready-made example. The first run downloads the map data of Peru (about 260 MB).
 
 ```
 cp -r examples/out-and-back_laguna-69 trips/
@@ -111,6 +127,25 @@ country once: `bin/tripmap base --country pe`, then `bin/tripmap install base --
 There are four [examples](examples): two hikes out and back (Brazil and Peru), a traverse of several days (Peru) and a road
 trip (Uruguay).
 `bin/tripmap help` lists every command.
+
+## What it runs and downloads
+
+Nothing runs in the background or when Claude starts: the plugin has two skills and one command (`tripmap`), with no hooks
+and no servers. Everything below happens when you, or Claude with your permission, run a command.
+
+- **`setup`** downloads [mkgmap and splitter](https://www.mkgmap.org.uk/), Java
+  ([Eclipse Temurin](https://adoptium.net/), from GitHub) if your computer has none, and Python libraries from PyPI
+  (pyhgtmap, PyYAML, shapely, gpxpy, matplotlib, scipy, pygeomag and rasterio). The first three are fixed versions, checked by
+  SHA-256. On macOS it also installs osmium and Python with Homebrew.
+- **`trip`, `access`, `search` and `base`** download map data from Geofabrik (OpenStreetMap). `trip` and `base` also use the
+  official health and protected-area sources of the country, and `trip` uses elevation (ANADEM, Copernicus on Amazon S3,
+  Viewfinder Panoramas) and country outlines (Natural Earth, on GitHub). The full list is in
+  [Where the data comes from](docs/sources.md) and the addresses in `scripts/fontes.py`.
+- **`install`** writes to the Garmin, and removes from it only maps that it installed before. **`preview`** copies the maps
+  to the folder of BaseCamp or QMapShack.
+- **What is sent:** requests for those files. Some sources receive the rectangle around the trail, to answer with that area only.
+  There is no account, no telemetry and no server of this project. If you choose NASA's elevation and give a user name
+  and password in `home.local.env`, they are sent to NASA only.
 
 ## Your data and your privacy
 

@@ -5,14 +5,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Tudo que depende do sistema (macOS ou Linux) fica em platform.sh
 source "$ROOT/scripts/platform.sh"
-BASE_DIR="${BASE_DIR:-$ROOT/base}"   # onde fica o mapa base (o teste rápido usa outra pasta)
+# Arquivos do usuário: a própria pasta num clone; fora da pasta do plugin quando instalado pelo Claude Code (platform.sh)
+USER_DIR="$(plat_user_dir "$ROOT")"; plat_user_prepare "$ROOT" "$USER_DIR"
+BASE_DIR="${BASE_DIR:-$USER_DIR/base}"   # onde fica o mapa base (o teste rápido usa outra pasta)
 # Idioma já escolhido no ambiente (TRIPMAP_LANG=es bin/tripmap ..., --lang, ou o script que chamou este) vale
 # sobre o dos arquivos de configuração
 _LANG_AMBIENTE="${TRIPMAP_LANG:-}"
 source "$ROOT/config.env"
 # Configurações locais (fora do Git): home.local.env, ou o nome antigo casa.local.env; o novo vence se houver os dois
-[ -f "$ROOT/casa.local.env" ] && source "$ROOT/casa.local.env"
-[ -f "$ROOT/home.local.env" ] && source "$ROOT/home.local.env"
+[ -f "$USER_DIR/casa.local.env" ] && source "$USER_DIR/casa.local.env"
+[ -f "$USER_DIR/home.local.env" ] && source "$USER_DIR/home.local.env"
 [ -z "$_LANG_AMBIENTE" ] || TRIPMAP_LANG="$_LANG_AMBIENTE"
 # Nomes em inglês das configurações (home.local.env ou ambiente) valem sobre os nomes internos
 [ -n "${MAP_NAME:-}" ] && NOME_MAPA="$MAP_NAME"
@@ -24,7 +26,7 @@ source "$ROOT/config.env"
 [ -n "${BASE_MAX_DAYS:-}" ] && BASE_MAX_DIAS="$BASE_MAX_DAYS"
 # trip_py: pasta do roteiro com nomes novos ou antigos (trip.yaml/roteiro.yaml, output/saida, ...): scripts/trip.py
 trip_py() { "$PY" -I "$ROOT/scripts/trip.py" "$@"; }
-TOOLS="$ROOT/tools"; WORK="${WORK:-$ROOT/work}"; DATA="${TRIPMAP_DATA:-$ROOT/data}"   # os testes usam WORK e TRIPMAP_DATA próprios
+TOOLS="$USER_DIR/tools"; WORK="${WORK:-$USER_DIR/work}"; DATA="${TRIPMAP_DATA:-$USER_DIR/data}"   # os testes usam WORK e TRIPMAP_DATA próprios
 HGT_DIR="${HGT_DIR:-$DATA/hgt}"   # cache do relevo baixado pelo pyhgtmap
 mkdir -p "$TOOLS" "$WORK" "$DATA"
 MKGMAP="${MKGMAP_JAR:-$TOOLS/mkgmap.jar}"; SPLITTER="${SPLITTER_JAR:-$TOOLS/splitter.jar}"

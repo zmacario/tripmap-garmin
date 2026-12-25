@@ -9,7 +9,8 @@ license: MIT
 **Language:** always answer the user in the language they write in. The scripts' messages follow `TRIPMAP_LANG`
 (or the system language; English by default).
 
-Run from the local clone of the repository (`TRIPMAP_HOME` if set; otherwise ask the user where it is). Write to
+The program is `${CLAUDE_PLUGIN_ROOT}/bin/tripmap`: wherever this skill says `bin/tripmap`, run that path, in quotes. `cd` first to the
+folder that `"${CLAUDE_PLUGIN_ROOT}/bin/tripmap" folder` prints, where the user's `trips/`, `base/` and `backup/` are. Write to
 the device only with the user's **written order** for that installation, with the Garmin connected (volumes
 `/Volumes/GARMIN` and `/Volumes/GARMIN SD`). On Linux they are
 under `/media/$USER/` or `/run/media/$USER/`: use that path instead of `/Volumes` below. Everything here runs outside
@@ -51,7 +52,7 @@ of the trip's `relatorio.txt`, e.g. "<Name> - Roteiro"/"<Name> - Curvas" in Port
 - **Streets missing** even with only TS-Brasil enabled: on the map screen, MENU > Setup Map > MENU >
   Restore Defaults **and then turn the device off and on**: without restarting it has no effect. It does not
   delete maps, tracks or waypoints. Do this before replacing files on the card.
-- Check family, draw priority and transparency of a map: `scripts/info_img.py MAP.img` (read only). Opaque maps
+- Check family, draw priority and transparency of a map: `tools/venv/bin/python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/info_img.py" MAP.img` (read only). Opaque maps
   with the same priority hide each other; the base map must be transparent.
 - **BaseCamp does not show the map or the GPX:** quit with Cmd+Q and reopen; the maps are in the map selector,
   the GPX in My Collection (File > Import).
