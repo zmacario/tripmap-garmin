@@ -1,8 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.2.0 (2026-12-25)
 
-First public version, in preparation.
+First numbered version.
 
 - Maps, contour lines, GPX files and an emergency sheet for a hike or a road trip.
 - Country packages for Brazil, Argentina, Chile, Peru, Uruguay, Paraguay and Bolivia.
