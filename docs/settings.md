@@ -18,7 +18,8 @@
 | `USE_CNES` | `0` turns off the Brazilian health database |
 | `MAP_NAME`, `BASE_PRIORITY` | name and draw priority of the base map |
 
-Two variables of the shell also matter: `TRIPMAP_HOME` tells the Claude Code skills where the folder is, and
+Two variables of the shell also matter: `TRIPMAP_HOME` is the folder of your files when
+Claude Code installed the plugin (`~/tripmap-garmin` if not set; in a clone, the clone itself), and
 `TRIPMAP_VIEWER` chooses the preview program (`basecamp` or `qmapshack`).
 
 ## Language
@@ -36,6 +37,9 @@ country, for whoever comes to help. Names from OpenStreetMap and official databa
 To translate the messages into another language, see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Folders
+
+In a clone, everything is in it. If Claude Code installed the plugin, `trips/`, `base/`, `data/`, `tools/`, `work/`, `backup/` and
+your `.local.env` files are in `~/tripmap-garmin`, and the rest is in the plugin. `bin/tripmap folder` prints the folder in use.
 
 ```
 bin/tripmap        the command for everything

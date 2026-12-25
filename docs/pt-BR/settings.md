@@ -18,7 +18,8 @@ no `home.local.env`, que vale mais que o `config.env` e fica fora do Git.
 | `USE_CNES` | `0` desliga a base brasileira de saúde |
 | `MAP_NAME`, `BASE_PRIORITY` | nome e prioridade de desenho do mapa base |
 
-Duas variáveis do terminal também importam: `TRIPMAP_HOME` diz ao plugin do Claude Code onde fica a pasta, e
+Duas variáveis do terminal também importam: `TRIPMAP_HOME` é a pasta dos seus arquivos quando
+o plugin foi instalado pelo Claude Code (sem ela, `~/tripmap-garmin`; num clone, o próprio clone), e
 `TRIPMAP_VIEWER` escolhe o programa da prévia (`basecamp` ou `qmapshack`).
 
 ## Idioma
@@ -36,6 +37,9 @@ socorrer. Nomes do OpenStreetMap e das bases oficiais ficam como estão.
 Para traduzir as mensagens para outro idioma, veja o [CONTRIBUTING.md](../../CONTRIBUTING.md) (em inglês).
 
 ## Pastas
+
+Num clone, tudo fica nele. Se o plugin foi instalado pelo Claude Code, `trips/`, `base/`, `data/`, `tools/`, `work/`, `backup/` e os
+seus `.local.env` ficam em `~/tripmap-garmin`, e o resto, no plugin. `bin/tripmap folder` mostra a pasta em uso.
 
 ```
 bin/tripmap        o comando para tudo

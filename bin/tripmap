@@ -5,7 +5,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/scripts"
-PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
+source "$S/platform.sh"
+USER_DIR="$(plat_user_dir "$ROOT")"   # trips, contacts, tools and downloads: outside the plugin folder when installed by Claude Code
+plat_user_prepare "$ROOT" "$USER_DIR" || true
+PY="${PY:-$USER_DIR/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 msg() { "$PY" -I "$S/i18n.py" "$@" 2>/dev/null || printf '%s\n' "$1"; }
 # --lang xx em qualquer posição (en, pt-BR, es): só nesta execução, acima das configurações
 resto=()
@@ -52,8 +55,10 @@ case "$cmd" in
   doctor) rodar "$S/doctor.sh" "$@" ;;
   open)   # open a file (sheet, GPX) with the system's default app
     [ -e "${1:-}" ] || { msg cli.usage >&2; exit 2; }
-    source "$S/platform.sh"; plat_open "$1" || { msg cli.no_opener file="$1" >&2; exit 1; } ;;
-  test) rodar "$ROOT/tests/teste_rapido.sh" "$@" ;;
+    plat_open "$1" || { msg cli.no_opener file="$1" >&2; exit 1; } ;;
+  folder) printf '%s\n' "$USER_DIR" ;;   # where the user's files are
+  test) ! plat_installed "$ROOT" || { msg cli.test_clone >&2; exit 1; }
+    rodar "$ROOT/tests/teste_rapido.sh" "$@" ;;
   base) rodar "$S/gerar_base.sh" "$@" ;;
   trip|generate) rodar "$S/gerar_roteiro.sh" "$@" ;;
   access) rodar "$S/gerar_roteiro.sh" "$@" --so-acesso ;;   # how far the car gets, before generating
@@ -63,11 +68,11 @@ case "$cmd" in
   check) rodar "$S/validar_pacote.py" "$@" ;;
   sheet)   # regenerate only the emergency sheet of a trip already generated (a few seconds)
     DIR="${1:-}"; [ -n "$DIR" ] && "$PY" -I "$S/trip.py" file "$DIR" > /dev/null 2>&1 || { msg cli.usage; exit 2; }
-    DIR="$(cd "$DIR" && pwd)"; WORK="${WORK:-$ROOT/work}"
+    DIR="$(cd "$DIR" && pwd)"; WORK="${WORK:-$USER_DIR/work}"
     W="$WORK/trips/$(basename "$DIR")"; [ -d "$W" ] || W="$WORK/roteiros/$(basename "$DIR")"
     [ -d "$W" ] || { msg sh.run_first dir="$DIR" >&2; exit 1; }
-    CONTATOS="${CONTATOS:-$("$PY" -I "$S/trip.py" local "$ROOT" contacts)}"
-    MPLCONFIGDIR="$W/mpl" exec "$PY" -I "$S/ficha.py" "$DIR" "$W" "${HGT_DIR:-$ROOT/data/hgt}" "$CONTATOS" ;;
+    CONTATOS="${CONTATOS:-$("$PY" -I "$S/trip.py" local "$USER_DIR" contacts)}"
+    MPLCONFIGDIR="$W/mpl" exec "$PY" -I "$S/ficha.py" "$DIR" "$W" "${HGT_DIR:-$USER_DIR/data/hgt}" "$CONTATOS" ;;
   lang) printf '%s\n' "${TRIPMAP_LANG:-en}" ;;
   help|-h|--help) msg cli.usage ;;
   *) msg cli.usage >&2; exit 2 ;;

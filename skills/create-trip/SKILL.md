@@ -7,7 +7,7 @@ license: MIT
 # Generate a trip
 
 **Language:** always answer the user in the language they write in. The scripts choose their own language
-(messages, emergency sheet, names in the GPX) from `TRIPMAP_LANG` (in `config.env` or `home.local.env`: `pt-BR`,
+(messages, emergency sheet, names in the GPX) from `TRIPMAP_LANG` (in `home.local.env`: `pt-BR`,
 `es` or `en`) or, if empty, from the system language (on macOS, System Settings > General > Language & Region);
 anything else falls back to English. If the user wants the sheet in another language just this once, add `--lang xx`
 (e.g. `bin/tripmap trip trips/DIR --lang pt-BR`); it wins over the settings files. The language follows the
@@ -15,12 +15,17 @@ user, not the country of the trip; the emergency block of the sheet is
 repeated automatically in the language of the country (the `idioma` of `regions/<country>/region.yaml`) for
 whoever comes to help.
 
-Repository: the local clone of github.com/zmacario/tripmap-garmin (`TRIPMAP_HOME` if set; otherwise ask the user
-where the clone is). Run everything from it with `bin/tripmap` (`bin/tripmap help` lists the commands); trips
-go in `trips/`. Python always as `tools/venv/bin/python3 -I`. mkgmap/Java, `bin/tripmap open` and access to the
+**Program and working folder.** The program is `${CLAUDE_PLUGIN_ROOT}/bin/tripmap`: wherever this skill or a message of the
+scripts says `bin/tripmap`, run that path, in quotes (`help` lists the commands). The user's files are in the working folder that
+`"${CLAUDE_PLUGIN_ROOT}/bin/tripmap" folder` prints: `cd` to it first. `trips/`, `work/`, `tools/`, `base/`, `backup/` and the
+`.local.env` files below are in it. For a plugin installed by Claude Code it is `~/tripmap-garmin` (or `TRIPMAP_HOME`, if set); in a
+clone, the clone itself. **Never write in `${CLAUDE_PLUGIN_ROOT}` unless it is that same folder:** an update of the plugin
+deletes what is there. `examples/`, `regions/`, `scripts/` and `locales/` are part of the program: read them in `${CLAUDE_PLUGIN_ROOT}`.
+**First use:** if `bin/tripmap doctor` says something is missing, tell the user what `bin/tripmap setup` downloads (mkgmap and splitter, Java if there
+is none, Python libraries; on macOS it also installs osmium and Python with Homebrew; about 600 MB) and run it after they agree.
+Python always as `tools/venv/bin/python3 -I`. `setup`, mkgmap/Java, `bin/tripmap open` and access to the
 device (`/Volumes` on macOS, `/media` or `/run/media` on Linux) must run outside the sandbox.
-It runs on macOS and Linux. On a new computer, or when a tool is missing, run `bin/tripmap doctor`: it says what is
-missing and the install command. `bin/tripmap setup` installs the rest; on Linux, commands with `sudo` are for the user to run.
+It runs on macOS and Linux. `bin/tripmap doctor` also gives the install command of what is missing; on Linux, commands with `sudo` are for the user to run.
 Older names still work, so do not rename a user's existing files: `roteiros/DIR/roteiro.yaml` with Portuguese
 fields (`nome`, `pontos`, `trilha`...), output in `saida/`, `casa.local.env` and `contatos.local.env`. A trip
 that already has `saida/` keeps writing there.
@@ -28,7 +33,7 @@ that already has `saida/` keeps writing there.
 ## Rules for every step
 - **Personal data:** never read, print or quote `home.local.env` / `casa.local.env` (home coordinates) or
   `contacts.local.env` / `contatos.local.env` (contacts and medical data). The scripts read these files on their own. To check a layout, use fictitious
-  contacts and home (files outside the repository) or the outputs of `tests/`; never open pages 1–2 of a real
+  contacts and home (files outside the working folder) or the outputs of `tests/`; never open pages 1–2 of a real
   sheet. To find out whether a home coordinate leaked, only count occurrences (`grep -cF`), without showing them.
 - **Never publish** `*.gpx`, `*_ficha.pdf`, `*.local.env`, `trips/*/output/`, `roteiros/*/saida/`, `work/`,
   `backup/` (already in
@@ -38,9 +43,8 @@ that already has `saida/` keeps writing there.
 - **Sources:** only OpenStreetMap, the official sources of the country package (`regions/<country>/region.yaml`,
   addresses in `scripts/fontes.py`), the elevation sources and data curated in the repository. No Google, no
   BirdsEye imagery. A new download or accepting a website's licence: ask first.
-- **Git:** never mention the assistant in commits (no Co-Authored-By, no "Generated with"); author and committer
-  as the user configured (the maintainer uses `zmacario <35939119+zmacario@users.noreply.github.com>`). Check
-  with `git log -1 --format='%an <%ae>%n%B'`. Push only when the user asks.
+- **Changes to the program** (scripts, country packages, languages) are made in a clone of the repository, following its
+  `CONTRIBUTING.md`, never in the installed plugin. Push only when the user asks.
 
 ## 1. From the description to trip.yaml
 1. Understand the trip: place, trailhead, destination/summit, out-and-back or traverse, days.
@@ -99,11 +103,10 @@ that already has `saida/` keeps writing there.
 another country: `bin/tripmap base --country pe`). Do not generate it on your own: it is a separate, long job, so
 ask it as its own question, and a plain "go ahead" to the trip is not a yes to the base map. Without it
 the trip is still generated, but the device has no streets on the way to the area. The base map is transparent (draw priority 26) so it does not hide
-TS-Brasil (opaque, 25); `bin/tripmap test` requires this.
+TS-Brasil (opaque, 25).
 
 ## 3. Generate
 ```
-bin/tripmap test                         # first, if you changed scripts
 bin/tripmap trip trips/YYYY-MM-DD_short-name
 ```
 Run `trip` and `base` outside the sandbox **from the first try** (ask for the user's approval as usual): inside it, the
@@ -117,7 +120,7 @@ Run it in the background (it can take 2 to 30 min) and wait for it to finish bef
 never coordinates of the start.
 
 If the report or the sheet says there are no contacts (or no holder name), tell the user once: copy
-`contacts.local.env.example` to `contacts.local.env` and fill it in themselves (name, blood type, allergies,
+`contacts.local.env.example` to `contacts.local.env` in the working folder (give the full path) and fill it in themselves (name, blood type, allergies,
 contacts); never ask for these data in the chat and never fill the file for them. Same for `home.local.env.example`
 when there is no start and no home.
 
@@ -129,8 +132,8 @@ To regenerate only the sheet (e.g. in another language), on a trip already gener
 (say what, where and how far from the trail, and that it comes from OSM), a walk between the car and the trail that
 is not counted, a GPX recorded at car speed, a trip treated as
 a traverse (if they come back the same way, add `route: out-and-back` and generate again), nearest hospital far
-away, no escape route. Do not work around a failed step with your own scripts: say what failed and offer a fix in
-the repository. If the result looks wrong (track in pieces, hospitals only across the border...), explain it and
+away, no escape route. Do not work around a failed step with your own scripts: say what failed and offer to report it
+in the repository. If the result looks wrong (track in pieces, hospitals only across the border...), explain it and
 propose the change; change what the user confirmed (points, segment, radii, route) and generate again only after
 they agree.
 

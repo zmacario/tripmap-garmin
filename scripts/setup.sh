@@ -77,5 +77,10 @@ ln -sfn "splitter-$SPLITTER_V/splitter.jar" splitter.jar
 if [ ! -x "$TOOLS/venv/bin/python3" ]; then python3 -m venv "$TOOLS/venv"; fi
 "$TOOLS/venv/bin/pip" install -q --upgrade pip
 "$TOOLS/venv/bin/pip" install -q pyhgtmap pyyaml shapely gpxpy matplotlib scipy "pygeomag>=1.1" rasterio
+# Plugin instalado pelo Claude Code: os modelos dos dados pessoais vão para a pasta do usuário, vazios
+if [ "$USER_DIR" != "$ROOT" ]; then
+  cp "$ROOT/home.local.env.example" "$ROOT/contacts.local.env.example" "$USER_DIR/"
+  log "$(msg cli.user_dir dir="$USER_DIR")"
+fi
 log "OK: $("$JAVA" -version 2>&1 | grep -i version | head -1); $(osmium --version | head -1); mkgmap $MKGMAP_V; splitter $SPLITTER_V"
 log "$(msg cli.setup_next)"

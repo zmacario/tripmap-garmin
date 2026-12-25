@@ -96,7 +96,7 @@ livre=$(plat_free_kb "$VOL"); precisa=$(( $(wc -c < "$NOVO") / 1024 ))
 
 # Backup só quando ainda não há, em qualquer pasta de backup, uma cópia com o mesmo SHA-256 do arquivo do
 # cartão (conferido pelo backup.txt de cada pasta e pela existência do gmapsupp.img ao lado dele)
-RAIZ_BK="${TSBRASIL_BACKUP:-$ROOT/backup/tsbrasil}"; SHA_ATUAL=$(sha_de "$ATUAL"); BK=""
+RAIZ_BK="${TSBRASIL_BACKUP:-$USER_DIR/backup/tsbrasil}"; SHA_ATUAL=$(sha_de "$ATUAL"); BK=""
 while IFS= read -r txt; do
   if grep -qx "sha256: $SHA_ATUAL" "$txt" && [ -f "$(dirname "$txt")/gmapsupp.img" ]; then BK=$(dirname "$txt"); break; fi
 done < <(find "$RAIZ_BK" -name backup.txt 2>/dev/null)
