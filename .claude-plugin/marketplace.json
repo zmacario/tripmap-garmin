@@ -1,12 +1,13 @@
 {
   "name": "tripmap-garmin",
   "owner": { "name": "zmacario" },
-  "description": "Trip maps for the Garmin GPSMAP 64s",
+  "description": "Claude Code plugin that makes trip maps for the Garmin GPSMAP 64s",
   "plugins": [
     {
       "name": "tripmap-garmin",
       "source": "./",
-      "description": "Generates and installs trip maps (hiking or road trip) for the Garmin GPSMAP 64s"
+      "description": "Claude Code plugin that generates and installs trip maps (hiking or road trip) for the Garmin GPSMAP 64s",
+      "keywords": ["claude-code", "garmin", "gpsmap", "openstreetmap", "mkgmap", "trekking", "hiking", "gpx", "maps"]
     }
   ]
 }

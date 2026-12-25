@@ -1,8 +1,10 @@
 # tripmap-garmin
 
+**A Claude Code plugin that makes Garmin maps, one trip at a time.** It also works from the command line, without Claude.
+
 **English** · [Português](README.pt-BR.md)
 
-Makes Garmin maps for one trip at a time. You describe a hike or a road trip, and your own computer builds:
+You describe a hike or a road trip, and your own computer builds:
 
 - a detailed map of the area, with trails, water, health care, police, fuel, park gates and parking;
 - a contour line map that goes on top of it;

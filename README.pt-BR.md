@@ -1,9 +1,11 @@
 # tripmap-garmin
 
+**Plugin para o Claude Code que faz mapas para o Garmin, um roteiro de cada vez.** Também funciona pela linha de comando, sem o
+Claude.
+
 [English](README.md) · **Português**
 
-Faz mapas para o Garmin, um roteiro de cada vez. Você descreve uma trilha ou uma viagem de carro, e o seu próprio
-computador monta:
+Você descreve uma trilha ou uma viagem de carro, e o seu próprio computador monta:
 
 - um mapa detalhado da área, com trilhas, água, saúde, polícia, combustível, portarias de parques e estacionamentos;
 - um mapa de curvas de nível, que fica por cima dele;
