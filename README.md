@@ -1,3 +1,5 @@
+![tripmap-garmin icon](docs/images/icon.png)
+
 # tripmap-garmin
 
 **A Claude Code plugin that makes Garmin maps, one trip at a time.** It also works from the command line, without Claude.

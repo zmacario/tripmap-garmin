@@ -1,3 +1,5 @@
+![Ícone do tripmap-garmin](docs/images/icon.png)
+
 # tripmap-garmin
 
 **Plugin para o Claude Code que faz mapas para o Garmin, um roteiro de cada vez.** Também funciona pela linha de comando, sem o
