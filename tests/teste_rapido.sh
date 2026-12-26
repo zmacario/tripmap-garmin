@@ -16,6 +16,7 @@ export INDICE_GEOFABRIK="$ROOT/tests/indice-teste.json"
 # As conferências abaixo procuram textos em português; a ficha em inglês e em espanhol é conferida no fim
 export TRIPMAP_LANG=pt-BR
 antes=$(cd "$ROOT/base" && cksum brasil-base_*.img 2>/dev/null || true)
+export PATH="$PATH:$ROOT/tools/macos/bin"   # Mac sem osmium próprio
 osmium sort --overwrite -o "$T/amostra.osm.pbf" "$ROOT/tests/amostra.osm"
 PY="${PY:-$ROOT/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
 "$PY" "$ROOT/tests/teste_pontos.py"
@@ -78,7 +79,7 @@ mkdir -p "$T/base_velha"; echo x > "$T/base_velha/brasil-base_2020-01.img"; touc
 # ---- Roteiro (fase 3): traçado do OSM, polígono, mapa, curvas sintéticas, GPX e instalação ----
 # Nomes antigos (roteiros/, roteiro.yaml, saida/ já existente, como num roteiro gerado antes da troca de nomes)
 R="$T/roteiros/2026-01-01_morro-teste"; mkdir -p "$R/saida"; cp "$ROOT/tests/roteiro-teste/roteiro.yaml" "$R/"
-mkdir -p "$T/hgt/VIEW3"; python3 "$ROOT/tests/gerar_hgt_sintetico.py" "$T/hgt/VIEW3/S23W044.hgt" -23 -44
+mkdir -p "$T/hgt/VIEW3"; "$PY" "$ROOT/tests/gerar_hgt_sintetico.py" "$T/hgt/VIEW3/S23W044.hgt" -23 -44
 # Contatos fictícios: o teste nunca lê o contatos.local.env real
 printf '%s\n' 'TITULAR_NOME="Titular Ficticio Teste"' 'CONTATO1_NOME="Contato Ficticio Teste"' \
   'CONTATO1_RELACAO="teste"' 'CONTATO1_TELEFONE="+55 00 00000-0000"' > "$T/contatos.env"

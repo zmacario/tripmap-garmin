@@ -598,6 +598,8 @@ def main(d, work, entrada, casa_env, cnes=None, margem=MARGENS_KM[0], so_acesso=
     if vol:
         txt += T("iv.summary_back", km=f"{vol['km']:.1f}", time=hm(vol["min"]), fuel=len(vol["postos"]), hosp=len(vol["hosp"]),
                  pol=len(vol["pol"]))
+    else:
+        txt += T("iv.same_way_back")
     print(T("iv.done", txt=txt, n=n, file=arq.name, kb=arq.stat().st_size // 1024, s=f"{time.time() - t0:.0f}"), file=sys.stderr)
     for a in avisos:
         print(T("warn") + a, file=sys.stderr)

@@ -6,6 +6,9 @@
 
 **English** · [Português](README.pt-BR.md)
 
+It was made with this person in mind: someone with the **Claude app**, a **Mac** and a **Garmin GPSMAP 64**. You can install
+and use it without opening a terminal. The test on a real device was on a GPSMAP 64s.
+
 You describe a hike or a road trip, and your own computer builds:
 
 - a detailed map of the area, with trails, water, health care, police, fuel, park gates and parking;
@@ -48,7 +51,7 @@ compass and a way to call for help.**
 | | Tested | Not tested, or not supported |
 |---|---|---|
 | Device | GPSMAP 64s, installed from a Mac | Other models that mount as a USB drive may work. Models that use MTP (GPSMAP 66/67, Fenix, eTrex Touch) are detected, but you have to copy the files by hand |
-| Computer | macOS on Intel and Ubuntu 24.04, by hand. macOS on Apple Silicon and Linux on ARM, by automatic tests only | Installing on a real Garmin from Linux, the preview on Apple Silicon, and other Linux distributions. Windows is not supported |
+| Computer | macOS on Intel and Ubuntu 24.04, by hand. macOS on Apple Silicon, a Mac with nothing installed (Intel and Apple Silicon) and Linux on ARM, by automatic tests only | Installing on a real Garmin from Linux, the preview on Apple Silicon, and other Linux distributions. Windows is not supported |
 | Assistant | Claude Code | Codex and other assistants. The commands work without any assistant |
 | Countries | Brazil, Argentina, Chile, Peru, Uruguay, Paraguay and Bolivia, with official sources and emergency numbers for each | Elsewhere it uses only OpenStreetMap and global elevation, and the sheet shows 112 with a note to check the local number |
 | Travel | By car and on foot | Boat and plane legs are out of scope |
@@ -58,17 +61,41 @@ Reports from other devices and systems are welcome: see [CONTRIBUTING.md](CONTRI
 
 ## Install
 
-You need macOS with [Homebrew](https://brew.sh), or Linux. Keep at least 2 GB free for a trip, or 10 GB for the base map
-of a large country. There are two ways, and you only need one.
+You need a Mac with macOS 12 or newer, or Linux. Keep at least 2 GB free for a trip, or 10 GB for the base map of a large
+country. There are three ways, and you only need one.
 
-### As a plugin, in Claude Code
+### In the Claude app, without a terminal
+
+You need the [Claude app for Mac](https://claude.com/download) and a paid plan, because the **Code** tab is part of it.
+
+1. Open the app and click the **Code** tab.
+2. Under the text box, choose **Local** (your computer) and a folder. A new, empty folder is fine.
+3. Paste this request into the text box, press Enter and approve it when Claude asks:
+
+   ```
+   Install a plugin on this Mac by running this command in the terminal:
+   "$CLAUDE_CODE_EXECPATH" plugin install tripmap-garmin --marketplace zmacario/tripmap-garmin
+   ```
+
+   If the first try fails because the *sandbox* (Claude's protection) does not let it save the plugin, Claude asks to try
+   again outside it. This is expected: you can approve.
+4. Start a new conversation in the Code tab, again in **Local**, and ask: *"Set up tripmap for its first use."*
+
+If the Mac opens a window offering to install the "command line developer tools", accept, wait until it finishes and repeat
+step 3. They are free and made by Apple, and Claude needs them to download plugins from GitHub.
+
+**Do not use Claude's Customize > Plugins menu:** it is for the chat and Cowork, which refuse this plugin.
+
+### In Claude Code in the terminal
 
 ```
 claude plugin marketplace add zmacario/tripmap-garmin
 claude plugin install tripmap-garmin@tripmap-garmin
 ```
 
-Then describe the trip, for example:
+### How to use it
+
+Describe the trip, for example:
 
 - *"I'm hiking to Laguna 69 from Huaraz, out and back. Make the maps for my Garmin."*
 - *"Santa Cruz trek in Peru, four days, from Cashapampa to Vaquería. I need contour lines and the emergency sheet."*
@@ -98,12 +125,13 @@ On Linux, `setup` never uses `sudo`. It prints the command for your package mana
 
 ### Your own data
 
-Copy the two templates and fill them in. They stay on your computer. Do it in `~/tripmap-garmin` if you installed the plugin,
-or in the clone:
+Where the drive starts and who to call in an emergency are in two files, only on your computer. In the conversation, ask
+Claude: *"Open the file with my home so I can fill it in"* or *"Open the file with my contacts"*. It opens the file in the text
+editor; fill it in, save and close. **Do not write these data in the conversation.** From the command line:
 
 ```
-cp home.local.env.example home.local.env             # where the drive starts
-cp contacts.local.env.example contacts.local.env     # emergency contacts and medical data for the sheet
+bin/tripmap edit home         # where the drive starts
+bin/tripmap edit contacts     # emergency contacts and medical data for the sheet
 ```
 
 Both files are optional. Without the first, give each trip its own `start`. Without the second, the sheet has no contacts.
@@ -138,7 +166,9 @@ and no servers. Everything below happens when you, or Claude with your permissio
 - **`setup`** downloads [mkgmap and splitter](https://www.mkgmap.org.uk/), Java
   ([Eclipse Temurin](https://adoptium.net/), from GitHub) if your computer has none, and Python libraries from PyPI
   (pyhgtmap, PyYAML, shapely, gpxpy, matplotlib, scipy, pygeomag and rasterio). The first three are fixed versions, checked by
-  SHA-256. On macOS it also installs osmium and Python with Homebrew.
+  SHA-256. On a Mac without osmium or without a recent Python, it also downloads both from
+  [conda-forge](https://conda-forge.org/) (about 50 MB), again in fixed versions checked by SHA-256. It does not use Homebrew or
+  ask for a password, and everything stays in the tripmap folder.
 - **`trip`, `access`, `search` and `base`** download map data from Geofabrik (OpenStreetMap). `trip` and `base` also use the
   official health and protected-area sources of the country, and `trip` uses elevation (ANADEM, Copernicus on Amazon S3,
   Viewfinder Panoramas) and country outlines (Natural Earth, on GitHub). The full list is in

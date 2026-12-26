@@ -81,7 +81,7 @@ the GPX. If you know the road, trust what you know.
 | `<name>_mapa.img` | the map |
 | `<name>_curvas.img` | the contour lines |
 | `<name>_rota.gpx` | the track and the useful points |
-| `<name>_ida_volta.gpx` | the drive there and back. If you leave from home, it contains your home |
+| `<name>_ida_volta.gpx` | the drive there and back. When you come back the same way, it has one track, to follow in reverse; in a traverse, the way back is a second track. If you leave from home, it contains your home |
 | `<name>_ficha.pdf` | the emergency sheet, with your contacts and medical data |
 | `relatorio.txt` | the report: counts, warnings and failed sources |
 

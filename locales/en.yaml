@@ -563,7 +563,7 @@ sh:
   no_viewer: "no program to preview the maps. Install one of these and run it again:{cmds}\nMeanwhile, the emergency sheet shows the map and the profile: {sheet}"
 
 cli:
-  usage: "usage: bin/tripmap COMMAND [arguments]\n  setup                              install Java, osmium, mkgmap, splitter and the Python libraries\n  doctor [--network]                 check this computer: what is missing and how to install it\n  test                               quick test, no internet\n  base [--country XX]                build the light base map of a country (default br)\n  trip trips/YYYY-MM-DD_name [--input FILE.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     maps, contours, GPX and emergency sheet of a trip\n  sheet trips/DIR                    regenerate only the emergency sheet (e.g. bin/tripmap sheet DIR --lang es)\n  access trips/DIR                   how far the car gets, per OSM (gates, bans, 4x4), before generating\n  preview trips/DIR                  preview in BaseCamp (Mac) or QMapShack\n  install base [--country XX] [VOLUME] | install trip trips/DIR [VOLUME] | install tsbrasil [--file ZIP] [VOLUME]\n  search \"text\" LAT LON [RADIUS_KM]  find places and trails by name in OSM\n  check [XX ...] [--network]         check the country packages\n  open FILE                          open a file (sheet, GPX) with the system's app\n  folder                             where your files are (trips, contacts, tools)\n  lang                               language in use (en, pt-BR or es)\n  --lang xx (with any command)       that language just this once (en, pt-BR, es)"
+  usage: "usage: bin/tripmap COMMAND [arguments]\n  setup                              install Java, osmium, mkgmap, splitter and the Python libraries\n  doctor [--network]                 check this computer: what is missing and how to install it\n  test                               quick test, no internet\n  base [--country XX]                build the light base map of a country (default br)\n  trip trips/YYYY-MM-DD_name [--input FILE.osm.pbf] [--no-cnes] [--no-contours] [--no-drive]\n                                     maps, contours, GPX and emergency sheet of a trip\n  sheet trips/DIR                    regenerate only the emergency sheet (e.g. bin/tripmap sheet DIR --lang es)\n  access trips/DIR                   how far the car gets, per OSM (gates, bans, 4x4), before generating\n  preview trips/DIR                  preview in BaseCamp (Mac) or QMapShack\n  install base [--country XX] [VOLUME] | install trip trips/DIR [VOLUME] | install tsbrasil [--file ZIP] [VOLUME]\n  search \"text\" LAT LON [RADIUS_KM]  find places and trails by name in OSM\n  check [XX ...] [--network]         check the country packages\n  edit home|contacts                 open your starting point or your emergency contacts in the text editor, to fill in\n  open FILE                          open a file (sheet, GPX) with the system's app\n  folder                             where your files are (trips, contacts, tools)\n  lang                               language in use (en, pt-BR or es)\n  --lang xx (with any command)       that language just this once (en, pt-BR, es)"
   user_dir: "your files are in {dir}: trips, contacts, tools and downloads. Updating or removing the plugin does not touch them"
   test_clone: "the test needs a clone of the repository: git clone https://github.com/zmacario/tripmap-garmin.git"
   bad_index: "Geofabrik index empty or invalid: {file}"
@@ -600,7 +600,8 @@ cli:
   cnes_states: "; {n} hospitals/ERs of the states in {file}"
   img_info: "{file}: {desc}; family {fam}; priority {prio}; {tr}; TYP {typ}; {n} tiles"
   style_changed: "the mkgmap default style changed: include 'inc/name' not found"
-  need_brew: "install Homebrew: https://brew.sh"
+  macos_tools: "downloading osmium and Python (50 MB, from conda-forge)"
+  macos_tools_failed: "could not download osmium and Python; check your connection and run bin/tripmap setup again"
   arch_unknown: "unsupported architecture {arch}"
   downloading: "downloading {name}"
   jdk_broken: "the downloaded JDK does not run"
@@ -612,6 +613,7 @@ cli:
   install_first: "missing: {list}. Install and run bin/tripmap setup again:{cmds}"
   no_pinned: "scripts/tools.lock has no SHA-256 for {what}"
   setup_next: "check everything with: bin/tripmap doctor"
+  edit_opened: "opened in the text editor: {file}. Fill it in, save and close"
   no_opener: "no program to open files here (xdg-open); open it yourself: {file}"
   doc_title: "tripmap-garmin on {sys}"
   doc_ok: "OK     "
