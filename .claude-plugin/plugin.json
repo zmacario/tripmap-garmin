@@ -1,5 +1,5 @@
 {
-  "name": "tripmap-garmin",
+  "name": "tripmap-teste",
   "version": "0.2.0",
   "description": "Claude Code plugin that generates and installs trip maps (hiking or road trip) for the Garmin GPSMAP 64s from OpenStreetMap and official sources, with life-support points, contour lines, an emergency sheet (PDF) and GPX. English, Portuguese and Spanish.",
   "author": {
