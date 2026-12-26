@@ -115,7 +115,8 @@ failed with 403 or a proxy error, that was the sandbox, not the source: say so a
 it; do not report the source as broken. If the user does not approve, give them the command to run themselves.
 Run it in the background (it can take 2 to 30 min) and wait for it to finish before answering. Options: `--no-cnes`, `--no-contours`, `--no-drive`,
 `--input FILE.osm.pbf`. Output in `trips/DIR/output/` (`saida/` in an older trip): `<name>_mapa.img`, `<name>_curvas.img`,
-`<name>_rota.gpx`, `<name>_ida_volta.gpx`, `<name>_ficha.pdf` (emergency sheet), `relatorio.txt` (report). Read
+`<name>_rota.gpx`, `<name>_ida_volta.gpx`, `<name>_ficha.pdf` (emergency sheet), `relatorio.txt` (report). One track in `_ida_volta.gpx` is right when the way back is the
+same road in reverse (only a traverse has a second track): do not report it as missing. Read
 `relatorio.txt` (counts, warnings, names on the device and families) and report only numbers and warnings,
 never coordinates of the start.
 
