@@ -7,6 +7,9 @@ Claude.
 
 [English](README.md) · **Português**
 
+Foi feito pensando em quem tem o **app do Claude**, um **Mac** e um **Garmin GPSMAP 64**: dá para instalar e usar sem abrir o
+terminal. O teste num aparelho de verdade foi num GPSMAP 64s.
+
 Você descreve uma trilha ou uma viagem de carro, e o seu próprio computador monta:
 
 - um mapa detalhado da área, com trilhas, água, saúde, polícia, combustível, portarias de parques e estacionamentos;
@@ -49,7 +52,7 @@ um meio de pedir socorro.**
 | | Testado | Não testado ou não suportado |
 |---|---|---|
 | Aparelho | GPSMAP 64s, instalado a partir de um Mac | Outros modelos que aparecem como pendrive podem funcionar. Os que usam MTP (GPSMAP 66/67, Fenix, eTrex Touch) são detectados, mas é preciso copiar os arquivos à mão |
-| Computador | macOS em Intel e Ubuntu 24.04, à mão. macOS em Apple Silicon e Linux em ARM, só por testes automáticos | Instalar num Garmin de verdade pelo Linux, a prévia no Apple Silicon e outras distribuições Linux. Windows não é suportado |
+| Computador | macOS em Intel e Ubuntu 24.04, à mão. macOS em Apple Silicon, Mac sem nada instalado (Intel e Apple Silicon) e Linux em ARM, só por testes automáticos | Instalar num Garmin de verdade pelo Linux, a prévia no Apple Silicon e outras distribuições Linux. Windows não é suportado |
 | Assistente | Claude Code | Codex e outros assistentes. Os comandos funcionam sem assistente nenhum |
 | Países | Brasil, Argentina, Chile, Peru, Uruguai, Paraguai e Bolívia, com fontes oficiais e números de emergência de cada um | Nos outros, só OpenStreetMap e relevo global, e a ficha mostra o 112 com o aviso de conferir o número local |
 | Trajeto | De carro e a pé | Trechos de barco e avião ficam fora |
@@ -60,17 +63,38 @@ escrever em português).
 
 ## Instalar
 
-É preciso macOS com [Homebrew](https://brew.sh/pt-br/), ou Linux. Deixe pelo menos 2 GB livres para um roteiro, ou 10 GB
-para o mapa base de um país grande. Há dois jeitos, e você só precisa de um.
+É preciso um Mac com macOS 11 ou mais novo, ou Linux. Deixe pelo menos 2 GB livres para um roteiro, ou 10 GB para o mapa
+base de um país grande. Há três jeitos, e você só precisa de um.
 
-### Como plugin, no Claude Code
+### No app do Claude, sem terminal
+
+É preciso o [app do Claude para o Mac](https://claude.com/download) e um plano pago, porque a aba **Code** faz parte dele.
+
+1. Abra o app e clique na aba **Code**.
+2. Embaixo da caixa de texto, escolha **Local** (o seu computador) e uma pasta. Pode ser uma pasta nova e vazia.
+3. Cole esta linha na caixa de texto e aperte Enter:
+
+   ```
+   /plugin install tripmap-garmin --marketplace zmacario/tripmap-garmin
+   ```
+
+4. Comece uma conversa nova na aba Code, também em **Local**, e peça: *"Prepare o tripmap para o primeiro uso."*
+
+Se o Mac abrir uma janela oferecendo instalar as "ferramentas de linha de comando para desenvolvedores", aceite, espere
+terminar e repita o passo 3. São da Apple e gratuitas, e o Claude precisa delas para baixar plugins do GitHub.
+
+**Não use o menu Personalizar > Plugins** do Claude: ele serve ao chat e ao Cowork, que recusam este plugin.
+
+### No Claude Code do terminal
 
 ```
 claude plugin marketplace add zmacario/tripmap-garmin
 claude plugin install tripmap-garmin@tripmap-garmin
 ```
 
-Depois descreva o roteiro, por exemplo:
+### Como usar
+
+Descreva o roteiro, por exemplo:
 
 - *"Vou subir o Morro do Açu saindo de Petrópolis, ida e volta. Faz os mapas para o meu Garmin."*
 - *"Travessia Santa Cruz, no Peru, quatro dias, de Cashapampa a Vaquería. Quero curvas de nível e a ficha de emergência."*
@@ -142,7 +166,9 @@ servidores. Tudo abaixo acontece quando você, ou o Claude com a sua permissão,
 - **`setup`** baixa o [mkgmap e o splitter](https://www.mkgmap.org.uk/), o Java
   ([Eclipse Temurin](https://adoptium.net/), do GitHub) se o computador não tiver, e bibliotecas Python do PyPI
   (pyhgtmap, PyYAML, shapely, gpxpy, matplotlib, scipy, pygeomag e rasterio). Os três primeiros têm versão fixa, conferida
-  por SHA-256. No macOS, também instala o osmium e o Python pelo Homebrew.
+  por SHA-256. Num Mac sem osmium ou sem um Python recente, baixa
+  também os dois do [conda-forge](https://conda-forge.org/) (uns 50 MB), igualmente com versão fixa e SHA-256. Não usa o
+  Homebrew nem pede senha, e tudo fica na pasta do tripmap.
 - **`trip`, `access`, `search` e `base`** baixam dados do mapa da Geofabrik (OpenStreetMap). `trip` e `base` usam também as
   fontes oficiais de saúde e de áreas protegidas do país, e `trip` usa relevo (ANADEM, Copernicus na Amazon S3, Viewfinder
   Panoramas) e contorno dos países (Natural Earth, no GitHub). A lista completa está em

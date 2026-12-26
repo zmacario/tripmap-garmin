@@ -22,7 +22,7 @@ scripts says `bin/tripmap`, run that path, in quotes (`help` lists the commands)
 clone, the clone itself. **Never write in `${CLAUDE_PLUGIN_ROOT}` unless it is that same folder:** an update of the plugin
 deletes what is there. `examples/`, `regions/`, `scripts/` and `locales/` are part of the program: read them in `${CLAUDE_PLUGIN_ROOT}`.
 **First use:** if `bin/tripmap doctor` says something is missing, tell the user what `bin/tripmap setup` downloads (mkgmap and splitter, Java if there
-is none, Python libraries; on macOS it also installs osmium and Python with Homebrew; about 600 MB) and run it after they agree.
+is none, Python libraries; on a Mac without osmium or a recent Python, also those two, from conda-forge, with no Homebrew and no password; about 700 MB) and run it after they agree.
 Python always as `tools/venv/bin/python3 -I`. `setup`, mkgmap/Java, `bin/tripmap open` and access to the
 device (`/Volumes` on macOS, `/media` or `/run/media` on Linux) must run outside the sandbox.
 It runs on macOS and Linux. `bin/tripmap doctor` also gives the install command of what is missing; on Linux, commands with `sudo` are for the user to run.
