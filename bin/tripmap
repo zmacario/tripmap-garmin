@@ -56,6 +56,12 @@ case "$cmd" in
   open)   # open a file (sheet, GPX) with the system's default app
     [ -e "${1:-}" ] || { msg cli.usage >&2; exit 2; }
     plat_open "$1" || { msg cli.no_opener file="$1" >&2; exit 1; } ;;
+  edit)   # the user's own settings: created from the empty template if missing, never overwritten, never printed
+    case "${1:-}" in home|contacts) ;; *) msg cli.usage >&2; exit 2;; esac
+    F="$("$PY" -I "$S/trip.py" local "$USER_DIR" "$1")"
+    [ -e "$F" ] || { cp "$ROOT/$1.local.env.example" "$F" && chmod 600 "$F"; }
+    plat_edit "$F" || { msg cli.no_opener file="$F" >&2; exit 1; }
+    msg cli.edit_opened file="$F" ;;
   folder) printf '%s\n' "$USER_DIR" ;;   # where the user's files are
   test) ! plat_installed "$ROOT" || { msg cli.test_clone >&2; exit 1; }
     rodar "$ROOT/tests/teste_rapido.sh" "$@" ;;

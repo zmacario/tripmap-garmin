@@ -125,12 +125,13 @@ On Linux, `setup` never uses `sudo`. It prints the command for your package mana
 
 ### Your own data
 
-Copy the two templates and fill them in. They stay on your computer. Do it in `~/tripmap-garmin` if you installed the plugin,
-or in the clone:
+Where the drive starts and who to call in an emergency are in two files, only on your computer. In the conversation, ask
+Claude: *"Open the file with my home so I can fill it in"* or *"Open the file with my contacts"*. It opens the file in the text
+editor; fill it in, save and close. **Do not write these data in the conversation.** From the command line:
 
 ```
-cp home.local.env.example home.local.env             # where the drive starts
-cp contacts.local.env.example contacts.local.env     # emergency contacts and medical data for the sheet
+bin/tripmap edit home         # where the drive starts
+bin/tripmap edit contacts     # emergency contacts and medical data for the sheet
 ```
 
 Both files are optional. Without the first, give each trip its own `start`. Without the second, the sheet has no contacts.

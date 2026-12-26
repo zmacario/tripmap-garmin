@@ -143,6 +143,9 @@ plat_open() {            # open a file or folder with the system's default app
        else return 1; fi;;
   esac
 }
+plat_edit() {            # open a text file in the system's text editor (TextEdit on macOS)
+  if [ "$(plat_os)" = macos ]; then open -t "$1"; else plat_open "$1"; fi
+}
 plat_running() {         # plat_running NAME: is a program with this exact name running?
   pgrep -x "$1" >/dev/null 2>&1
 }

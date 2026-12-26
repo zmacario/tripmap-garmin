@@ -119,10 +119,10 @@ Run it in the background (it can take 2 to 30 min) and wait for it to finish bef
 `relatorio.txt` (counts, warnings, names on the device and families) and report only numbers and warnings,
 never coordinates of the start.
 
-If the report or the sheet says there are no contacts (or no holder name), tell the user once: copy
-`contacts.local.env.example` to `contacts.local.env` in the working folder (give the full path) and fill it in themselves (name, blood type, allergies,
-contacts); never ask for these data in the chat and never fill the file for them. Same for `home.local.env.example`
-when there is no start and no home.
+If the report or the sheet says there are no contacts (or no holder name), tell the user once and offer to open the file for them: `bin/tripmap edit contacts`
+creates `contacts.local.env` from the empty template (never overwrites) and opens it in the text editor, where they fill it in themselves (name, blood
+type, allergies, contacts), save and close. Same with `bin/tripmap edit home` for `home.local.env` when there is no start and no home. Never ask for
+these data in the chat, never fill the file for them, and do not send them to a terminal to copy files. Run `edit` outside the sandbox.
 
 To regenerate only the sheet (e.g. in another language), on a trip already generated:
 `bin/tripmap sheet trips/DIR --lang en` (a few seconds).

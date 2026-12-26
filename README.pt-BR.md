@@ -127,12 +127,13 @@ No Linux, o `setup` nunca usa `sudo`. Ele mostra o comando do seu gerenciador de
 
 ### Os seus dados
 
-Copie os dois modelos e preencha. Eles ficam no seu computador. Faça isso em `~/tripmap-garmin`, se instalou o plugin, ou no
-clone:
+De onde o carro sai e quem avisar numa emergência ficam em dois arquivos, só no seu computador. Na conversa, peça ao Claude:
+*"Abra o arquivo da minha casa para eu preencher"* ou *"Abra o arquivo dos meus contatos"*. Ele abre o arquivo no editor de
+texto; preencha, salve e feche. **Não escreva esses dados na conversa.** Pela linha de comando:
 
 ```
-cp home.local.env.example home.local.env             # de onde o carro sai
-cp contacts.local.env.example contacts.local.env     # contatos de emergência e dados médicos da ficha
+bin/tripmap edit home         # de onde o carro sai
+bin/tripmap edit contacts     # contatos de emergência e dados médicos da ficha
 ```
 
 Os dois arquivos são opcionais. Sem o primeiro, dê a cada roteiro o seu próprio `start`. Sem o segundo, a ficha sai sem
