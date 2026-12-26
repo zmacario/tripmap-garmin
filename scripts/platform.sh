@@ -66,8 +66,7 @@ plat_install_hint() {
   if [ "$os" = macos ]; then
     case "$k" in
       brew) echo "https://brew.sh";;
-      osmium) echo "brew install osmium-tool";;
-      python|venv) echo "brew install python";;
+      osmium|python|venv) echo "bin/tripmap setup";;
       unzip|curl) echo "xcode-select --install";;
       java) echo "bin/tripmap setup";;
       qmapshack) echo "brew install --cask qmapshack";;
@@ -91,6 +90,17 @@ plat_install_hint() {
     suse) echo "sudo zypper install $pkg";;
     *) echo "$pkg";;   # unknown distribution: just the name of the package
   esac
+}
+
+# A python3 that really runs, or nothing (status 1). Order: the one setup downloaded to tools/macos, then the system's.
+# On a Mac without Apple's command line tools, /usr/bin/python3 exists but only opens a window that offers to install
+# them, so it does not count.
+plat_python3() {         # plat_python3 [TOOLS_DIR]
+  local p
+  if [ -n "${1:-}" ] && [ -x "$1/macos/bin/python3" ]; then echo "$1/macos/bin/python3"; return 0; fi
+  p=$(command -v python3 2>/dev/null) || return 1
+  if [ "$(plat_os)" = macos ] && [ "$p" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then return 1; fi
+  echo "$p"
 }
 
 # --- files and dates (BSD on macOS, GNU on Linux) ------------------------------------------------

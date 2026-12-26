@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Programas do sistema (Linux; no Mac o setup usa o Homebrew)
+      - name: Programas do sistema (Linux; no Mac o setup baixa sozinho)
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq osmium-tool
       - uses: actions/cache@v6
@@ -72,8 +72,11 @@ jobs:
           sudo mkdir /Applications/fora && sudo mv /Applications/Xcode*.app /Applications/fora/
           sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --reset
           if xcode-select -p; then echo "as ferramentas da Apple continuam aqui"; exit 1; fi
-          if $LIMPO python3 --version; then echo "o python3 da Apple ainda funciona"; exit 1; fi
-          if $LIMPO which brew osmium; then echo "o Homebrew ou o osmium estão no PATH"; exit 1; fi
+          if $LIMPO bash -c 'python3 --version'; then echo "o python3 da Apple ainda funciona"; exit 1; fi
+          if $LIMPO bash -c 'command -v brew || command -v osmium'; then echo "o Homebrew ou o osmium estão no PATH"; exit 1; fi
       - run: $LIMPO bin/tripmap setup
       - run: $LIMPO bin/tripmap doctor
-      - run: $LIMPO bin/tripmap test
+      - name: Teste completo, com o osmium e o Python baixados pelo setup (o git é só para o teste de privacidade)
+        run: |
+          mkdir /tmp/git && ln -s "$(command -v git)" /tmp/git/git
+          $LIMPO bash -c 'PATH="$PATH:/tmp/git" bin/tripmap test'

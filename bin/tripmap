@@ -8,7 +8,7 @@ S="$ROOT/scripts"
 source "$S/platform.sh"
 USER_DIR="$(plat_user_dir "$ROOT")"   # trips, contacts, tools and downloads: outside the plugin folder when installed by Claude Code
 plat_user_prepare "$ROOT" "$USER_DIR" || true
-PY="${PY:-$USER_DIR/tools/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
+PY="${PY:-$USER_DIR/tools/venv/bin/python3}"; [ -x "$PY" ] || PY="$(plat_python3 "$USER_DIR/tools")" || PY=false
 msg() { "$PY" -I "$S/i18n.py" "$@" 2>/dev/null || printf '%s\n' "$1"; }
 # --lang xx em qualquer posição (en, pt-BR, es): só nesta execução, acima das configurações
 resto=()

@@ -60,7 +60,13 @@ TRIPMAP_OS=macos plat_device_cleanup "$V/GARMIN SD/Garmin" x_mapa.img
 [ ! -e "$V/GARMIN SD/Garmin/._x_mapa.img" ] && [ -e "$V/GARMIN SD/Garmin/._outro.img" ] || f "limpeza no macOS"
 
 # Comando de instalação por sistema
-igual "$(TRIPMAP_OS=macos plat_install_hint osmium)" "brew install osmium-tool" "dica do macOS"
+igual "$(TRIPMAP_OS=macos plat_install_hint osmium)" "bin/tripmap setup" "dica do macOS"
+# Mac sem as ferramentas da Apple: o /usr/bin/python3 dele não conta; o baixado pelo setup, sim
+igual "$(command() { echo /usr/bin/python3; }; xcode-select() { return 2; }; TRIPMAP_OS=macos plat_python3 "$T/tl")" "" "python3 de fachada"
+igual "$(command() { echo /usr/bin/python3; }; xcode-select() { return 0; }; TRIPMAP_OS=macos plat_python3)" /usr/bin/python3 "python3 da Apple"
+mkdir -p "$T/tm/macos/bin"; cp "$T/j/java" "$T/tm/macos/bin/python3"
+igual "$(plat_python3 "$T/tm")" "$T/tm/macos/bin/python3" "Python baixado pelo setup"
+grep -hv "^#" "$ROOT"/scripts/macos-*.lock | grep -vE "^(@EXPLICIT|https://conda\.anaconda\.org/conda-forge/(osx-64|osx-arm64|noarch)/[^#]+#sha256:[0-9a-f]{64})$" && f "linha sem SHA-256 em macos-*.lock"
 for par in "debian sudo apt install osmium-tool" "fedora sudo dnf install osmium-tool" "arch sudo pacman -S osmium-tool"; do
   igual "$(plat_distro() { echo "${par%% *}"; }; TRIPMAP_OS=linux; plat_install_hint osmium)" "${par#* }" "dica do Linux"
 done
@@ -75,7 +81,7 @@ grep -q "não é suportado" <<< "$r" || f "mensagem de sistema não suportado: $
 
 # Download interrompido: continua de onde parou; parcial inútil recomeça; sem rede devolve erro (servidor local)
 head -c 300000 /dev/zero | tr '\0' 'x' > "$T/grande"; head -c 1000 "$T/grande" > "$T/p1"; cp "$T/grande" "$T/p2"
-python3 -I "$ROOT/tests/servidor_range.py" "$T" > "$T/porta" & srv=$!; trap 'kill $srv 2>/dev/null || true' EXIT
+"${PY:-python3}" -I "$ROOT/tests/servidor_range.py" "$T" > "$T/porta" & srv=$!; trap 'kill $srv 2>/dev/null || true' EXIT
 for _ in $(seq 100); do [ -s "$T/porta" ] && break; sleep 0.3; done   # no macOS o servidor pode demorar a abrir
 [ -s "$T/porta" ] || f "o servidor local não abriu"
 ( source "$ROOT/scripts/lib.sh"; export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1; U="http://127.0.0.1:$(cat "$T/porta")"
