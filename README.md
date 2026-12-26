@@ -77,6 +77,8 @@ You need the [Claude app for Mac](https://claude.com/download) and a paid plan, 
    "$CLAUDE_CODE_EXECPATH" plugin install tripmap-garmin --marketplace zmacario/tripmap-garmin
    ```
 
+   If the first try fails because the *sandbox* (Claude's protection) does not let it save the plugin, Claude asks to try
+   again outside it. This is expected: you can approve.
 4. Start a new conversation in the Code tab, again in **Local**, and ask: *"Set up tripmap for its first use."*
 
 If the Mac opens a window offering to install the "command line developer tools", accept, wait until it finishes and repeat

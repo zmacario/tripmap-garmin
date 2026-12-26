@@ -79,6 +79,8 @@ base de um país grande. Há três jeitos, e você só precisa de um.
    "$CLAUDE_CODE_EXECPATH" plugin install tripmap-garmin --marketplace zmacario/tripmap-garmin
    ```
 
+   Se a primeira tentativa falhar porque o *sandbox* (a proteção do Claude) não deixa gravar o plugin, o Claude pede para
+   repetir fora dele. É o esperado: pode autorizar.
 4. Comece uma conversa nova na aba Code, também em **Local**, e peça: *"Prepare o tripmap para o primeiro uso."*
 
 Se o Mac abrir uma janela oferecendo instalar as "ferramentas de linha de comando para desenvolvedores", aceite, espere
