@@ -72,9 +72,11 @@ jobs:
           sudo mkdir /Applications/fora && sudo mv /Applications/Xcode*.app /Applications/fora/
           sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --reset
           if xcode-select -p; then echo "as ferramentas da Apple continuam aqui"; exit 1; fi
-          if $LIMPO bash -c 'python3 --version'; then echo "o python3 da Apple ainda funciona"; exit 1; fi
+          $LIMPO bash -c 'type -a python3; python3 -c "import sys; print(sys.version, sys.executable)"' || true
           if $LIMPO bash -c 'command -v brew || command -v osmium'; then echo "o Homebrew ou o osmium estão no PATH"; exit 1; fi
       - run: $LIMPO bin/tripmap setup
+      - name: O osmium e o Python em uso são os que o setup baixou
+        run: test -x tools/macos/bin/osmium && tools/venv/bin/python3 -c 'import sys; print(sys.base_prefix); assert sys.base_prefix.endswith("tools/macos")'
       - run: $LIMPO bin/tripmap doctor
       - name: Teste completo, com o osmium e o Python baixados pelo setup (o git é só para o teste de privacidade)
         run: |
