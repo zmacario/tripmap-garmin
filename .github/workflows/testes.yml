@@ -1,6 +1,6 @@
 # Testes automáticos: geram mapas de exemplo com dados fictícios e conferem tudo (tests/teste_rapido.sh).
-# Linux x64: a cada mudança. Mac Apple Silicon (macos-15) e Linux ARM: só quando pedido (Run workflow, "todos"),
-# porque o minuto de Mac custa dez vezes mais num repositório privado.
+# Linux x64: a cada mudança. Macs (Intel e Apple Silicon) e Linux ARM: só quando pedido (Run workflow, "todos"), porque
+# demoram mais. Num repositório público os minutos do GitHub Actions são gratuitos; num privado, o de Mac custa dez vezes mais.
 # Os mapas gerados aqui não são guardados nem publicados.
 name: Testes
 on:
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       todos:
-        description: "Testar também em Mac Apple Silicon e Linux ARM"
+        description: "Testar também em Mac Apple Silicon, Mac Intel e Linux ARM"
         type: boolean
         default: false
 permissions:
@@ -52,3 +52,28 @@ jobs:
       - run: bin/tripmap setup
       - run: bin/tripmap doctor
       - run: bin/tripmap test
+  # Um Mac como o de quem nunca programou: sem Homebrew, sem osmium e sem as ferramentas de linha de comando da Apple
+  # (nele, git e python3 existem em /usr/bin, mas só abrem a janela que oferece instalá-las)
+  mac_novo:
+    name: Mac sem nada instalado (${{ matrix.so }})
+    if: ${{ inputs.todos }}
+    strategy:
+      fail-fast: false
+      matrix:
+        so: ["macos-15", "macos-15-intel"]
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 40
+    env:
+      LIMPO: env -i HOME=/Users/runner USER=runner LANG=pt_BR.UTF-8 PATH=/usr/bin:/bin:/usr/sbin:/sbin
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tirar o Xcode e as ferramentas da Apple
+        run: |
+          sudo mkdir /Applications/fora && sudo mv /Applications/Xcode*.app /Applications/fora/
+          sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --reset
+          if xcode-select -p; then echo "as ferramentas da Apple continuam aqui"; exit 1; fi
+          if $LIMPO python3 --version; then echo "o python3 da Apple ainda funciona"; exit 1; fi
+          if $LIMPO which brew osmium; then echo "o Homebrew ou o osmium estão no PATH"; exit 1; fi
+      - run: $LIMPO bin/tripmap setup
+      - run: $LIMPO bin/tripmap doctor
+      - run: $LIMPO bin/tripmap test
