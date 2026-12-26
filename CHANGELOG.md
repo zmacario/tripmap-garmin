@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.2.1 (2026-12-26)
 
 - `setup` no longer needs Homebrew on a Mac: when osmium or a recent Python is missing, it downloads both (fixed versions,
   checked by SHA-256) into the tripmap folder. Tested on Macs with nothing installed, Intel and Apple Silicon.
