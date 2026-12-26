@@ -63,7 +63,7 @@ escrever em português).
 
 ## Instalar
 
-É preciso um Mac com macOS 11 ou mais novo, ou Linux. Deixe pelo menos 2 GB livres para um roteiro, ou 10 GB para o mapa
+É preciso um Mac com macOS 12 ou mais novo, ou Linux. Deixe pelo menos 2 GB livres para um roteiro, ou 10 GB para o mapa
 base de um país grande. Há três jeitos, e você só precisa de um.
 
 ### No app do Claude, sem terminal

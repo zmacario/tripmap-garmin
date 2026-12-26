@@ -61,7 +61,7 @@ Reports from other devices and systems are welcome: see [CONTRIBUTING.md](CONTRI
 
 ## Install
 
-You need a Mac with macOS 11 or newer, or Linux. Keep at least 2 GB free for a trip, or 10 GB for the base map of a large
+You need a Mac with macOS 12 or newer, or Linux. Keep at least 2 GB free for a trip, or 10 GB for the base map of a large
 country. There are three ways, and you only need one.
 
 ### In the Claude app, without a terminal

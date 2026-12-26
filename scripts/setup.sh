@@ -90,7 +90,7 @@ ln -sfn "splitter-$SPLITTER_V/splitter.jar" splitter.jar
 # rasterio (lê ANADEM e Copernicus por partes, direto do servidor). Há pacotes prontos para x64 e arm64.
 if [ ! -x "$TOOLS/venv/bin/python3" ]; then "$PY" -m venv "$TOOLS/venv"; fi
 "$TOOLS/venv/bin/pip" install -q --upgrade pip
-"$TOOLS/venv/bin/pip" install -q pyhgtmap pyyaml shapely gpxpy matplotlib scipy "pygeomag>=1.1" rasterio
+"$TOOLS/venv/bin/pip" install -q --prefer-binary pyhgtmap pyyaml shapely gpxpy matplotlib scipy "pygeomag>=1.1" rasterio
 # Plugin instalado pelo Claude Code: os modelos dos dados pessoais vão para a pasta do usuário, vazios
 if [ "$USER_DIR" != "$ROOT" ]; then
   cp "$ROOT/home.local.env.example" "$ROOT/contacts.local.env.example" "$USER_DIR/"
