@@ -81,4 +81,4 @@ jobs:
       - name: Teste completo, com o osmium e o Python baixados pelo setup (o git é só para o teste de privacidade)
         run: |
           mkdir /tmp/git && ln -s "$(command -v git)" /tmp/git/git
-          $LIMPO bash -c 'PATH="$PATH:/tmp/git" bin/tripmap test'
+          $LIMPO bash -c 'PATH="/tmp/git:$PATH" bin/tripmap test'
