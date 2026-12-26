@@ -72,10 +72,11 @@ base de um país grande. Há três jeitos, e você só precisa de um.
 
 1. Abra o app e clique na aba **Code**.
 2. Embaixo da caixa de texto, escolha **Local** (o seu computador) e uma pasta. Pode ser uma pasta nova e vazia.
-3. Cole esta linha na caixa de texto e aperte Enter:
+3. Cole este pedido na caixa de texto, aperte Enter e autorize quando o Claude pedir:
 
    ```
-   /plugin install tripmap-garmin --marketplace zmacario/tripmap-garmin
+   Instale neste Mac um plugin, rodando este comando no terminal:
+   "$CLAUDE_CODE_EXECPATH" plugin install tripmap-garmin --marketplace zmacario/tripmap-garmin
    ```
 
 4. Comece uma conversa nova na aba Code, também em **Local**, e peça: *"Prepare o tripmap para o primeiro uso."*

@@ -70,10 +70,11 @@ You need the [Claude app for Mac](https://claude.com/download) and a paid plan, 
 
 1. Open the app and click the **Code** tab.
 2. Under the text box, choose **Local** (your computer) and a folder. A new, empty folder is fine.
-3. Paste this line into the text box and press Enter:
+3. Paste this request into the text box, press Enter and approve it when Claude asks:
 
    ```
-   /plugin install tripmap-garmin --marketplace zmacario/tripmap-garmin
+   Install a plugin on this Mac by running this command in the terminal:
+   "$CLAUDE_CODE_EXECPATH" plugin install tripmap-garmin --marketplace zmacario/tripmap-garmin
    ```
 
 4. Start a new conversation in the Code tab, again in **Local**, and ask: *"Set up tripmap for its first use."*
