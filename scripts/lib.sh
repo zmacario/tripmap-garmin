@@ -30,11 +30,13 @@ TOOLS="$USER_DIR/tools"; WORK="${WORK:-$USER_DIR/work}"; DATA="${TRIPMAP_DATA:-$
 HGT_DIR="${HGT_DIR:-$DATA/hgt}"   # cache do relevo baixado pelo pyhgtmap
 mkdir -p "$TOOLS" "$WORK" "$DATA"
 MKGMAP="${MKGMAP_JAR:-$TOOLS/mkgmap.jar}"; SPLITTER="${SPLITTER_JAR:-$TOOLS/splitter.jar}"
-PY="${PY:-$TOOLS/venv/bin/python3}"; [ -x "$PY" ] || PY=python3
+PY="${PY:-$TOOLS/venv/bin/python3}"; [ -x "$PY" ] || PY="$(plat_python3 "$TOOLS")" || PY=false   # false: sem Python (só antes do setup)
+# Mac sem osmium: o que o setup baixou, depois dos programas do próprio sistema
+if [ -d "$TOOLS/macos/bin" ]; then export PATH="$PATH:$TOOLS/macos/bin"; fi
 PYHGTMAP="${PYHGTMAP:-$TOOLS/venv/bin/pyhgtmap}"
 # Idioma das mensagens, da ficha e dos nomes no GPX (scripts/i18n.py): TRIPMAP_LANG (config.env, home.local.env ou casa.local.env)
 # ou o idioma do sistema; padrão inglês. Resolvido uma vez aqui e passado aos scripts filhos.
-TRIPMAP_LANG="$(TRIPMAP_LANG="${TRIPMAP_LANG:-}" "$PY" -I "$ROOT/scripts/i18n.py" --lang 2>/dev/null || echo en)"; export TRIPMAP_LANG
+TRIPMAP_LANG="$(TRIPMAP_LANG="${TRIPMAP_LANG:-}" "$PY" -I "$ROOT/scripts/i18n.py" --lang 2>/dev/null || printf %s "${TRIPMAP_LANG:-}")"; export TRIPMAP_LANG
 # msg CHAVE [campo=valor ...]: mensagem no idioma do usuário (locales/*.yaml); sem Python, a própria chave
 msg() { "$PY" -I "$ROOT/scripts/i18n.py" "$@" 2>/dev/null || printf '%s\n' "$1"; }
 

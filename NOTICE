@@ -9,6 +9,8 @@ tools below on the user's computer, and they run as external programs:
   osmium-tool          GPL-3.0          https://osmcode.org/osmium-tool/
   pyhgtmap             GPL-3.0          https://github.com/agrenott/pyhgtmap
   Eclipse Temurin JDK  GPL-2.0 with Classpath Exception   https://adoptium.net/
+  micromamba           BSD-3-Clause     https://github.com/mamba-org/mamba (Mac only: unpacks osmium and Python from conda-forge)
+  Python               PSF-2.0          https://www.python.org/ (Mac only, when there is no recent one)
   Python libraries (shapely, gpxpy, PyYAML, scipy, matplotlib, pygeomag and others): their own licences, through pip.
 
 Data sources used when a map is built (downloaded by the user, never stored in this repository):

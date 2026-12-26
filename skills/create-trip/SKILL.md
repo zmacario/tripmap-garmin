@@ -22,7 +22,7 @@ scripts says `bin/tripmap`, run that path, in quotes (`help` lists the commands)
 clone, the clone itself. **Never write in `${CLAUDE_PLUGIN_ROOT}` unless it is that same folder:** an update of the plugin
 deletes what is there. `examples/`, `regions/`, `scripts/` and `locales/` are part of the program: read them in `${CLAUDE_PLUGIN_ROOT}`.
 **First use:** if `bin/tripmap doctor` says something is missing, tell the user what `bin/tripmap setup` downloads (mkgmap and splitter, Java if there
-is none, Python libraries; on macOS it also installs osmium and Python with Homebrew; about 600 MB) and run it after they agree.
+is none, Python libraries; on a Mac without osmium or a recent Python, also those two, from conda-forge, with no Homebrew and no password; about 700 MB) and run it after they agree.
 Python always as `tools/venv/bin/python3 -I`. `setup`, mkgmap/Java, `bin/tripmap open` and access to the
 device (`/Volumes` on macOS, `/media` or `/run/media` on Linux) must run outside the sandbox.
 It runs on macOS and Linux. `bin/tripmap doctor` also gives the install command of what is missing; on Linux, commands with `sudo` are for the user to run.
@@ -115,14 +115,15 @@ failed with 403 or a proxy error, that was the sandbox, not the source: say so a
 it; do not report the source as broken. If the user does not approve, give them the command to run themselves.
 Run it in the background (it can take 2 to 30 min) and wait for it to finish before answering. Options: `--no-cnes`, `--no-contours`, `--no-drive`,
 `--input FILE.osm.pbf`. Output in `trips/DIR/output/` (`saida/` in an older trip): `<name>_mapa.img`, `<name>_curvas.img`,
-`<name>_rota.gpx`, `<name>_ida_volta.gpx`, `<name>_ficha.pdf` (emergency sheet), `relatorio.txt` (report). Read
+`<name>_rota.gpx`, `<name>_ida_volta.gpx`, `<name>_ficha.pdf` (emergency sheet), `relatorio.txt` (report). One track in `_ida_volta.gpx` is right when the way back is the
+same road in reverse (only a traverse has a second track): do not report it as missing. Read
 `relatorio.txt` (counts, warnings, names on the device and families) and report only numbers and warnings,
 never coordinates of the start.
 
-If the report or the sheet says there are no contacts (or no holder name), tell the user once: copy
-`contacts.local.env.example` to `contacts.local.env` in the working folder (give the full path) and fill it in themselves (name, blood type, allergies,
-contacts); never ask for these data in the chat and never fill the file for them. Same for `home.local.env.example`
-when there is no start and no home.
+If the report or the sheet says there are no contacts (or no holder name), tell the user once and offer to open the file for them: `bin/tripmap edit contacts`
+creates `contacts.local.env` from the empty template (never overwrites) and opens it in the text editor, where they fill it in themselves (name, blood
+type, allergies, contacts), save and close. Same with `bin/tripmap edit home` for `home.local.env` when there is no start and no home. Never ask for
+these data in the chat, never fill the file for them, and do not send them to a terminal to copy files. Run `edit` outside the sandbox.
 
 To regenerate only the sheet (e.g. in another language), on a trip already generated:
 `bin/tripmap sheet trips/DIR --lang en` (a few seconds).

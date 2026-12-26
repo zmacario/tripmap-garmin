@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tiny local server with Range support, for the resumed-download test. Prints the port; logs ranges in 'pedidos'."""
-import http.server, pathlib, sys
+import http.server, pathlib, socketserver, sys
 
 PASTA = pathlib.Path(sys.argv[1])
 
@@ -27,6 +27,7 @@ class H(http.server.BaseHTTPRequestHandler):
         pass
 
 
-s = http.server.HTTPServer(("127.0.0.1", 0), H)
-print(s.server_port, flush=True)
+# TCPServer, not HTTPServer: HTTPServer looks up the name of 127.0.0.1, which can take over 30 s on macOS
+s = socketserver.TCPServer(("127.0.0.1", 0), H)
+print(s.server_address[1], flush=True)
 s.serve_forever()

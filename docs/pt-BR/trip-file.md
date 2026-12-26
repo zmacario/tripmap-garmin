@@ -82,7 +82,7 @@ você conhece a estrada, confie no que sabe.
 | `<nome>_mapa.img` | o mapa |
 | `<nome>_curvas.img` | as curvas de nível |
 | `<nome>_rota.gpx` | o traçado e os pontos úteis |
-| `<nome>_ida_volta.gpx` | a ida e volta de carro. Se você sai de casa, ele contém a sua casa |
+| `<nome>_ida_volta.gpx` | a ida e volta de carro. Quando a volta é pelo mesmo caminho, há um só traçado, para seguir ao contrário; numa travessia, a volta é um segundo traçado. Se você sai de casa, ele contém a sua casa |
 | `<nome>_ficha.pdf` | a ficha de emergência, com seus contatos e dados médicos |
 | `relatorio.txt` | o relatório: contagens, avisos e fontes que falharam |
 

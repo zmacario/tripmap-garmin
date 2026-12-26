@@ -3,11 +3,10 @@
 # Uso: bin/tripmap doctor [--rede]   (--network: testa também os servidores dos downloads)
 #      scripts/doctor.sh --quick     (antes de cada geração: só o indispensável, calado se estiver tudo certo)
 # Não instala nem altera nada. Sai com 1 se faltar algo indispensável; avisos não contam.
-if ! command -v python3 >/dev/null 2>&1; then   # sem Python nem as mensagens traduzidas funcionam
-  source "$(dirname "$0")/platform.sh"
+source "$(dirname "$0")/lib.sh"
+if [ "$PY" = false ]; then   # sem Python nem as mensagens traduzidas funcionam
   echo "Python 3 not found / não encontrado / no encontrado: $(plat_install_hint python)" >&2; exit 1
 fi
-source "$(dirname "$0")/lib.sh"
 QUICK=0; REDE=0
 for a in "$@"; do case "$a" in --quick) QUICK=1;; --rede) REDE=1;; *) falha "$(msg sh.unknown_option opt="$a")";; esac; done
 faltas=0

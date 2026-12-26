@@ -1,6 +1,6 @@
 # Testes automáticos: geram mapas de exemplo com dados fictícios e conferem tudo (tests/teste_rapido.sh).
-# Linux x64: a cada mudança. Mac Apple Silicon (macos-15) e Linux ARM: só quando pedido (Run workflow, "todos"),
-# porque o minuto de Mac custa dez vezes mais num repositório privado.
+# Linux x64: a cada mudança. Macs (Intel e Apple Silicon) e Linux ARM: só quando pedido (Run workflow, "todos"), porque
+# demoram mais. Num repositório público os minutos do GitHub Actions são gratuitos; num privado, o de Mac custa dez vezes mais.
 # Os mapas gerados aqui não são guardados nem publicados.
 name: Testes
 on:
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       todos:
-        description: "Testar também em Mac Apple Silicon e Linux ARM"
+        description: "Testar também em Mac Apple Silicon, Mac Intel e Linux ARM"
         type: boolean
         default: false
 permissions:
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Programas do sistema (Linux; no Mac o setup usa o Homebrew)
+      - name: Programas do sistema (Linux; no Mac o setup baixa sozinho)
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq osmium-tool
       - uses: actions/cache@v6
@@ -52,3 +52,33 @@ jobs:
       - run: bin/tripmap setup
       - run: bin/tripmap doctor
       - run: bin/tripmap test
+  # Um Mac como o de quem nunca programou: sem Homebrew, sem osmium e sem as ferramentas de linha de comando da Apple
+  # (nele, git e python3 existem em /usr/bin, mas só abrem a janela que oferece instalá-las)
+  mac_novo:
+    name: Mac sem nada instalado (${{ matrix.so }})
+    if: ${{ inputs.todos }}
+    strategy:
+      fail-fast: false
+      matrix:
+        so: ["macos-15", "macos-15-intel"]
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 40
+    env:
+      LIMPO: env -i HOME=/Users/runner USER=runner LANG=pt_BR.UTF-8 PATH=/usr/bin:/bin:/usr/sbin:/sbin
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tirar o Xcode e as ferramentas da Apple
+        run: |
+          sudo mkdir /Applications/fora && sudo mv /Applications/Xcode*.app /Applications/fora/
+          sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --reset
+          if xcode-select -p; then echo "as ferramentas da Apple continuam aqui"; exit 1; fi
+          $LIMPO bash -c 'type -a python3; python3 -c "import sys; print(sys.version, sys.executable)"' || true
+          if $LIMPO bash -c 'command -v brew || command -v osmium'; then echo "o Homebrew ou o osmium estão no PATH"; exit 1; fi
+      - run: $LIMPO bin/tripmap setup
+      - name: O osmium e o Python em uso são os que o setup baixou
+        run: test -x tools/macos/bin/osmium && tools/venv/bin/python3 -c 'import sys; print(sys.base_prefix); assert sys.base_prefix.endswith("tools/macos")'
+      - run: $LIMPO bin/tripmap doctor
+      - name: Teste completo, com o osmium e o Python baixados pelo setup (o git é só para o teste de privacidade)
+        run: |
+          mkdir /tmp/git && ln -s "$(command -v git)" /tmp/git/git
+          $LIMPO bash -c 'PATH="/tmp/git:$PATH" bin/tripmap test'
